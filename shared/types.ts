@@ -1,0 +1,345 @@
+/**
+ * Contrats partagés entre le serveur local et l'interface.
+ * Des types, et une seule constante (SEVERITIES).
+ */
+
+// ------------------------------------------------------------------ Moteur d'exécution
+
+/** Niveau de risque décidé par la politique pour une commande. */
+export type RiskLevel = 'read' | 'sensitive' | 'denied'
+
+export type CommandKind = 'Cmdlet' | 'Function' | 'Application' | 'ExternalScript' | 'Alias' | 'NotFound' | 'Dynamic' | 'Other'
+
+export interface PolicyReason {
+  /** Identifiant stable, utilisé par les tests et le journal. */
+  code: string
+  message: string
+  /** block : refus. warn : à lire avant de confirmer. info : contexte. */
+  severity: 'block' | 'warn' | 'info'
+}
+
+export interface CommandFinding {
+  /** Nom tel que tapé. */
+  name: string
+  /** Nom réel après résolution des alias. */
+  resolved: string | null
+  kind: CommandKind
+  /** Chemin de l'exécutable pour une application. */
+  source: string | null
+  level: RiskLevel
+  /** Catégorie de la liste blanche (« réseau », « fichiers »…), ou raison du refus. */
+  note: string
+}
+
+export interface Verdict {
+  level: RiskLevel
+  reasons: PolicyReason[]
+  commands: CommandFinding[]
+  /** Chemins qui seront écrits ou modifiés. */
+  writes: string[]
+  /** Hôtes contactés par la commande. */
+  network: string[]
+}
+
+export interface Preview {
+  /** Jeton à usage unique exigé pour exécuter. Absent si la commande est refusée. */
+  ticket: string | null
+  command: string
+  cwd: string
+  verdict: Verdict
+  expiresAt: number | null
+}
+
+export type ExecOrigin = 'terminal' | 'ai' | 'audit'
+
+export type ExecEvent =
+  | { type: 'start'; execId: string; startedAt: string }
+  | { type: 'out'; stream: 'stdout' | 'stderr'; text: string }
+  | { type: 'end'; exitCode: number | null; durationMs: number; cancelled: boolean; timedOut: boolean; truncated: boolean }
+  | { type: 'error'; code: string; message: string }
+
+export interface ExecSummary {
+  exitCode: number | null
+  durationMs: number
+  cancelled: boolean
+  timedOut: boolean
+  truncated: boolean
+  output: string
+}
+
+// ------------------------------------------------------------------ Journal
+
+export type JournalKind = 'command' | 'refusal' | 'audit' | 'ai' | 'scope' | 'settings' | 'security' | 'system'
+export type JournalOutcome = 'ok' | 'error' | 'refused' | 'cancelled' | 'info'
+
+export interface JournalEntry {
+  id: string
+  at: string
+  kind: JournalKind
+  outcome: JournalOutcome
+  title: string
+  detail?: string
+  data?: Record<string, unknown>
+}
+
+// ------------------------------------------------------------------ Réglages et politique
+
+export interface CustomCommand {
+  name: string
+  level: 'read' | 'sensitive'
+}
+
+export interface Settings {
+  /** Modèle sélectionné pour le cerveau. null : aucun choisi. */
+  model: string | null
+  engine: {
+    timeoutSec: number
+    /** Mode de langage contraint de PowerShell pendant l'exécution. */
+    constrainedLanguage: boolean
+    /** Demander confirmation même pour une commande de lecture tapée dans le terminal. */
+    confirmRead: boolean
+    /** Dossiers dans lesquels les écritures sont permises. */
+    roots: string[]
+  }
+  allowlist: {
+    custom: CustomCommand[]
+    /** Commandes destructrices explicitement débloquées. */
+    unlocked: string[]
+  }
+  ollama: { baseUrl: string; replyTimeoutSec: number }
+}
+
+export type CatalogLevel = 'read' | 'sensitive' | 'destructive' | 'forbidden'
+
+export interface CatalogItem {
+  name: string
+  level: CatalogLevel
+  category: string
+  note: string
+  unlocked?: boolean
+  custom?: boolean
+}
+
+export interface ScopeTarget {
+  id: string
+  host: string
+  note: string
+  includeSubdomains: boolean
+  attestedAt: string
+}
+
+// ------------------------------------------------------------------ Audits
+
+export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info'
+export const SEVERITIES: readonly Severity[] = ['critical', 'high', 'medium', 'low', 'info']
+
+export type ModuleId = 'surface' | 'ports' | 'headers' | 'tls' | 'web' | 'exposure' | 'config' | 'files'
+
+export interface Finding {
+  id: string
+  severity: Severity
+  title: string
+  detail: string
+  evidence?: string
+  recommendation?: string
+}
+
+export interface AuditCheck {
+  label: string
+  status: 'pass' | 'fail' | 'warn' | 'info' | 'skip'
+  value: string
+}
+
+export type ModuleInputKind = 'target' | 'url' | 'path' | 'none'
+
+export interface ModuleField {
+  key: string
+  label: string
+  help: string
+  placeholder: string
+  required: boolean
+}
+
+export interface ModuleInfo {
+  id: ModuleId
+  /** Lettre grecque : simple repère d'ordre dans la liste des modules. */
+  letter: string
+  title: string
+  objective: string
+  /** Ce que le module fait concrètement, et ce qu'il envoie sur le réseau. */
+  perimeter: string
+  /** Ce que contiennent les résultats. */
+  results: string
+  input: ModuleInputKind
+  fields: ModuleField[]
+  /** Commandes PowerShell exactes exécutées, pour les modules locaux. */
+  commands?: string[]
+}
+
+export interface AuditRun {
+  id: string
+  module: ModuleId
+  target: string
+  startedAt: string
+  durationMs: number
+  status: 'done' | 'error'
+  error?: string
+  summary: string
+  findings: Finding[]
+  checks: AuditCheck[]
+}
+
+export type AuditEvent =
+  | { type: 'progress'; label: string; done: number; total: number }
+  | { type: 'result'; run: AuditRun }
+  | { type: 'error'; code: string; message: string }
+
+export interface AuditSummary {
+  id: string
+  module: ModuleId
+  target: string
+  startedAt: string
+  durationMs: number
+  status: 'done' | 'error'
+  counts: Record<Severity, number>
+}
+
+// ------------------------------------------------------------------ Cerveau (IA locale)
+
+export interface ModelInfo {
+  name: string
+  family: string
+  parameterSize: string
+  quantization: string
+  contextLength: number | null
+  sizeBytes: number
+  capabilities: string[]
+  modifiedAt: string
+}
+
+export interface LoadedModel {
+  name: string
+  sizeVram: number
+  sizeTotal: number
+  expiresAt: string | null
+}
+
+export type ProposalStatus = 'pending' | 'refused' | 'denied' | 'running' | 'done' | 'failed' | 'expired'
+
+export interface Proposal {
+  id: string
+  command: string
+  explanation: string
+  verdict: Verdict
+  status: ProposalStatus
+  ticket: string | null
+  result?: ExecSummary
+}
+
+export interface ReplyStats {
+  tokens: number
+  tokensPerSec: number
+  totalMs: number
+  loadMs: number
+}
+
+export interface ChatMessage {
+  id: string
+  role: 'user' | 'assistant'
+  content: string
+  at: string
+  model?: string
+  proposal?: Proposal
+  stats?: ReplyStats
+  error?: string
+  /** Adresses IP et nombres cités dans la réponse mais absents de toutes les sorties de commandes. */
+  unverified?: string[]
+}
+
+export interface Conversation {
+  id: string
+  title: string
+  model: string
+  createdAt: string
+  updatedAt: string
+  messages: ChatMessage[]
+}
+
+export interface ConversationSummary {
+  id: string
+  title: string
+  model: string
+  updatedAt: string
+  count: number
+}
+
+export type BrainEvent =
+  | { type: 'message'; message: ChatMessage }
+  | { type: 'token'; messageId: string; text: string }
+  | { type: 'proposal'; messageId: string; proposal: Proposal }
+  | { type: 'exec'; proposalId: string; event: ExecEvent }
+  | { type: 'stats'; messageId: string; stats: ReplyStats }
+  | { type: 'done' }
+  | { type: 'error'; code: string; message: string }
+
+/** Session de la TUI « prmt », lue en lecture seule dans Documents\Promethee\sessions. */
+export interface TuiSession {
+  id: string
+  title: string
+  model: string
+  cwd: string
+  updated: string
+  summary: string
+}
+
+// ------------------------------------------------------------------ Tableau de bord
+
+export interface Alert {
+  id: string
+  at: string
+  severity: Severity
+  title: string
+  detail: string
+  source: 'policy' | 'audit' | 'guard' | 'system'
+}
+
+export interface DayStat {
+  date: string
+  executed: number
+  failed: number
+  refused: number
+}
+
+export interface PlatformStatus {
+  server: { version: string; startedAt: string; listen: string; dataDir: string }
+  ollama: { available: boolean; version: string | null; latencyMs: number | null; error: string | null; baseUrl: string }
+  models: { installed: ModelInfo[]; loaded: LoadedModel[]; selected: string | null }
+  engine: {
+    available: boolean
+    version: string | null
+    codePage: number | null
+    constrained: boolean
+    running: number
+    timeoutSec: number
+    error: string | null
+  }
+  policy: Record<CatalogLevel, number> & { custom: number; targets: number }
+  stats: {
+    days: DayStat[]
+    executed: number
+    refused: number
+    failed: number
+    audits: number
+    aiReplies: number
+    /** Vitesse des dernières réponses du modèle, en tokens par seconde. */
+    speeds: number[]
+    findings: Record<Severity, number>
+  }
+  recent: JournalEntry[]
+  alerts: Alert[]
+  audits: { module: ModuleId; title: string; last: AuditSummary | null }[]
+}
+
+export interface ApiErrorBody {
+  error: { code: string; message: string }
+}

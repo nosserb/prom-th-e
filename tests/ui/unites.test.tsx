@@ -1,0 +1,109 @@
+/** Tests unitaires de l'interface : coloration, rendu des réponses, routage, mise en forme, fenêtre modale, présentation. */
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { Modal } from '@/components/ui.tsx'
+import { CommandPalette, PermissionDemo } from '@/landing/widgets.tsx'
+import { ago, bytes, duration, fr, plural } from '@/lib/format.ts'
+import { Markdown } from '@/lib/markdown.tsx'
+import { tokenize } from '@/lib/psHighlight.ts'
+import { href, parseRoute, type Route } from '@/lib/router.ts'
+
+describe('coloration PowerShell', () => {
+  const kinds = (source: string): string[] => tokenize(source).filter((t) => t.text.trim() !== '').map((t) => `${t.kind}:${t.text}`)
+
+  it('distingue commandes, paramètres, chaînes, variables et opérateurs', () => {
+    expect(kinds('Get-Process -Name "notepad" | Where-Object { $_.CPU -gt 10 }')).toEqual([
+      'cmd:Get-Process', 'param:-Name', 'str:"notepad"', 'op:|', 'cmd:Where-Object', 'op:{', 'var:$_', 'txt:.CPU', 'param:-gt', 'num:10', 'op:}',
+    ])
+    expect(kinds("whoami /all # commentaire")).toEqual(['cmd:whoami', 'txt:/all', 'com:# commentaire'])
+  })
+
+  it('restitue le texte à l’identique, y compris une saisie incomplète', () => {
+    for (const source of ['Get-Content "fichier non fermé', "echo 'a''b' ; ls", '', '[math]::Round(3.14, 1)', 'a\nb | c'])
+      expect(tokenize(source).map((t) => t.text).join('')).toBe(source)
+  })
+})
+
+describe('rendu des réponses du modèle', () => {
+  it('rend listes, gras, code et blocs de commandes', () => {
+    render(<Markdown source={'Voici **trois** ports :\n- `135`\n- `445`\n\n```powershell\nGet-NetTCPConnection -State Listen\n```'} />)
+    expect(screen.getByText('trois').tagName).toBe('STRONG')
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.getByText('Get-NetTCPConnection').className).toBe('k-cmd')
+  })
+
+  it('n’injecte jamais de HTML venant du modèle', () => {
+    const { container } = render(<Markdown source={'<img src=x onerror="alert(1)"> <script>alert(2)</script> [lien](javascript:alert(3))'} />)
+    expect(container.querySelector('img, script, a')).toBeNull()
+    expect(container.textContent).toContain('<script>alert(2)</script>')
+  })
+})
+
+describe('routage et mise en forme', () => {
+  it('fait l’aller-retour entre une route et son ancre', () => {
+    const routes: Route[] = [{ page: 'dashboard' }, { page: 'terminal' }, { page: 'brain' }, { page: 'audits' }, { page: 'audit', module: 'tls' }, { page: 'reports' }, { page: 'journal' }, { page: 'settings' }]
+    for (const route of routes) expect(parseRoute(href(route))).toEqual(route)
+    expect(parseRoute('#demo')).toEqual({ page: 'landing', anchor: 'demo' })
+    expect(parseRoute('#console-audit-inconnu')).toEqual({ page: 'landing', anchor: 'console-audit-inconnu' })
+    expect(parseRoute('')).toEqual({ page: 'landing', anchor: null })
+  })
+
+  it('met en forme durées, tailles, dates relatives et typographie française', () => {
+    expect(duration(420)).toBe('420 ms')
+    expect(duration(2469)).toBe('2,5 s')
+    expect(duration(125_000)).toBe('2 min 5 s')
+    expect(bytes(5_027_785_798)).toBe('4,7 Go')
+    expect(plural(1, 'port', 'ports')).toBe('1 port')
+    expect(plural(3, 'port', 'ports')).toBe('3 ports')
+    expect(ago('2026-11-12T10:00:00Z', Date.parse('2026-11-12T10:03:00Z'))).toBe('il y a 3 min')
+    expect(fr('Attention : 8 192 tokens « ici » ?')).toBe('Attention : 8 192 tokens « ici » ?')
+  })
+})
+
+describe('fenêtre modale', () => {
+  it('se ferme avec Échap et garde le focus à l’intérieur', async () => {
+    const onClose = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <Modal title="Confirmer" onClose={onClose} footer={<button type="button">Valider</button>}>
+        <input aria-label="Champ" />
+      </Modal>,
+    )
+    const dialog = screen.getByRole('dialog', { name: 'Confirmer' })
+    expect(dialog).toHaveAttribute('aria-modal', 'true')
+    for (let i = 0; i < 6; i++) {
+      await user.tab()
+      expect(dialog.contains(document.activeElement)).toBe(true)
+    }
+    await user.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('présentation : éléments interactifs', () => {
+  it('la palette filtre par nom et par alias', async () => {
+    const user = userEvent.setup()
+    render(<CommandPalette />)
+    expect(screen.getAllByRole('option')).toHaveLength(17)
+    const input = screen.getByRole('textbox', { name: 'Filtrer les commandes de la TUI' })
+    await user.type(input, 'co')
+    expect(screen.getAllByRole('option').map((o) => within(o).getAllByText(/^\//)[0]?.textContent)).toEqual(['/compact', '/reprendre', '/code', '/commandes', '/contexte', '/copier'])
+    await user.clear(input)
+    await user.type(input, '/zzz')
+    expect(screen.getByText(/Aucune commande ne commence par/)).toBeInTheDocument()
+  })
+
+  it('la démo de validation suit les règles de la TUI', async () => {
+    const user = userEvent.setup()
+    render(<PermissionDemo />)
+    expect(screen.getAllByRole('option')).toHaveLength(3)
+    await user.click(screen.getByRole('button', { name: /Commande qui supprime/ }))
+    expect(screen.getAllByRole('option')).toHaveLength(2)
+    expect(screen.getByText(/peut modifier ou supprimer/)).toBeInTheDocument()
+    screen.getByRole('listbox').focus()
+    await user.keyboard('2')
+    expect(await screen.findByText('Refusée')).toBeInTheDocument()
+    expect(screen.getByText('Prométhée attend que tu lui dises quoi faire autrement.')).toBeInTheDocument()
+  })
+})

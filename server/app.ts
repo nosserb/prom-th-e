@@ -1,0 +1,259 @@
+/** Assemblage du serveur local : services, garde, routes de l'API, fichiers de l'interface. */
+import { randomBytes } from 'node:crypto'
+import fs from 'node:fs'
+import http from 'node:http'
+import path from 'node:path'
+import { auditInput, cancelInput, cwdInput, decisionInput, newConversationInput, previewInput, runInput, scopeInput, sendInput, settingsPatch } from '../shared/schemas.ts'
+import type { JournalKind, JournalOutcome } from '../shared/types.ts'
+import { Audits } from './audits/registry.ts'
+import { Brain } from './brain/brain.ts'
+import { ConversationStore, listTuiSessions } from './brain/conversations.ts'
+import { OllamaProvider } from './brain/ollama.ts'
+import type { ModelProvider } from './brain/provider.ts'
+import { VERSION, defaultSettings, type Config } from './config.ts'
+import { PowerShellAnalyzer, type Analyzer } from './engine/analyzer.ts'
+import { Engine } from './engine/engine.ts'
+import { PowerShellRunner, engineEnv, probePowerShell, type ProbeResult, type Runner } from './engine/runner.ts'
+import { checkRequest } from './http/guard.ts'
+import { Router, pipeEvents, sendJson } from './http/router.ts'
+import { SECURITY_HEADERS, serveStatic } from './http/static.ts'
+import { Journal } from './journal.ts'
+import { StatusService, catalogItems } from './status.ts'
+import { ScopeStore, SettingsStore } from './stores.ts'
+
+export interface AppOptions {
+  config: Config
+  /** false : rien n'est écrit sur le disque (tests). */
+  persist?: boolean
+  analyzer?: Analyzer
+  runner?: Runner
+  probe?: ProbeResult
+  provider?: ModelProvider
+  token?: string
+}
+
+export interface App {
+  server: http.Server
+  token: string
+  engine: Engine
+  journal: Journal
+  settings: SettingsStore
+  scope: ScopeStore
+  audits: Audits
+  brain: Brain
+  close(): Promise<void>
+}
+
+const JOURNAL_KINDS = ['command', 'refusal', 'audit', 'ai', 'scope', 'settings', 'security', 'system'] as const
+const JOURNAL_OUTCOMES = ['ok', 'error', 'refused', 'cancelled', 'info'] as const
+const pick = <T extends string>(value: string | null, allowed: readonly T[]): T | undefined => (allowed as readonly string[]).includes(value ?? '') ? (value as T) : undefined
+
+export async function createApp(options: AppOptions): Promise<App> {
+  const { config } = options
+  const persist = options.persist !== false
+  const data = (name: string): string | null => (persist ? path.join(config.dataDir, name) : null)
+  if (persist) fs.mkdirSync(config.dataDir, { recursive: true })
+
+  const env = engineEnv(process.env)
+  const journal = new Journal(data('journal.jsonl'))
+  const settings = new SettingsStore(data('reglages.json'), defaultSettings(config))
+  const scope = new ScopeStore(data('perimetre.json'))
+  const probe = options.probe ?? (await probePowerShell(env))
+  const analyzer = options.analyzer ?? new PowerShellAnalyzer({ env, cwd: persist ? config.dataDir : config.home })
+  const runner = options.runner ?? new PowerShellRunner({ env, oemTable: probe.oemTable })
+  const engine = new Engine({ analyzer, runner, journal, settings: () => settings.get(), targets: () => scope.list(), probe, home: config.home, systemRoot: config.systemRoot })
+
+  let cached: { url: string; provider: ModelProvider } | null = null
+  const provider = (): ModelProvider => {
+    if (options.provider) return options.provider
+    const url = settings.get().ollama.baseUrl
+    if (!cached || cached.url !== url) cached = { url, provider: new OllamaProvider(url) }
+    return cached.provider
+  }
+  const conversations = new ConversationStore(data('conversations'))
+  const brain = new Brain({ provider, engine, journal, settings: () => settings.get(), store: conversations })
+  const audits = new Audits({ engine, journal, settings: () => settings.get(), targets: () => scope.list(), home: config.home, dir: data('audits') })
+
+  const token = options.token ?? randomBytes(24).toString('hex')
+  const startedAt = new Date().toISOString()
+  const rejections = { count: 0, last: null as string | null, reason: null as string | null, logged: 0 }
+  const status = new StatusService({
+    config,
+    startedAt,
+    journal,
+    audits,
+    brain,
+    engine,
+    probe,
+    provider,
+    settings: () => settings.get(),
+    targets: () => scope.list(),
+    guardRejections: () => ({ count: rejections.count, last: rejections.last, reason: rejections.reason }),
+  })
+
+  const router = new Router()
+
+  // ------------------------------------------------------------ Session et état
+  router.add('GET', '/api/session', (ctx) => ctx.json({ token, version: VERSION, dev: config.dev }))
+  router.add('GET', '/api/status', async (ctx) => ctx.json(await status.snapshot()))
+
+  // ------------------------------------------------------------ Réglages, liste blanche, périmètre
+  router.add('GET', '/api/settings', (ctx) => ctx.json(settings.get()))
+  router.add('PUT', '/api/settings', async (ctx) => {
+    const patch = await ctx.body(settingsPatch)
+    const next = settings.patch(patch)
+    journal.add({ kind: 'settings', outcome: 'info', title: `Réglages modifiés : ${Object.keys(patch).join(', ') || 'aucun champ'}`, data: { patch } })
+    ctx.json(next)
+  })
+  router.add('GET', '/api/policy', (ctx) => ctx.json({ items: catalogItems(settings.get()) }))
+  router.add('GET', '/api/scope', (ctx) => ctx.json({ targets: scope.list() }))
+  router.add('POST', '/api/scope', async (ctx) => {
+    const input = await ctx.body(scopeInput)
+    const target = scope.add(input)
+    journal.add({ kind: 'scope', outcome: 'info', title: `Cible ajoutée au périmètre : ${target.host}`, detail: 'Attestation : la cible t’appartient ou tu as une autorisation écrite.', data: { host: target.host, includeSubdomains: target.includeSubdomains, note: target.note } })
+    ctx.json(target, 201)
+  })
+  router.add('DELETE', '/api/scope/:id', (ctx) => {
+    const removed = scope.remove(ctx.params.id ?? '')
+    journal.add({ kind: 'scope', outcome: 'info', title: `Cible retirée du périmètre : ${removed.host}`, data: { host: removed.host } })
+    ctx.json({ ok: true })
+  })
+
+  // ------------------------------------------------------------ Moteur d'exécution
+  router.add('POST', '/api/engine/preview', async (ctx) => {
+    const input = await ctx.body(previewInput)
+    ctx.json(await engine.preview(input.command, input.cwd, 'terminal'))
+  })
+  router.add('POST', '/api/engine/run', async (ctx) => {
+    const input = await ctx.body(runInput)
+    const execution = engine.start(input.ticket, { acknowledge: input.acknowledge, confirmation: input.confirmation })
+    await pipeEvents(ctx, execution.events)
+  })
+  router.add('POST', '/api/engine/cancel', async (ctx) => {
+    const input = await ctx.body(cancelInput)
+    ctx.json({ cancelled: engine.cancel(input.execId) })
+  })
+  router.add('POST', '/api/engine/cwd', async (ctx) => {
+    const input = await ctx.body(cwdInput)
+    ctx.json({ cwd: engine.resolveCwd(input.from, input.to) })
+  })
+  router.add('GET', '/api/engine/cwd', (ctx) => ctx.json({ cwd: engine.available ? engine.resolveCwd(engine.defaultCwd(), '.') : engine.defaultCwd() }))
+
+  // ------------------------------------------------------------ Journal
+  router.add('GET', '/api/journal', (ctx) => {
+    const q = ctx.url.searchParams
+    ctx.json({
+      entries: journal.query({
+        kind: pick<JournalKind>(q.get('kind'), JOURNAL_KINDS),
+        outcome: pick<JournalOutcome>(q.get('outcome'), JOURNAL_OUTCOMES),
+        ...(q.get('q') ? { q: q.get('q') ?? '' } : {}),
+        limit: Number(q.get('limit')) || 100,
+        ...(q.get('before') ? { before: q.get('before') ?? '' } : {}),
+      }),
+      total: journal.size,
+    })
+  })
+  router.add('GET', '/api/journal/export', (ctx) => ctx.text(journal.exportText(), 'application/x-ndjson', 'promethee-journal.jsonl'))
+
+  // ------------------------------------------------------------ Cerveau
+  router.add('GET', '/api/models', async (ctx) => ctx.json(await brain.models()))
+  router.add('GET', '/api/brain/conversations', (ctx) => ctx.json({ conversations: conversations.list() }))
+  router.add('POST', '/api/brain/conversations', async (ctx) => {
+    const input = await ctx.body(newConversationInput)
+    ctx.json(conversations.create(input.model ?? settings.get().model ?? ''), 201)
+  })
+  router.add('GET', '/api/brain/conversations/:id', (ctx) => ctx.json(conversations.get(ctx.params.id ?? '')))
+  router.add('DELETE', '/api/brain/conversations/:id', (ctx) => {
+    brain.stop(ctx.params.id ?? '')
+    conversations.remove(ctx.params.id ?? '')
+    ctx.json({ ok: true })
+  })
+  router.add('POST', '/api/brain/conversations/:id/send', async (ctx) => {
+    const input = await ctx.body(sendInput)
+    await pipeEvents(ctx, await brain.send(ctx.params.id ?? '', input.text))
+  })
+  router.add('POST', '/api/brain/conversations/:id/decision', async (ctx) => {
+    const input = await ctx.body(decisionInput)
+    await pipeEvents(ctx, await brain.decide(ctx.params.id ?? '', input.proposalId, input.decision, input.acknowledge))
+  })
+  router.add('POST', '/api/brain/conversations/:id/stop', (ctx) => ctx.json({ stopped: brain.stop(ctx.params.id ?? '') }))
+  router.add('GET', '/api/tui/sessions', (ctx) => ctx.json({ sessions: listTuiSessions(config.tuiDir) }))
+
+  // ------------------------------------------------------------ Audits
+  router.add('GET', '/api/audits/modules', (ctx) => ctx.json({ modules: audits.modules() }))
+  router.add('POST', '/api/audits/run', async (ctx) => {
+    const input = await ctx.body(auditInput)
+    const events = audits.run(input.module, input.input)
+    // Le premier pas vérifie l'entrée et le périmètre : une erreur ici part en réponse HTTP normale.
+    const first = await events.next()
+    await pipeEvents(ctx, (async function* () {
+      if (!first.done) yield first.value
+      yield* events
+    })())
+  })
+  router.add('GET', '/api/audits/history', (ctx) => ctx.json({ runs: audits.history({ module: ctx.url.searchParams.get('module') ?? undefined }) }))
+  router.add('GET', '/api/audits/findings', (ctx) => ctx.json({ runs: audits.latest() }))
+  router.add('GET', '/api/audits/:id', (ctx) => ctx.json(audits.get(ctx.params.id ?? '')))
+  router.add('GET', '/api/audits/:id/report', (ctx) => ctx.text(audits.report(ctx.params.id ?? ''), 'text/markdown', `promethee-audit-${ctx.params.id}.md`))
+  router.add('DELETE', '/api/audits/:id', (ctx) => {
+    audits.remove(ctx.params.id ?? '')
+    ctx.json({ ok: true })
+  })
+
+  const server = http.createServer((req, res) => {
+    // Le port réellement écouté fait foi (utile quand le système en choisit un libre).
+    const address = server.address()
+    const guard = { port: address && typeof address === 'object' ? address.port : config.port, dev: config.dev, token }
+    void (async () => {
+      let url: URL
+      try {
+        url = new URL(req.url ?? '/', 'http://localhost')
+      } catch {
+        sendJson(res, { error: { code: 'bad_request', message: 'Adresse invalide.' } }, 400)
+        return
+      }
+      const verdict = checkRequest(req, url.pathname, guard)
+      if (!verdict.ok) {
+        rejections.count++
+        rejections.last = new Date().toISOString()
+        rejections.reason = verdict.message
+        // Une entrée de journal toutes les 30 secondes au plus, pour qu'une rafale ne le remplisse pas.
+        if (Date.now() - rejections.logged > 30_000) {
+          rejections.logged = Date.now()
+          journal.add({ kind: 'security', outcome: 'refused', title: `Requête rejetée par la garde : ${verdict.message}`, detail: `${req.method ?? '?'} ${url.pathname}`, data: { code: verdict.code, host: req.headers.host ?? null, origin: req.headers.origin ?? null } })
+        }
+        sendJson(res, { error: { code: verdict.code, message: verdict.message } }, verdict.status)
+        return
+      }
+      if (url.pathname.startsWith('/api/')) {
+        for (const [name, value] of Object.entries(SECURITY_HEADERS)) if (name !== 'Content-Security-Policy') res.setHeader(name, value)
+        const handled = await router.handle(req, res, url)
+        if (!handled) sendJson(res, { error: { code: 'not_found', message: 'Adresse inconnue de l’API.' } }, 404)
+        return
+      }
+      serveStatic(res, config.distDir, url.pathname, req.method ?? 'GET')
+    })()
+  })
+
+  journal.add({ kind: 'system', outcome: 'info', title: `Serveur Prométhée ${VERSION} démarré`, detail: probe.available ? `PowerShell ${probe.version ?? '?'} · page de codes ${probe.codePage ?? '?'}` : `Moteur indisponible : ${probe.error ?? ''}` })
+
+  return {
+    server,
+    token,
+    engine,
+    journal,
+    settings,
+    scope,
+    audits,
+    brain,
+    close: () =>
+      new Promise((resolve) => {
+        engine.cancelAll()
+        analyzer.dispose()
+        server.close(() => resolve())
+        server.closeAllConnections()
+      }),
+  }
+}
+
+

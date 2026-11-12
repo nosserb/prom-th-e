@@ -1,0 +1,56 @@
+/** Configuration du serveur local : ports, dossiers, valeurs par défaut. */
+import os from 'node:os'
+import path from 'node:path'
+import type { Settings } from '../shared/types.ts'
+
+export const VERSION = '2.0.0'
+
+export interface Config {
+  /** Le serveur n'écoute que sur la boucle locale. */
+  host: '127.0.0.1'
+  port: number
+  dataDir: string
+  distDir: string
+  /** Mode développement : l'interface est servie par Vite sur le port 5173. */
+  dev: boolean
+  home: string
+  systemRoot: string
+  /** Dossier de la TUI « prmt », lu en lecture seule pour afficher ses sessions. */
+  tuiDir: string
+  defaultOllamaUrl: string
+}
+
+/** Même règle que la TUI : OLLAMA_HOST, sinon 127.0.0.1:11434. */
+export function ollamaUrlFromEnv(env: NodeJS.ProcessEnv): string {
+  let host = (env.OLLAMA_HOST ?? '').trim() || '127.0.0.1:11434'
+  if (!host.includes('://')) host = `http://${host}`
+  host = host.replace('0.0.0.0', '127.0.0.1').replace(/\/+$/, '')
+  if ((host.match(/:/g) ?? []).length === 1) host += ':11434'
+  return host
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Partial<Config> = {}): Config {
+  const root = path.resolve(import.meta.dirname, '..')
+  const home = os.homedir()
+  return {
+    host: '127.0.0.1',
+    port: Number(env.PROMETHEE_PORT) || 4317,
+    dataDir: env.PROMETHEE_DATA ? path.resolve(env.PROMETHEE_DATA) : path.join(root, 'data'),
+    distDir: path.join(root, 'dist'),
+    dev: env.PROMETHEE_DEV === '1',
+    home,
+    systemRoot: env.SystemRoot ?? env.windir ?? 'C:\\Windows',
+    tuiDir: path.join(home, 'Documents', 'Promethee'),
+    defaultOllamaUrl: ollamaUrlFromEnv(env),
+    ...overrides,
+  }
+}
+
+export function defaultSettings(config: Config): Settings {
+  return {
+    model: null,
+    engine: { timeoutSec: 120, constrainedLanguage: true, confirmRead: true, roots: [config.home] },
+    allowlist: { custom: [], unlocked: [] },
+    ollama: { baseUrl: config.defaultOllamaUrl, replyTimeoutSec: 180 },
+  }
+}

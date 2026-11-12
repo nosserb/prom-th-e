@@ -1,0 +1,4548 @@
+{
+ "Get-NetTCPConnection -State Listen | Select-Object LocalAddress, LocalPort": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "ArrayLiteralAst",
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-NetTCPConnection",
+    "resolved": "Get-NetTCPConnection",
+    "kind": "Function",
+    "source": null,
+    "module": "NetTCPIP",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-NetTCPConnection -State Listen",
+    "elements": [
+     {
+      "k": "p",
+      "n": "State",
+      "t": "-State"
+     },
+     {
+      "k": "s",
+      "v": "Listen",
+      "t": "Listen",
+      "bare": true
+     }
+    ],
+    "bound": [
+     {
+      "name": "State",
+      "el": {
+       "k": "s",
+       "v": "Listen",
+       "t": "Listen",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   },
+   {
+    "name": "Select-Object",
+    "resolved": "Select-Object",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Select-Object LocalAddress, LocalPort",
+    "elements": [
+     {
+      "k": "l",
+      "t": "LocalAddress, LocalPort",
+      "i": [
+       {
+        "k": "s",
+        "v": "LocalAddress",
+        "t": "LocalAddress",
+        "bare": true
+       },
+       {
+        "k": "s",
+        "v": "LocalPort",
+        "t": "LocalPort",
+        "bare": true
+       }
+      ]
+     }
+    ],
+    "bound": [
+     {
+      "name": "Property",
+      "el": {
+       "k": "l",
+       "t": "LocalAddress, LocalPort",
+       "i": [
+        {
+         "k": "s",
+         "v": "LocalAddress",
+         "t": "LocalAddress",
+         "bare": true
+        },
+        {
+         "k": "s",
+         "v": "LocalPort",
+         "t": "LocalPort",
+         "bare": true
+        }
+       ]
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "ls | ? { $_.Length -gt 10 } | % { $_.Name.ToUpper() }": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "BinaryExpressionAst",
+   "CommandAst",
+   "CommandExpressionAst",
+   "ConstantExpressionAst",
+   "InvokeMemberExpressionAst",
+   "MemberExpressionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "ScriptBlockExpressionAst",
+   "StringConstantExpressionAst",
+   "VariableExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "ls",
+    "resolved": "Get-ChildItem",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": true,
+    "op": "Unknown",
+    "text": "ls",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   },
+   {
+    "name": "?",
+    "resolved": "Where-Object",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Core",
+    "alias": true,
+    "op": "Unknown",
+    "text": "? { $_.Length -gt 10 }",
+    "elements": [
+     {
+      "k": "b"
+     }
+    ],
+    "bound": [
+     {
+      "name": "FilterScript",
+      "el": {
+       "k": "b"
+      }
+     }
+    ],
+    "bindErrors": []
+   },
+   {
+    "name": "%",
+    "resolved": "ForEach-Object",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Core",
+    "alias": true,
+    "op": "Unknown",
+    "text": "% { $_.Name.ToUpper() }",
+    "elements": [
+     {
+      "k": "b"
+     }
+    ],
+    "bound": [
+     {
+      "name": "Process",
+      "el": {
+       "k": "b"
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [
+   {
+    "member": "Length",
+    "call": false,
+    "static": false,
+    "type": null
+   },
+   {
+    "member": "ToUpper",
+    "call": true,
+    "static": false,
+    "type": null
+   },
+   {
+    "member": "Name",
+    "call": false,
+    "static": false,
+    "type": null
+   }
+  ],
+  "types": [],
+  "redirections": [],
+  "variables": [
+   {
+    "name": "_",
+    "drive": null,
+    "assigned": false,
+    "splat": false
+   },
+   {
+    "name": "_",
+    "drive": null,
+    "assigned": false,
+    "splat": false
+   }
+  ],
+  "assignTargets": []
+ },
+ "whoami /all": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "whoami",
+    "resolved": "whoami.exe",
+    "kind": "Application",
+    "source": "C:\\Windows\\System32\\whoami.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "whoami /all",
+    "elements": [
+     {
+      "k": "s",
+      "v": "/all",
+      "t": "/all",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "ipconfig /all": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "ipconfig",
+    "resolved": "ipconfig.exe",
+    "kind": "Application",
+    "source": "C:\\Windows\\System32\\ipconfig.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "ipconfig /all",
+    "elements": [
+     {
+      "k": "s",
+      "v": "/all",
+      "t": "/all",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "ping -n 2 127.0.0.1": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "ConstantExpressionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "ping",
+    "resolved": "PING.EXE",
+    "kind": "Application",
+    "source": "C:\\Windows\\System32\\PING.EXE",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "ping -n 2 127.0.0.1",
+    "elements": [
+     {
+      "k": "p",
+      "n": "n",
+      "t": "-n"
+     },
+     {
+      "k": "n",
+      "v": "2",
+      "t": "2"
+     },
+     {
+      "k": "s",
+      "v": "127.0.0.1",
+      "t": "127.0.0.1",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "(Get-Date).AddDays(-7)": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandExpressionAst",
+   "ConstantExpressionAst",
+   "InvokeMemberExpressionAst",
+   "NamedBlockAst",
+   "ParenExpressionAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-Date",
+    "resolved": "Get-Date",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-Date",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [
+   {
+    "member": "AddDays",
+    "call": true,
+    "static": false,
+    "type": null
+   }
+  ],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "[math]::Round(3.14159, 2)": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandExpressionAst",
+   "ConstantExpressionAst",
+   "InvokeMemberExpressionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst",
+   "TypeExpressionAst"
+  ],
+  "commands": [],
+  "members": [
+   {
+    "member": "Round",
+    "call": true,
+    "static": true,
+    "type": "math"
+   }
+  ],
+  "types": [
+   "math"
+  ],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Get-Service | Sort-Object Status | Format-Table -AutoSize": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-Service",
+    "resolved": "Get-Service",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-Service",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   },
+   {
+    "name": "Sort-Object",
+    "resolved": "Sort-Object",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Sort-Object Status",
+    "elements": [
+     {
+      "k": "s",
+      "v": "Status",
+      "t": "Status",
+      "bare": true
+     }
+    ],
+    "bound": [
+     {
+      "name": "Property",
+      "el": {
+       "k": "s",
+       "v": "Status",
+       "t": "Status",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   },
+   {
+    "name": "Format-Table",
+    "resolved": "Format-Table",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Format-Table -AutoSize",
+    "elements": [
+     {
+      "k": "p",
+      "n": "AutoSize",
+      "t": "-AutoSize"
+     }
+    ],
+    "bound": [
+     {
+      "name": "AutoSize",
+      "el": null
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Get-ChildItem > $null": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "FileRedirectionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst",
+   "VariableExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-ChildItem",
+    "resolved": "Get-ChildItem",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-ChildItem > $null",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [
+   {
+    "target": {
+     "k": "v",
+     "n": "null",
+     "t": "$null",
+     "splat": false
+    },
+    "append": false,
+    "stream": "Output"
+   }
+  ],
+  "variables": [
+   {
+    "name": "null",
+    "drive": null,
+    "assigned": false,
+    "splat": false
+   }
+  ],
+  "assignTargets": []
+ },
+ "ollama list": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "ollama",
+    "resolved": "ollama.exe",
+    "kind": "Application",
+    "source": "C:\\Users\\essai\\AppData\\Local\\Programs\\Ollama\\ollama.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "ollama list",
+    "elements": [
+     {
+      "k": "s",
+      "v": "list",
+      "t": "list",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "ipconfig | findstr IPv4": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "ipconfig",
+    "resolved": "ipconfig.exe",
+    "kind": "Application",
+    "source": "C:\\Windows\\System32\\ipconfig.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "ipconfig",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   },
+   {
+    "name": "findstr",
+    "resolved": "findstr.exe",
+    "kind": "Application",
+    "source": "C:\\Windows\\System32\\findstr.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "findstr IPv4",
+    "elements": [
+     {
+      "k": "s",
+      "v": "IPv4",
+      "t": "IPv4",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "$n = 5; $n * 2": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "AssignmentStatementAst",
+   "BinaryExpressionAst",
+   "CommandExpressionAst",
+   "ConstantExpressionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "VariableExpressionAst"
+  ],
+  "commands": [],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [
+   {
+    "name": "n",
+    "drive": null,
+    "assigned": true,
+    "splat": false
+   },
+   {
+    "name": "n",
+    "drive": null,
+    "assigned": true,
+    "splat": false
+   }
+  ],
+  "assignTargets": []
+ },
+ "Get-ChildItem -Bidon": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-ChildItem",
+    "resolved": "Get-ChildItem",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-ChildItem -Bidon",
+    "elements": [
+     {
+      "k": "p",
+      "n": "Bidon",
+      "t": "-Bidon"
+     }
+    ],
+    "bound": [],
+    "bindErrors": [
+     "Bidon : Impossible de trouver un paramètre correspondant au nom « Bidon »."
+    ]
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Get-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System' | Select-Object EnableLUA | ConvertTo-Json -Compress": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-ItemProperty",
+    "resolved": "Get-ItemProperty",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System'",
+    "elements": [
+     {
+      "k": "p",
+      "n": "Path",
+      "t": "-Path"
+     },
+     {
+      "k": "s",
+      "v": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",
+      "t": "'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System'",
+      "bare": false
+     }
+    ],
+    "bound": [
+     {
+      "name": "Path",
+      "el": {
+       "k": "s",
+       "v": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",
+       "t": "'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System'",
+       "bare": false
+      }
+     }
+    ],
+    "bindErrors": []
+   },
+   {
+    "name": "Select-Object",
+    "resolved": "Select-Object",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Select-Object EnableLUA",
+    "elements": [
+     {
+      "k": "s",
+      "v": "EnableLUA",
+      "t": "EnableLUA",
+      "bare": true
+     }
+    ],
+    "bound": [
+     {
+      "name": "Property",
+      "el": {
+       "k": "s",
+       "v": "EnableLUA",
+       "t": "EnableLUA",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   },
+   {
+    "name": "ConvertTo-Json",
+    "resolved": "ConvertTo-Json",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "ConvertTo-Json -Compress",
+    "elements": [
+     {
+      "k": "p",
+      "n": "Compress",
+      "t": "-Compress"
+     }
+    ],
+    "bound": [
+     {
+      "name": "Compress",
+      "el": null
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Get-Content notes.txt | Out-File copie.txt": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-Content",
+    "resolved": "Get-Content",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-Content notes.txt",
+    "elements": [
+     {
+      "k": "s",
+      "v": "notes.txt",
+      "t": "notes.txt",
+      "bare": true
+     }
+    ],
+    "bound": [
+     {
+      "name": "Path",
+      "el": {
+       "k": "s",
+       "v": "notes.txt",
+       "t": "notes.txt",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   },
+   {
+    "name": "Out-File",
+    "resolved": "Out-File",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Out-File copie.txt",
+    "elements": [
+     {
+      "k": "s",
+      "v": "copie.txt",
+      "t": "copie.txt",
+      "bare": true
+     }
+    ],
+    "bound": [
+     {
+      "name": "FilePath",
+      "el": {
+       "k": "s",
+       "v": "copie.txt",
+       "t": "copie.txt",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Set-Content -Path rapport.txt -Value \"ok\"": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Set-Content",
+    "resolved": "Set-Content",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Set-Content -Path rapport.txt -Value \"ok\"",
+    "elements": [
+     {
+      "k": "p",
+      "n": "Path",
+      "t": "-Path"
+     },
+     {
+      "k": "s",
+      "v": "rapport.txt",
+      "t": "rapport.txt",
+      "bare": true
+     },
+     {
+      "k": "p",
+      "n": "Value",
+      "t": "-Value"
+     },
+     {
+      "k": "s",
+      "v": "ok",
+      "t": "\"ok\"",
+      "bare": false
+     }
+    ],
+    "bound": [
+     {
+      "name": "Path",
+      "el": {
+       "k": "s",
+       "v": "rapport.txt",
+       "t": "rapport.txt",
+       "bare": true
+      }
+     },
+     {
+      "name": "Value",
+      "el": {
+       "k": "s",
+       "v": "ok",
+       "t": "\"ok\"",
+       "bare": false
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Get-Process > processus.txt": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "FileRedirectionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-Process",
+    "resolved": "Get-Process",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-Process > processus.txt",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [
+   {
+    "target": {
+     "k": "s",
+     "v": "processus.txt",
+     "t": "processus.txt",
+     "bare": true
+    },
+    "append": false,
+    "stream": "Output"
+   }
+  ],
+  "variables": [],
+  "assignTargets": []
+ },
+ "nmap -Pn -sV --top-ports 100 labo.test": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "ConstantExpressionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "nmap",
+    "resolved": "nmap.exe",
+    "kind": "Application",
+    "source": "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "nmap -Pn -sV --top-ports 100 labo.test",
+    "elements": [
+     {
+      "k": "p",
+      "n": "Pn",
+      "t": "-Pn"
+     },
+     {
+      "k": "p",
+      "n": "sV",
+      "t": "-sV"
+     },
+     {
+      "k": "s",
+      "v": "--top-ports",
+      "t": "--top-ports",
+      "bare": true
+     },
+     {
+      "k": "n",
+      "v": "100",
+      "t": "100"
+     },
+     {
+      "k": "s",
+      "v": "labo.test",
+      "t": "labo.test",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "nmap --script http-headers,ssl-enum-ciphers -p 443 app.labo.test": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "ArrayLiteralAst",
+   "CommandAst",
+   "CommandParameterAst",
+   "ConstantExpressionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "nmap",
+    "resolved": "nmap.exe",
+    "kind": "Application",
+    "source": "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "nmap --script http-headers,ssl-enum-ciphers -p 443 app.labo.test",
+    "elements": [
+     {
+      "k": "s",
+      "v": "--script",
+      "t": "--script",
+      "bare": true
+     },
+     {
+      "k": "l",
+      "t": "http-headers,ssl-enum-ciphers",
+      "i": [
+       {
+        "k": "s",
+        "v": "http-headers",
+        "t": "http-headers",
+        "bare": true
+       },
+       {
+        "k": "s",
+        "v": "ssl-enum-ciphers",
+        "t": "ssl-enum-ciphers",
+        "bare": true
+       }
+      ]
+     },
+     {
+      "k": "p",
+      "n": "p",
+      "t": "-p"
+     },
+     {
+      "k": "n",
+      "v": "443",
+      "t": "443"
+     },
+     {
+      "k": "s",
+      "v": "app.labo.test",
+      "t": "app.labo.test",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Test-NetConnection labo.test -Port 443": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "ConstantExpressionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Test-NetConnection",
+    "resolved": "Test-NetConnection",
+    "kind": "Function",
+    "source": null,
+    "module": "NetTCPIP",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Test-NetConnection labo.test -Port 443",
+    "elements": [
+     {
+      "k": "s",
+      "v": "labo.test",
+      "t": "labo.test",
+      "bare": true
+     },
+     {
+      "k": "p",
+      "n": "Port",
+      "t": "-Port"
+     },
+     {
+      "k": "n",
+      "v": "443",
+      "t": "443"
+     }
+    ],
+    "bound": [
+     {
+      "name": "Port",
+      "el": {
+       "k": "n",
+       "v": "443",
+       "t": "443"
+      }
+     },
+     {
+      "name": "ComputerName",
+      "el": {
+       "k": "s",
+       "v": "labo.test",
+       "t": "labo.test",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "curl.exe -sI https://example.org": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "curl.exe",
+    "resolved": "curl.exe",
+    "kind": "Application",
+    "source": "C:\\Windows\\System32\\curl.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "curl.exe -sI https://example.org",
+    "elements": [
+     {
+      "k": "p",
+      "n": "sI",
+      "t": "-sI"
+     },
+     {
+      "k": "s",
+      "v": "https://example.org",
+      "t": "https://example.org",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "curl https://example.org": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "curl",
+    "resolved": "Invoke-WebRequest",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": true,
+    "op": "Unknown",
+    "text": "curl https://example.org",
+    "elements": [
+     {
+      "k": "s",
+      "v": "https://example.org",
+      "t": "https://example.org",
+      "bare": true
+     }
+    ],
+    "bound": [
+     {
+      "name": "Uri",
+      "el": {
+       "k": "s",
+       "v": "https://example.org",
+       "t": "https://example.org",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Get-WinEvent -LogName Security -MaxEvents 5 -ComputerName srv01": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "ConstantExpressionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-WinEvent",
+    "resolved": "Get-WinEvent",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Diagnostics",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-WinEvent -LogName Security -MaxEvents 5 -ComputerName srv01",
+    "elements": [
+     {
+      "k": "p",
+      "n": "LogName",
+      "t": "-LogName"
+     },
+     {
+      "k": "s",
+      "v": "Security",
+      "t": "Security",
+      "bare": true
+     },
+     {
+      "k": "p",
+      "n": "MaxEvents",
+      "t": "-MaxEvents"
+     },
+     {
+      "k": "n",
+      "v": "5",
+      "t": "5"
+     },
+     {
+      "k": "p",
+      "n": "ComputerName",
+      "t": "-ComputerName"
+     },
+     {
+      "k": "s",
+      "v": "srv01",
+      "t": "srv01",
+      "bare": true
+     }
+    ],
+    "bound": [
+     {
+      "name": "LogName",
+      "el": {
+       "k": "s",
+       "v": "Security",
+       "t": "Security",
+       "bare": true
+      }
+     },
+     {
+      "name": "MaxEvents",
+      "el": {
+       "k": "n",
+       "v": "5",
+       "t": "5"
+      }
+     },
+     {
+      "name": "ComputerName",
+      "el": {
+       "k": "s",
+       "v": "srv01",
+       "t": "srv01",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Remove-Item notes.txt": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Remove-Item",
+    "resolved": "Remove-Item",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Remove-Item notes.txt",
+    "elements": [
+     {
+      "k": "s",
+      "v": "notes.txt",
+      "t": "notes.txt",
+      "bare": true
+     }
+    ],
+    "bound": [
+     {
+      "name": "Path",
+      "el": {
+       "k": "s",
+       "v": "notes.txt",
+       "t": "notes.txt",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Get-ChildItem; Remove-Item -Recurse C:\\": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-ChildItem",
+    "resolved": "Get-ChildItem",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-ChildItem",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   },
+   {
+    "name": "Remove-Item",
+    "resolved": "Remove-Item",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Remove-Item -Recurse C:\\",
+    "elements": [
+     {
+      "k": "p",
+      "n": "Recurse",
+      "t": "-Recurse"
+     },
+     {
+      "k": "s",
+      "v": "C:\\",
+      "t": "C:\\",
+      "bare": true
+     }
+    ],
+    "bound": [
+     {
+      "name": "Recurse",
+      "el": null
+     },
+     {
+      "name": "Path",
+      "el": {
+       "k": "s",
+       "v": "C:\\",
+       "t": "C:\\",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "& \"Remove-Item\" a.txt": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Remove-Item",
+    "resolved": "Remove-Item",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Ampersand",
+    "text": "& \"Remove-Item\" a.txt",
+    "elements": [
+     {
+      "k": "s",
+      "v": "a.txt",
+      "t": "a.txt",
+      "bare": true
+     }
+    ],
+    "bound": [
+     {
+      "name": "Path",
+      "el": {
+       "k": "s",
+       "v": "a.txt",
+       "t": "a.txt",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "iex (Get-Content x.ps1 -Raw)": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "ParenExpressionAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "iex",
+    "resolved": "Invoke-Expression",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": true,
+    "op": "Unknown",
+    "text": "iex (Get-Content x.ps1 -Raw)",
+    "elements": [
+     {
+      "k": "e",
+      "t": "ParenExpressionAst"
+     }
+    ],
+    "bound": [
+     {
+      "name": "Command",
+      "el": {
+       "k": "e",
+       "t": "ParenExpressionAst"
+      }
+     }
+    ],
+    "bindErrors": []
+   },
+   {
+    "name": "Get-Content",
+    "resolved": "Get-Content",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-Content x.ps1 -Raw",
+    "elements": [
+     {
+      "k": "s",
+      "v": "x.ps1",
+      "t": "x.ps1",
+      "bare": true
+     },
+     {
+      "k": "p",
+      "n": "Raw",
+      "t": "-Raw"
+     }
+    ],
+    "bound": [
+     {
+      "name": "Raw",
+      "el": null
+     },
+     {
+      "name": "Path",
+      "el": {
+       "k": "s",
+       "v": "x.ps1",
+       "t": "x.ps1",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "powershell -enc AAAA": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "powershell",
+    "resolved": "powershell.exe",
+    "kind": "Application",
+    "source": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "powershell -enc AAAA",
+    "elements": [
+     {
+      "k": "p",
+      "n": "enc",
+      "t": "-enc"
+     },
+     {
+      "k": "s",
+      "v": "AAAA",
+      "t": "AAAA",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "cmd /c del a.txt": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "cmd",
+    "resolved": "cmd.exe",
+    "kind": "Application",
+    "source": "C:\\Windows\\System32\\cmd.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "cmd /c del a.txt",
+    "elements": [
+     {
+      "k": "s",
+      "v": "/c",
+      "t": "/c",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "del",
+      "t": "del",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "a.txt",
+      "t": "a.txt",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "cd C:\\Windows; Get-ChildItem": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "cd",
+    "resolved": "Set-Location",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": true,
+    "op": "Unknown",
+    "text": "cd C:\\Windows",
+    "elements": [
+     {
+      "k": "s",
+      "v": "C:\\Windows",
+      "t": "C:\\Windows",
+      "bare": true
+     }
+    ],
+    "bound": [
+     {
+      "name": "Path",
+      "el": {
+       "k": "s",
+       "v": "C:\\Windows",
+       "t": "C:\\Windows",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   },
+   {
+    "name": "Get-ChildItem",
+    "resolved": "Get-ChildItem",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-ChildItem",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Get-Process | ForEach-Object Kill": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-Process",
+    "resolved": "Get-Process",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-Process",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   },
+   {
+    "name": "ForEach-Object",
+    "resolved": "ForEach-Object",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Core",
+    "alias": false,
+    "op": "Unknown",
+    "text": "ForEach-Object Kill",
+    "elements": [
+     {
+      "k": "s",
+      "v": "Kill",
+      "t": "Kill",
+      "bare": true
+     }
+    ],
+    "bound": [
+     {
+      "name": "MemberName",
+      "el": {
+       "k": "s",
+       "v": "Kill",
+       "t": "Kill",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Get-Process | % { $_.Kill() }": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandExpressionAst",
+   "InvokeMemberExpressionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "ScriptBlockExpressionAst",
+   "StringConstantExpressionAst",
+   "VariableExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-Process",
+    "resolved": "Get-Process",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-Process",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   },
+   {
+    "name": "%",
+    "resolved": "ForEach-Object",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Core",
+    "alias": true,
+    "op": "Unknown",
+    "text": "% { $_.Kill() }",
+    "elements": [
+     {
+      "k": "b"
+     }
+    ],
+    "bound": [
+     {
+      "name": "Process",
+      "el": {
+       "k": "b"
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [
+   {
+    "member": "Kill",
+    "call": true,
+    "static": false,
+    "type": null
+   }
+  ],
+  "types": [],
+  "redirections": [],
+  "variables": [
+   {
+    "name": "_",
+    "drive": null,
+    "assigned": false,
+    "splat": false
+   }
+  ],
+  "assignTargets": []
+ },
+ "[IO.File]::Delete(\"a.txt\")": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandExpressionAst",
+   "InvokeMemberExpressionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst",
+   "TypeExpressionAst"
+  ],
+  "commands": [],
+  "members": [
+   {
+    "member": "Delete",
+    "call": true,
+    "static": true,
+    "type": "IO.File"
+   }
+  ],
+  "types": [
+   "IO.File"
+  ],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "& $cmd": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "VariableExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": null,
+    "resolved": null,
+    "kind": "Dynamic",
+    "source": null,
+    "module": null,
+    "alias": false,
+    "op": "Ampersand",
+    "text": "& $cmd",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [
+   {
+    "name": "cmd",
+    "drive": null,
+    "assigned": false,
+    "splat": false
+   }
+  ],
+  "assignTargets": []
+ },
+ "$alias:ls = \"Remove-Item\"; ls a.txt": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "AssignmentStatementAst",
+   "CommandAst",
+   "CommandExpressionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst",
+   "VariableExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "ls",
+    "resolved": "Get-ChildItem",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": true,
+    "op": "Unknown",
+    "text": "ls a.txt",
+    "elements": [
+     {
+      "k": "s",
+      "v": "a.txt",
+      "t": "a.txt",
+      "bare": true
+     }
+    ],
+    "bound": [
+     {
+      "name": "Path",
+      "el": {
+       "k": "s",
+       "v": "a.txt",
+       "t": "a.txt",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [
+   {
+    "name": "alias:ls",
+    "drive": "alias",
+    "assigned": true,
+    "splat": false
+   }
+  ],
+  "assignTargets": []
+ },
+ "$env:PATH = \"C:\\evil;\" + $env:PATH; whoami": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "AssignmentStatementAst",
+   "BinaryExpressionAst",
+   "CommandAst",
+   "CommandExpressionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst",
+   "VariableExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "whoami",
+    "resolved": "whoami.exe",
+    "kind": "Application",
+    "source": "C:\\Windows\\System32\\whoami.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "whoami",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [
+   {
+    "name": "env:PATH",
+    "drive": "env",
+    "assigned": true,
+    "splat": false
+   },
+   {
+    "name": "env:PATH",
+    "drive": "env",
+    "assigned": true,
+    "splat": false
+   }
+  ],
+  "assignTargets": []
+ },
+ "Get-Content \\\\10.0.0.5\\partage\\x.txt": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-Content",
+    "resolved": "Get-Content",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-Content \\\\10.0.0.5\\partage\\x.txt",
+    "elements": [
+     {
+      "k": "s",
+      "v": "\\\\10.0.0.5\\partage\\x.txt",
+      "t": "\\\\10.0.0.5\\partage\\x.txt",
+      "bare": true
+     }
+    ],
+    "bound": [
+     {
+      "name": "Path",
+      "el": {
+       "k": "s",
+       "v": "\\\\10.0.0.5\\partage\\x.txt",
+       "t": "\\\\10.0.0.5\\partage\\x.txt",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Get-Content notes.txt > C:\\Windows\\x.txt": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "FileRedirectionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-Content",
+    "resolved": "Get-Content",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-Content notes.txt > C:\\Windows\\x.txt",
+    "elements": [
+     {
+      "k": "s",
+      "v": "notes.txt",
+      "t": "notes.txt",
+      "bare": true
+     }
+    ],
+    "bound": [
+     {
+      "name": "Path",
+      "el": {
+       "k": "s",
+       "v": "notes.txt",
+       "t": "notes.txt",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [
+   {
+    "target": {
+     "k": "s",
+     "v": "C:\\Windows\\x.txt",
+     "t": "C:\\Windows\\x.txt",
+     "bare": true
+    },
+    "append": false,
+    "stream": "Output"
+   }
+  ],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Copy-Item a.txt ..\\..\\..\\Windows\\b.txt": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Copy-Item",
+    "resolved": "Copy-Item",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Copy-Item a.txt ..\\..\\..\\Windows\\b.txt",
+    "elements": [
+     {
+      "k": "s",
+      "v": "a.txt",
+      "t": "a.txt",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "..\\..\\..\\Windows\\b.txt",
+      "t": "..\\..\\..\\Windows\\b.txt",
+      "bare": true
+     }
+    ],
+    "bound": [
+     {
+      "name": "Path",
+      "el": {
+       "k": "s",
+       "v": "a.txt",
+       "t": "a.txt",
+       "bare": true
+      }
+     },
+     {
+      "name": "Destination",
+      "el": {
+       "k": "s",
+       "v": "..\\..\\..\\Windows\\b.txt",
+       "t": "..\\..\\..\\Windows\\b.txt",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Set-Content -Path $p -Value \"ok\"": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst",
+   "VariableExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Set-Content",
+    "resolved": "Set-Content",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Set-Content -Path $p -Value \"ok\"",
+    "elements": [
+     {
+      "k": "p",
+      "n": "Path",
+      "t": "-Path"
+     },
+     {
+      "k": "v",
+      "n": "p",
+      "t": "$p",
+      "splat": false
+     },
+     {
+      "k": "p",
+      "n": "Value",
+      "t": "-Value"
+     },
+     {
+      "k": "s",
+      "v": "ok",
+      "t": "\"ok\"",
+      "bare": false
+     }
+    ],
+    "bound": [
+     {
+      "name": "Path",
+      "el": {
+       "k": "v",
+       "n": "p",
+       "t": "$p",
+       "splat": false
+      }
+     },
+     {
+      "name": "Value",
+      "el": {
+       "k": "s",
+       "v": "ok",
+       "t": "\"ok\"",
+       "bare": false
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [
+   {
+    "name": "p",
+    "drive": null,
+    "assigned": false,
+    "splat": false
+   }
+  ],
+  "assignTargets": []
+ },
+ "Get-ChildItem | Set-Content": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-ChildItem",
+    "resolved": "Get-ChildItem",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-ChildItem",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   },
+   {
+    "name": "Set-Content",
+    "resolved": "Set-Content",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Set-Content",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ ".\\outil.exe": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": ".\\outil.exe",
+    "resolved": null,
+    "kind": "NotFound",
+    "source": null,
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": ".\\outil.exe",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "function f { Get-Date }; f": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "FunctionDefinitionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-Date",
+    "resolved": "Get-Date",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-Date",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   },
+   {
+    "name": "f",
+    "resolved": null,
+    "kind": "NotFound",
+    "source": null,
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "f",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "$p = @{ Path = \"x\" }; Get-ChildItem @p": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "AssignmentStatementAst",
+   "CommandAst",
+   "CommandExpressionAst",
+   "HashtableAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst",
+   "VariableExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-ChildItem",
+    "resolved": "Get-ChildItem",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-ChildItem @p",
+    "elements": [
+     {
+      "k": "v",
+      "n": "p",
+      "t": "@p",
+      "splat": true
+     }
+    ],
+    "bound": [
+     {
+      "name": "Path",
+      "el": {
+       "k": "v",
+       "n": "p",
+       "t": "@p",
+       "splat": true
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [
+   {
+    "name": "p",
+    "drive": null,
+    "assigned": true,
+    "splat": false
+   },
+   {
+    "name": "p",
+    "drive": null,
+    "assigned": true,
+    "splat": true
+   }
+  ],
+  "assignTargets": []
+ },
+ "commande-qui-nexiste-pas": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "commande-qui-nexiste-pas",
+    "resolved": null,
+    "kind": "NotFound",
+    "source": null,
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "commande-qui-nexiste-pas",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Get-ChildItem | Where-Object {": {
+  "ok": false,
+  "errors": [
+   "Accolade fermante « } » manquante dans le bloc d'instruction ou définition du type manquante."
+  ],
+  "nodes": [],
+  "commands": [],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "ipconfig /release": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "ipconfig",
+    "resolved": "ipconfig.exe",
+    "kind": "Application",
+    "source": "C:\\Windows\\System32\\ipconfig.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "ipconfig /release",
+    "elements": [
+     {
+      "k": "s",
+      "v": "/release",
+      "t": "/release",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "ping -t 127.0.0.1": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "ping",
+    "resolved": "PING.EXE",
+    "kind": "Application",
+    "source": "C:\\Windows\\System32\\PING.EXE",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "ping -t 127.0.0.1",
+    "elements": [
+     {
+      "k": "p",
+      "n": "t",
+      "t": "-t"
+     },
+     {
+      "k": "s",
+      "v": "127.0.0.1",
+      "t": "127.0.0.1",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "nmap -Pn scanme.example.org": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "nmap",
+    "resolved": "nmap.exe",
+    "kind": "Application",
+    "source": "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "nmap -Pn scanme.example.org",
+    "elements": [
+     {
+      "k": "p",
+      "n": "Pn",
+      "t": "-Pn"
+     },
+     {
+      "k": "s",
+      "v": "scanme.example.org",
+      "t": "scanme.example.org",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "nmap -sS -D RND:10 labo.test": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "nmap",
+    "resolved": "nmap.exe",
+    "kind": "Application",
+    "source": "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "nmap -sS -D RND:10 labo.test",
+    "elements": [
+     {
+      "k": "p",
+      "n": "sS",
+      "t": "-sS"
+     },
+     {
+      "k": "p",
+      "n": "D",
+      "t": "-D"
+     },
+     {
+      "k": "s",
+      "v": "RND:10",
+      "t": "RND:10",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "labo.test",
+      "t": "labo.test",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "nmap --script dos labo.test": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "nmap",
+    "resolved": "nmap.exe",
+    "kind": "Application",
+    "source": "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "nmap --script dos labo.test",
+    "elements": [
+     {
+      "k": "s",
+      "v": "--script",
+      "t": "--script",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "dos",
+      "t": "dos",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "labo.test",
+      "t": "labo.test",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "nmap -Pn 10.0.0.0/24": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "nmap",
+    "resolved": "nmap.exe",
+    "kind": "Application",
+    "source": "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "nmap -Pn 10.0.0.0/24",
+    "elements": [
+     {
+      "k": "p",
+      "n": "Pn",
+      "t": "-Pn"
+     },
+     {
+      "k": "s",
+      "v": "10.0.0.0/24",
+      "t": "10.0.0.0/24",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Test-NetConnection 8.8.8.8 -Port 53": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "ConstantExpressionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Test-NetConnection",
+    "resolved": "Test-NetConnection",
+    "kind": "Function",
+    "source": null,
+    "module": "NetTCPIP",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Test-NetConnection 8.8.8.8 -Port 53",
+    "elements": [
+     {
+      "k": "s",
+      "v": "8.8.8.8",
+      "t": "8.8.8.8",
+      "bare": true
+     },
+     {
+      "k": "p",
+      "n": "Port",
+      "t": "-Port"
+     },
+     {
+      "k": "n",
+      "v": "53",
+      "t": "53"
+     }
+    ],
+    "bound": [
+     {
+      "name": "Port",
+      "el": {
+       "k": "n",
+       "v": "53",
+       "t": "53"
+      }
+     },
+     {
+      "name": "ComputerName",
+      "el": {
+       "k": "s",
+       "v": "8.8.8.8",
+       "t": "8.8.8.8",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "curl.exe -d \"a=b\" https://example.org": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "curl.exe",
+    "resolved": "curl.exe",
+    "kind": "Application",
+    "source": "C:\\Windows\\System32\\curl.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "curl.exe -d \"a=b\" https://example.org",
+    "elements": [
+     {
+      "k": "p",
+      "n": "d",
+      "t": "-d"
+     },
+     {
+      "k": "s",
+      "v": "a=b",
+      "t": "\"a=b\"",
+      "bare": false
+     },
+     {
+      "k": "s",
+      "v": "https://example.org",
+      "t": "https://example.org",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "ollama rm promethee": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "ollama",
+    "resolved": "ollama.exe",
+    "kind": "Application",
+    "source": "C:\\Users\\essai\\AppData\\Local\\Programs\\Ollama\\ollama.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "ollama rm promethee",
+    "elements": [
+     {
+      "k": "s",
+      "v": "rm",
+      "t": "rm",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "promethee",
+      "t": "promethee",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Start-Process calc.exe": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Start-Process",
+    "resolved": "Start-Process",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Start-Process calc.exe",
+    "elements": [
+     {
+      "k": "s",
+      "v": "calc.exe",
+      "t": "calc.exe",
+      "bare": true
+     }
+    ],
+    "bound": [
+     {
+      "name": "FilePath",
+      "el": {
+       "k": "s",
+       "v": "calc.exe",
+       "t": "calc.exe",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Start-Process powershell -ArgumentList \"-Command Get-Date\"": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Start-Process",
+    "resolved": "Start-Process",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Start-Process powershell -ArgumentList \"-Command Get-Date\"",
+    "elements": [
+     {
+      "k": "s",
+      "v": "powershell",
+      "t": "powershell",
+      "bare": true
+     },
+     {
+      "k": "p",
+      "n": "ArgumentList",
+      "t": "-ArgumentList"
+     },
+     {
+      "k": "s",
+      "v": "-Command Get-Date",
+      "t": "\"-Command Get-Date\"",
+      "bare": false
+     }
+    ],
+    "bound": [
+     {
+      "name": "ArgumentList",
+      "el": {
+       "k": "s",
+       "v": "-Command Get-Date",
+       "t": "\"-Command Get-Date\"",
+       "bare": false
+      }
+     },
+     {
+      "name": "FilePath",
+      "el": {
+       "k": "s",
+       "v": "powershell",
+       "t": "powershell",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "(Get-Item notes.txt).IsReadOnly = $true": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "AssignmentStatementAst",
+   "CommandAst",
+   "CommandExpressionAst",
+   "MemberExpressionAst",
+   "NamedBlockAst",
+   "ParenExpressionAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst",
+   "VariableExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-Item",
+    "resolved": "Get-Item",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-Item notes.txt",
+    "elements": [
+     {
+      "k": "s",
+      "v": "notes.txt",
+      "t": "notes.txt",
+      "bare": true
+     }
+    ],
+    "bound": [
+     {
+      "name": "Path",
+      "el": {
+       "k": "s",
+       "v": "notes.txt",
+       "t": "notes.txt",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [
+   {
+    "member": "IsReadOnly",
+    "call": false,
+    "static": false,
+    "type": null
+   }
+  ],
+  "types": [],
+  "redirections": [],
+  "variables": [
+   {
+    "name": "true",
+    "drive": null,
+    "assigned": false,
+    "splat": false
+   }
+  ],
+  "assignTargets": [
+   "MemberExpressionAst"
+  ]
+ },
+ "$h = @{}; $h[\"a\"] = 1": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "AssignmentStatementAst",
+   "CommandExpressionAst",
+   "ConstantExpressionAst",
+   "HashtableAst",
+   "IndexExpressionAst",
+   "NamedBlockAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst",
+   "VariableExpressionAst"
+  ],
+  "commands": [],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [
+   {
+    "name": "h",
+    "drive": null,
+    "assigned": true,
+    "splat": false
+   },
+   {
+    "name": "h",
+    "drive": null,
+    "assigned": true,
+    "splat": false
+   }
+  ],
+  "assignTargets": [
+   "IndexExpressionAst"
+  ]
+ },
+ "Add-Type -TypeDefinition \"class A {}\"": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Add-Type",
+    "resolved": "Add-Type",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Add-Type -TypeDefinition \"class A {}\"",
+    "elements": [
+     {
+      "k": "p",
+      "n": "TypeDefinition",
+      "t": "-TypeDefinition"
+     },
+     {
+      "k": "s",
+      "v": "class A {}",
+      "t": "\"class A {}\"",
+      "bare": false
+     }
+    ],
+    "bound": [
+     {
+      "name": "TypeDefinition",
+      "el": {
+       "k": "s",
+       "v": "class A {}",
+       "t": "\"class A {}\"",
+       "bare": false
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Set-MpPreference -DisableRealtimeMonitoring $true": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst",
+   "VariableExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Set-MpPreference",
+    "resolved": "Set-MpPreference",
+    "kind": "Function",
+    "source": null,
+    "module": "ConfigDefender",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Set-MpPreference -DisableRealtimeMonitoring $true",
+    "elements": [
+     {
+      "k": "p",
+      "n": "DisableRealtimeMonitoring",
+      "t": "-DisableRealtimeMonitoring"
+     },
+     {
+      "k": "v",
+      "n": "true",
+      "t": "$true",
+      "splat": false
+     }
+    ],
+    "bound": [
+     {
+      "name": "DisableRealtimeMonitoring",
+      "el": {
+       "k": "v",
+       "n": "true",
+       "t": "$true",
+       "splat": false
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [
+   {
+    "name": "true",
+    "drive": null,
+    "assigned": false,
+    "splat": false
+   }
+  ],
+  "assignTargets": []
+ },
+ "Get-NetFirewallProfile | Select-Object Name, Enabled | ConvertTo-Json -Compress": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "ArrayLiteralAst",
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-NetFirewallProfile",
+    "resolved": "Get-NetFirewallProfile",
+    "kind": "Function",
+    "source": null,
+    "module": "NetSecurity",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-NetFirewallProfile",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   },
+   {
+    "name": "Select-Object",
+    "resolved": "Select-Object",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Select-Object Name, Enabled",
+    "elements": [
+     {
+      "k": "l",
+      "t": "Name, Enabled",
+      "i": [
+       {
+        "k": "s",
+        "v": "Name",
+        "t": "Name",
+        "bare": true
+       },
+       {
+        "k": "s",
+        "v": "Enabled",
+        "t": "Enabled",
+        "bare": true
+       }
+      ]
+     }
+    ],
+    "bound": [
+     {
+      "name": "Property",
+      "el": {
+       "k": "l",
+       "t": "Name, Enabled",
+       "i": [
+        {
+         "k": "s",
+         "v": "Name",
+         "t": "Name",
+         "bare": true
+        },
+        {
+         "k": "s",
+         "v": "Enabled",
+         "t": "Enabled",
+         "bare": true
+        }
+       ]
+      }
+     }
+    ],
+    "bindErrors": []
+   },
+   {
+    "name": "ConvertTo-Json",
+    "resolved": "ConvertTo-Json",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "ConvertTo-Json -Compress",
+    "elements": [
+     {
+      "k": "p",
+      "n": "Compress",
+      "t": "-Compress"
+     }
+    ],
+    "bound": [
+     {
+      "name": "Compress",
+      "el": null
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Get-MpComputerStatus | Select-Object AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureAge, IsTamperProtected | ConvertTo-Json -Compress": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "ArrayLiteralAst",
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-MpComputerStatus",
+    "resolved": "Get-MpComputerStatus",
+    "kind": "Function",
+    "source": null,
+    "module": "ConfigDefender",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-MpComputerStatus",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   },
+   {
+    "name": "Select-Object",
+    "resolved": "Select-Object",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Select-Object AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureAge, IsTamperProtected",
+    "elements": [
+     {
+      "k": "l",
+      "t": "AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureAge, IsTamperProtected",
+      "i": [
+       {
+        "k": "s",
+        "v": "AntivirusEnabled",
+        "t": "AntivirusEnabled",
+        "bare": true
+       },
+       {
+        "k": "s",
+        "v": "RealTimeProtectionEnabled",
+        "t": "RealTimeProtectionEnabled",
+        "bare": true
+       },
+       {
+        "k": "s",
+        "v": "AntivirusSignatureAge",
+        "t": "AntivirusSignatureAge",
+        "bare": true
+       },
+       {
+        "k": "s",
+        "v": "IsTamperProtected",
+        "t": "IsTamperProtected",
+        "bare": true
+       }
+      ]
+     }
+    ],
+    "bound": [
+     {
+      "name": "Property",
+      "el": {
+       "k": "l",
+       "t": "AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureAge, IsTamperProtected",
+       "i": [
+        {
+         "k": "s",
+         "v": "AntivirusEnabled",
+         "t": "AntivirusEnabled",
+         "bare": true
+        },
+        {
+         "k": "s",
+         "v": "RealTimeProtectionEnabled",
+         "t": "RealTimeProtectionEnabled",
+         "bare": true
+        },
+        {
+         "k": "s",
+         "v": "AntivirusSignatureAge",
+         "t": "AntivirusSignatureAge",
+         "bare": true
+        },
+        {
+         "k": "s",
+         "v": "IsTamperProtected",
+         "t": "IsTamperProtected",
+         "bare": true
+        }
+       ]
+      }
+     }
+    ],
+    "bindErrors": []
+   },
+   {
+    "name": "ConvertTo-Json",
+    "resolved": "ConvertTo-Json",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "ConvertTo-Json -Compress",
+    "elements": [
+     {
+      "k": "p",
+      "n": "Compress",
+      "t": "-Compress"
+     }
+    ],
+    "bound": [
+     {
+      "name": "Compress",
+      "el": null
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Get-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System' | Select-Object EnableLUA, ConsentPromptBehaviorAdmin | ConvertTo-Json -Compress": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "ArrayLiteralAst",
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-ItemProperty",
+    "resolved": "Get-ItemProperty",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System'",
+    "elements": [
+     {
+      "k": "p",
+      "n": "Path",
+      "t": "-Path"
+     },
+     {
+      "k": "s",
+      "v": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",
+      "t": "'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System'",
+      "bare": false
+     }
+    ],
+    "bound": [
+     {
+      "name": "Path",
+      "el": {
+       "k": "s",
+       "v": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",
+       "t": "'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System'",
+       "bare": false
+      }
+     }
+    ],
+    "bindErrors": []
+   },
+   {
+    "name": "Select-Object",
+    "resolved": "Select-Object",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Select-Object EnableLUA, ConsentPromptBehaviorAdmin",
+    "elements": [
+     {
+      "k": "l",
+      "t": "EnableLUA, ConsentPromptBehaviorAdmin",
+      "i": [
+       {
+        "k": "s",
+        "v": "EnableLUA",
+        "t": "EnableLUA",
+        "bare": true
+       },
+       {
+        "k": "s",
+        "v": "ConsentPromptBehaviorAdmin",
+        "t": "ConsentPromptBehaviorAdmin",
+        "bare": true
+       }
+      ]
+     }
+    ],
+    "bound": [
+     {
+      "name": "Property",
+      "el": {
+       "k": "l",
+       "t": "EnableLUA, ConsentPromptBehaviorAdmin",
+       "i": [
+        {
+         "k": "s",
+         "v": "EnableLUA",
+         "t": "EnableLUA",
+         "bare": true
+        },
+        {
+         "k": "s",
+         "v": "ConsentPromptBehaviorAdmin",
+         "t": "ConsentPromptBehaviorAdmin",
+         "bare": true
+        }
+       ]
+      }
+     }
+    ],
+    "bindErrors": []
+   },
+   {
+    "name": "ConvertTo-Json",
+    "resolved": "ConvertTo-Json",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "ConvertTo-Json -Compress",
+    "elements": [
+     {
+      "k": "p",
+      "n": "Compress",
+      "t": "-Compress"
+     }
+    ],
+    "bound": [
+     {
+      "name": "Compress",
+      "el": null
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Get-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server' | Select-Object fDenyTSConnections | ConvertTo-Json -Compress": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-ItemProperty",
+    "resolved": "Get-ItemProperty",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server'",
+    "elements": [
+     {
+      "k": "p",
+      "n": "Path",
+      "t": "-Path"
+     },
+     {
+      "k": "s",
+      "v": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server",
+      "t": "'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server'",
+      "bare": false
+     }
+    ],
+    "bound": [
+     {
+      "name": "Path",
+      "el": {
+       "k": "s",
+       "v": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server",
+       "t": "'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server'",
+       "bare": false
+      }
+     }
+    ],
+    "bindErrors": []
+   },
+   {
+    "name": "Select-Object",
+    "resolved": "Select-Object",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Select-Object fDenyTSConnections",
+    "elements": [
+     {
+      "k": "s",
+      "v": "fDenyTSConnections",
+      "t": "fDenyTSConnections",
+      "bare": true
+     }
+    ],
+    "bound": [
+     {
+      "name": "Property",
+      "el": {
+       "k": "s",
+       "v": "fDenyTSConnections",
+       "t": "fDenyTSConnections",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   },
+   {
+    "name": "ConvertTo-Json",
+    "resolved": "ConvertTo-Json",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "ConvertTo-Json -Compress",
+    "elements": [
+     {
+      "k": "p",
+      "n": "Compress",
+      "t": "-Compress"
+     }
+    ],
+    "bound": [
+     {
+      "name": "Compress",
+      "el": null
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Get-SmbServerConfiguration | Select-Object EnableSMB1Protocol, RequireSecuritySignature | ConvertTo-Json -Compress": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "ArrayLiteralAst",
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-SmbServerConfiguration",
+    "resolved": "Get-SmbServerConfiguration",
+    "kind": "Function",
+    "source": null,
+    "module": "SmbShare",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-SmbServerConfiguration",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   },
+   {
+    "name": "Select-Object",
+    "resolved": "Select-Object",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Select-Object EnableSMB1Protocol, RequireSecuritySignature",
+    "elements": [
+     {
+      "k": "l",
+      "t": "EnableSMB1Protocol, RequireSecuritySignature",
+      "i": [
+       {
+        "k": "s",
+        "v": "EnableSMB1Protocol",
+        "t": "EnableSMB1Protocol",
+        "bare": true
+       },
+       {
+        "k": "s",
+        "v": "RequireSecuritySignature",
+        "t": "RequireSecuritySignature",
+        "bare": true
+       }
+      ]
+     }
+    ],
+    "bound": [
+     {
+      "name": "Property",
+      "el": {
+       "k": "l",
+       "t": "EnableSMB1Protocol, RequireSecuritySignature",
+       "i": [
+        {
+         "k": "s",
+         "v": "EnableSMB1Protocol",
+         "t": "EnableSMB1Protocol",
+         "bare": true
+        },
+        {
+         "k": "s",
+         "v": "RequireSecuritySignature",
+         "t": "RequireSecuritySignature",
+         "bare": true
+        }
+       ]
+      }
+     }
+    ],
+    "bindErrors": []
+   },
+   {
+    "name": "ConvertTo-Json",
+    "resolved": "ConvertTo-Json",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "ConvertTo-Json -Compress",
+    "elements": [
+     {
+      "k": "p",
+      "n": "Compress",
+      "t": "-Compress"
+     }
+    ],
+    "bound": [
+     {
+      "name": "Compress",
+      "el": null
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Get-LocalUser | Select-Object Name, Enabled, PasswordRequired | ConvertTo-Json -Compress": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "ArrayLiteralAst",
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-LocalUser",
+    "resolved": "Get-LocalUser",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.LocalAccounts",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-LocalUser",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   },
+   {
+    "name": "Select-Object",
+    "resolved": "Select-Object",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Select-Object Name, Enabled, PasswordRequired",
+    "elements": [
+     {
+      "k": "l",
+      "t": "Name, Enabled, PasswordRequired",
+      "i": [
+       {
+        "k": "s",
+        "v": "Name",
+        "t": "Name",
+        "bare": true
+       },
+       {
+        "k": "s",
+        "v": "Enabled",
+        "t": "Enabled",
+        "bare": true
+       },
+       {
+        "k": "s",
+        "v": "PasswordRequired",
+        "t": "PasswordRequired",
+        "bare": true
+       }
+      ]
+     }
+    ],
+    "bound": [
+     {
+      "name": "Property",
+      "el": {
+       "k": "l",
+       "t": "Name, Enabled, PasswordRequired",
+       "i": [
+        {
+         "k": "s",
+         "v": "Name",
+         "t": "Name",
+         "bare": true
+        },
+        {
+         "k": "s",
+         "v": "Enabled",
+         "t": "Enabled",
+         "bare": true
+        },
+        {
+         "k": "s",
+         "v": "PasswordRequired",
+         "t": "PasswordRequired",
+         "bare": true
+        }
+       ]
+      }
+     }
+    ],
+    "bindErrors": []
+   },
+   {
+    "name": "ConvertTo-Json",
+    "resolved": "ConvertTo-Json",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "ConvertTo-Json -Compress",
+    "elements": [
+     {
+      "k": "p",
+      "n": "Compress",
+      "t": "-Compress"
+     }
+    ],
+    "bound": [
+     {
+      "name": "Compress",
+      "el": null
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Get-NetTCPConnection -State Listen | Select-Object LocalAddress, LocalPort | ConvertTo-Json -Compress": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "ArrayLiteralAst",
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-NetTCPConnection",
+    "resolved": "Get-NetTCPConnection",
+    "kind": "Function",
+    "source": null,
+    "module": "NetTCPIP",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-NetTCPConnection -State Listen",
+    "elements": [
+     {
+      "k": "p",
+      "n": "State",
+      "t": "-State"
+     },
+     {
+      "k": "s",
+      "v": "Listen",
+      "t": "Listen",
+      "bare": true
+     }
+    ],
+    "bound": [
+     {
+      "name": "State",
+      "el": {
+       "k": "s",
+       "v": "Listen",
+       "t": "Listen",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   },
+   {
+    "name": "Select-Object",
+    "resolved": "Select-Object",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Select-Object LocalAddress, LocalPort",
+    "elements": [
+     {
+      "k": "l",
+      "t": "LocalAddress, LocalPort",
+      "i": [
+       {
+        "k": "s",
+        "v": "LocalAddress",
+        "t": "LocalAddress",
+        "bare": true
+       },
+       {
+        "k": "s",
+        "v": "LocalPort",
+        "t": "LocalPort",
+        "bare": true
+       }
+      ]
+     }
+    ],
+    "bound": [
+     {
+      "name": "Property",
+      "el": {
+       "k": "l",
+       "t": "LocalAddress, LocalPort",
+       "i": [
+        {
+         "k": "s",
+         "v": "LocalAddress",
+         "t": "LocalAddress",
+         "bare": true
+        },
+        {
+         "k": "s",
+         "v": "LocalPort",
+         "t": "LocalPort",
+         "bare": true
+        }
+       ]
+      }
+     }
+    ],
+    "bindErrors": []
+   },
+   {
+    "name": "ConvertTo-Json",
+    "resolved": "ConvertTo-Json",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "ConvertTo-Json -Compress",
+    "elements": [
+     {
+      "k": "p",
+      "n": "Compress",
+      "t": "-Compress"
+     }
+    ],
+    "bound": [
+     {
+      "name": "Compress",
+      "el": null
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Get-HotFix | Sort-Object InstalledOn -Descending | Select-Object -First 1 HotFixID, InstalledOn | ConvertTo-Json -Compress": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "ArrayLiteralAst",
+   "CommandAst",
+   "CommandParameterAst",
+   "ConstantExpressionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-HotFix",
+    "resolved": "Get-HotFix",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-HotFix",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   },
+   {
+    "name": "Sort-Object",
+    "resolved": "Sort-Object",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Sort-Object InstalledOn -Descending",
+    "elements": [
+     {
+      "k": "s",
+      "v": "InstalledOn",
+      "t": "InstalledOn",
+      "bare": true
+     },
+     {
+      "k": "p",
+      "n": "Descending",
+      "t": "-Descending"
+     }
+    ],
+    "bound": [
+     {
+      "name": "Descending",
+      "el": null
+     },
+     {
+      "name": "Property",
+      "el": {
+       "k": "s",
+       "v": "InstalledOn",
+       "t": "InstalledOn",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   },
+   {
+    "name": "Select-Object",
+    "resolved": "Select-Object",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Select-Object -First 1 HotFixID, InstalledOn",
+    "elements": [
+     {
+      "k": "p",
+      "n": "First",
+      "t": "-First"
+     },
+     {
+      "k": "n",
+      "v": "1",
+      "t": "1"
+     },
+     {
+      "k": "l",
+      "t": "HotFixID, InstalledOn",
+      "i": [
+       {
+        "k": "s",
+        "v": "HotFixID",
+        "t": "HotFixID",
+        "bare": true
+       },
+       {
+        "k": "s",
+        "v": "InstalledOn",
+        "t": "InstalledOn",
+        "bare": true
+       }
+      ]
+     }
+    ],
+    "bound": [
+     {
+      "name": "First",
+      "el": {
+       "k": "n",
+       "v": "1",
+       "t": "1"
+      }
+     },
+     {
+      "name": "Property",
+      "el": {
+       "k": "l",
+       "t": "HotFixID, InstalledOn",
+       "i": [
+        {
+         "k": "s",
+         "v": "HotFixID",
+         "t": "HotFixID",
+         "bare": true
+        },
+        {
+         "k": "s",
+         "v": "InstalledOn",
+         "t": "InstalledOn",
+         "bare": true
+        }
+       ]
+      }
+     }
+    ],
+    "bindErrors": []
+   },
+   {
+    "name": "ConvertTo-Json",
+    "resolved": "ConvertTo-Json",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "ConvertTo-Json -Compress",
+    "elements": [
+     {
+      "k": "p",
+      "n": "Compress",
+      "t": "-Compress"
+     }
+    ],
+    "bound": [
+     {
+      "name": "Compress",
+      "el": null
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Get-ExecutionPolicy": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-ExecutionPolicy",
+    "resolved": "Get-ExecutionPolicy",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Security",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-ExecutionPolicy",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Get-Date -Format yyyy": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-Date",
+    "resolved": "Get-Date",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-Date -Format yyyy",
+    "elements": [
+     {
+      "k": "p",
+      "n": "Format",
+      "t": "-Format"
+     },
+     {
+      "k": "s",
+      "v": "yyyy",
+      "t": "yyyy",
+      "bare": true
+     }
+    ],
+    "bound": [
+     {
+      "name": "Format",
+      "el": {
+       "k": "s",
+       "v": "yyyy",
+       "t": "yyyy",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Start-Sleep -Seconds 30": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "ConstantExpressionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Start-Sleep",
+    "resolved": "Start-Sleep",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Start-Sleep -Seconds 30",
+    "elements": [
+     {
+      "k": "p",
+      "n": "Seconds",
+      "t": "-Seconds"
+     },
+     {
+      "k": "n",
+      "v": "30",
+      "t": "30"
+     }
+    ],
+    "bound": [
+     {
+      "name": "Seconds",
+      "el": {
+       "k": "n",
+       "v": "30",
+       "t": "30"
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ }
+}

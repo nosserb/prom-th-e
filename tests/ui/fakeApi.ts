@@ -1,0 +1,91 @@
+/** Faux serveur local pour les tests d'interface : il remplace fetch et note chaque appel. */
+import { vi } from 'vitest'
+import type { PlatformStatus, Preview, Settings, Verdict } from '@shared/types.ts'
+
+export interface Call {
+  method: string
+  path: string
+  body: unknown
+}
+
+type Handler = (call: Call) => unknown
+/** Réponse fixe (objet JSON ou Response) ou fonction qui la calcule. */
+type RouteValue = Handler | object
+
+export const STATUS: PlatformStatus = {
+  server: { version: '2.0.0', startedAt: '2026-11-12T10:00:00.000Z', listen: '127.0.0.1:4317', dataDir: 'C:\\projet\\data' },
+  ollama: { available: true, version: '0.40.16', latencyMs: 12, error: null, baseUrl: 'http://127.0.0.1:11434' },
+  models: {
+    installed: [{ name: 'promethee:latest', family: 'qwen3', parameterSize: '8.19B', quantization: 'Q4_K_M', contextLength: 32768, sizeBytes: 5_027_785_798, capabilities: ['completion', 'tools'], modifiedAt: '2026-11-11T22:34:16Z' }],
+    loaded: [],
+    selected: 'promethee:latest',
+  },
+  engine: { available: true, version: '5.1.26100.9818', codePage: 850, constrained: true, running: 0, timeoutSec: 120, error: null },
+  policy: { read: 131, sensitive: 21, destructive: 40, forbidden: 63, custom: 0, targets: 0 },
+  stats: {
+    days: Array.from({ length: 14 }, (_, i) => ({ date: `2026-11-${String(i + 1).padStart(2, '0')}`, executed: 0, failed: 0, refused: 0 })),
+    executed: 0,
+    refused: 0,
+    failed: 0,
+    audits: 0,
+    aiReplies: 0,
+    speeds: [],
+    findings: { critical: 0, high: 0, medium: 0, low: 0, info: 0 },
+  },
+  recent: [{ id: 'a1', at: '2026-11-12T10:00:00.000Z', kind: 'system', outcome: 'info', title: 'Serveur Prométhée 2.0.0 démarré' }],
+  alerts: [],
+  audits: [{ module: 'tls', title: 'TLS / SSL', last: null }],
+}
+
+export const SETTINGS: Settings = {
+  model: null,
+  engine: { timeoutSec: 120, constrainedLanguage: true, confirmRead: true, roots: ['C:\\Users\\essai'] },
+  allowlist: { custom: [], unlocked: [] },
+  ollama: { baseUrl: 'http://127.0.0.1:11434', replyTimeoutSec: 180 },
+}
+
+export const verdict = (level: Verdict['level'], over: Partial<Verdict> = {}): Verdict => ({
+  level,
+  reasons: [],
+  commands: [{ name: 'Get-Date', resolved: 'Get-Date', kind: 'Cmdlet', source: null, level, note: 'pipeline' }],
+  writes: [],
+  network: [],
+  ...over,
+})
+
+export const preview = (command: string, v: Verdict): Preview => ({ ticket: v.level === 'denied' ? null : 'a'.repeat(32), command, cwd: 'C:\\Users\\essai', verdict: v, expiresAt: v.level === 'denied' ? null : Date.now() + 300_000 })
+
+const json = (data: unknown, status = 200): Response => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })
+export const ndjson = (events: unknown[]): Response => new Response(events.map((e) => JSON.stringify(e)).join('\n') + '\n', { status: 200, headers: { 'Content-Type': 'application/x-ndjson' } })
+
+/** Installe un faux fetch. « routes » associe « MÉTHODE /chemin » à une réponse ou à une fonction. */
+export function fakeApi(routes: Record<string, RouteValue> = {}): { calls: Call[]; set(key: string, value: RouteValue): void } {
+  const table: Record<string, RouteValue> = {
+    'GET /api/session': { token: 't'.repeat(48), version: '2.0.0', dev: false },
+    'GET /api/status': STATUS,
+    'GET /api/settings': SETTINGS,
+    'GET /api/journal': { entries: [], total: 0 },
+    'GET /api/engine/cwd': { cwd: 'C:\\Users\\essai' },
+    ...routes,
+  }
+  const calls: Call[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, 'http://127.0.0.1:4317')
+      const method = init?.method ?? 'GET'
+      const call: Call = { method, path: url.pathname, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined }
+      calls.push(call)
+      const found = table[`${method} ${url.pathname}`]
+      if (found === undefined) return json({ error: { code: 'not_found', message: `Route de test absente : ${method} ${url.pathname}` } }, 404)
+      const value = typeof found === 'function' ? (found as Handler)(call) : found
+      return value instanceof Response ? value : json(value)
+    }),
+  )
+  return { calls, set: (key, value) => void (table[key] = value) }
+}
+
+/** Faux fetch qui échoue toujours : le serveur local est arrêté. */
+export function offlineApi(): void {
+  vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))))
+}
