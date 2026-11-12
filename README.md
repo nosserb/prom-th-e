@@ -51,7 +51,7 @@ Le détail, les limites connues et le modèle de menace sont dans [docs/SECURITE
 ## Tests
 
 ```powershell
-npm test            # 194 tests : politique, pont de la TUI, moteur réel, audits, API, interface
+npm test            # 199 tests : politique, pont de la TUI, moteur réel, audits, API, interface
 npm run test:e2e    # 10 parcours dans Chrome, avec le vrai serveur et le vrai PowerShell
 npm run verify      # types + tests + parcours
 ```

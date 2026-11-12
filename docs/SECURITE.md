@@ -67,7 +67,7 @@ La TUI applique la même politique, sans la réimplémenter. Elle lance le pont 
 | Analyse et liste blanche | `policy.ts` | `policy.ts`, par le pont |
 | Commande refusée | refusée | refusée, non proposée, raison rendue au modèle |
 | Confirmation | ticket à usage unique, clic | demande de validation au clavier |
-| Exécution | mode de langage contraint | langage complet |
+| Exécution | mode de langage contraint | mode de langage contraint pour les commandes de la liste blanche, langage complet pour ce que tu valides « hors politique » |
 | Journal | `data/journal.jsonl` | `Documents\Promethee\journal.jsonl`, lu par la console |
 
 La TUI a un second mode, **souple**, choisi avec `/politique souple`. Ce que l'analyse ne sait pas vérifier (script, compilateur, programme lancé par son chemin) t'est alors montré comme « hors politique », en rouge, et tu le valides. Certains refus sont des **planchers** et tiennent dans les deux modes (`floor` dans `policy.ts`, décision dans `relax.ts`) :
@@ -77,6 +77,8 @@ La TUI a un second mode, **souple**, choisi avec `/politique souple`. Ce que l'a
 - commande qui affaiblit une protection de Windows ou efface un disque
 - chemin réseau
 - erreur de syntaxe
+
+En mode souple, le pont regarde aussi ce que l'analyse d'une ligne ne montre pas. Un script `.ps1` lancé par son chemin est lu et analysé : s'il contient un plancher, il est refusé. Une adresse IP ou un hôte d'URL écrit en clair dans les arguments d'une commande hors liste (`python scan.py 10.0.0.5`) doit être dans le périmètre, sinon la commande est refusée.
 
 Si le pont ne répond pas, la TUI n'invente pas de verdict : elle retombe sur la validation manuelle de chaque commande et l'affiche dans sa barre d'état.
 
@@ -97,5 +99,4 @@ Si le pont ne répond pas, la TUI n'invente pas de verdict : elle retombe sur la
 - **Mode contraint désactivable.** Si tu le coupes dans les réglages, il ne reste que la politique.
 - **Sortie des commandes.** Le journal garde les 800 derniers caractères de chaque sortie. Il reste sur ta machine, dans `data/`.
 - **Windows uniquement.** Le moteur vise PowerShell 5.1. Les tests qui l'exercent sont ignorés ailleurs.
-- **TUI, mode souple.** Une commande hors politique n'est contrôlée que par ta lecture. Une cible passée à un script (`python scan.py 10.0.0.5`) échappe au périmètre : l'analyse ne voit pas ce que fait le script.
-- **TUI, exécution.** La TUI exécute en langage PowerShell complet, sans le mode contraint de la console. Il n'y reste que la politique et ta validation.
+- **TUI, mode souple.** Une commande hors politique s'exécute en langage complet, avec tes droits, après ta validation. Le contenu d'un script n'est lu que s'il est en PowerShell (`.ps1`). Pour un script Python ou un exécutable, seules les cibles écrites en clair dans ses arguments sont contrôlées.

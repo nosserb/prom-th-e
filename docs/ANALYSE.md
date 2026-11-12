@@ -75,8 +75,8 @@ Direction : la nuit, l'or antique et le feu. Une console sombre dont la seule lu
 ## 6. Ce qui a été vérifié
 
 - Types stricts sur l'interface, le serveur et les tests de bout en bout.
-- 194 tests unitaires et d'intégration, dont 64 cas de politique enregistrés avec le vrai parseur, 17 tests du pont et du journal commun, et 9 tests qui lancent le vrai PowerShell.
-- Côté TUI : 65 tests sans écran, et un essai de bout en bout avec le vrai modèle, le vrai PowerShell et le vrai pont.
+- 199 tests unitaires et d'intégration, dont 64 cas de politique enregistrés avec le vrai parseur, 22 tests du pont de la TUI, et 9 tests qui lancent le vrai PowerShell.
+- Côté TUI : 109 tests sans écran, dont quatre avec le vrai pont ou le vrai PowerShell, et un essai de bout en bout avec le vrai modèle, le vrai PowerShell et le vrai pont.
 - 10 parcours dans Chrome avec le vrai serveur : terminal, refus, écriture confirmée, journal, audit, réglages, cerveau avec le modèle réel, mise en page à 390 et 820 px.
 - Aucune erreur de console sur les pages capturées.
 
