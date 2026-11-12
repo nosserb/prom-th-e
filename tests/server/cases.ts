@@ -14,7 +14,12 @@ export interface PolicyCase {
 }
 
 /** Commandes analysées en plus des cas : elles servent aux tests du pont de la TUI (« cd » seul, lecteur). */
-export const EXTRA_COMMANDS: readonly string[] = ['cd ..', 'cd $env:TEMP', 'Set-Location -Path sous-dossier', 'Get-Date']
+export const EXTRA_COMMANDS: readonly string[] = [
+  'cd ..', 'cd $env:TEMP', 'Set-Location -Path sous-dossier', 'Get-Date',
+  // Commandes que la politique ne sait pas analyser : cibles en clair, scripts lancés par leur chemin
+  'python scan.py 10.0.0.5', 'python scan.py --url https://exemple.fr/x -p 80', 'python scan.py 127.0.0.1', 'python scan.py 10.0.0.0/24',
+  '.\\scan.ps1', '& .\\scan.ps1 -Verbose', 'powershell -File .\\scan.ps1',
+]
 
 export const CASES: readonly PolicyCase[] = [
   // ---------------------------------------------------------------- Lecture

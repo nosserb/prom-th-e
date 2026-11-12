@@ -114,6 +114,21 @@ export function isSingleHost(value: string): boolean {
   return (HOSTNAME.test(v) && v.length <= 253) || (IPV6.test(v) && v.includes(':'))
 }
 
+const IPV4_INSIDE = /(?<![\d.])((?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d))(\/\d{1,2}|-\d{1,3})?(?![\d.])/g
+const URL_HOST = /\b[a-z][a-z0-9+.-]*:\/\/(?:[^\/\s@]*@)?(\[[0-9a-f:]+\]|[^\/\s:?#]+)/gi
+
+/**
+ * Machines qu'un argument désigne en clair : adresses IPv4 (seules, avec un port, un masque ou une plage) et
+ * hôtes d'URL. Sert à contrôler le périmètre d'une commande que la politique ne sait pas analyser
+ * (« python scan.py 10.0.0.5 »). Une plage ou un masque est rendu tel quel : il ne peut jamais être dans le périmètre.
+ */
+export function mentionedHosts(value: string): string[] {
+  const hosts: string[] = []
+  for (const m of value.matchAll(URL_HOST)) if (!/^file:/i.test(m[0])) hosts.push((m[1] ?? '').toLowerCase().replace(/^\[|\]$/g, ''))
+  for (const m of value.matchAll(IPV4_INSIDE)) hosts.push(`${m[1] ?? ''}${m[2] ?? ''}`)
+  return [...new Set(hosts.filter(Boolean))]
+}
+
 /** Hôte d'une URL http(s), ou null si ce n'en est pas une. */
 export function hostFromUrl(value: string): string | null {
   const candidate = /^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `http://${value}`

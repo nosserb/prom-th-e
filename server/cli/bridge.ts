@@ -5,12 +5,14 @@
  * il analyse une commande, rend un verdict, et tient à jour la liste blanche et le périmètre que
  * les deux interfaces partagent.
  */
-import type { Analysis } from '../../shared/analysis.ts'
+import fs from 'node:fs'
+import path from 'node:path'
+import type { Analysis, Element } from '../../shared/analysis.ts'
 import { scopeInput } from '../../shared/schemas.ts'
 import type { PolicyMode, PolicyOutcome, PolicyReason, Verdict } from '../../shared/types.ts'
 import type { Analyzer } from '../engine/analyzer.ts'
 import { APPS, CMDLETS, appKey } from '../engine/catalog.ts'
-import { existingDirectory, isInside } from '../engine/paths.ts'
+import { existingDirectory, hostInScope, isInside, mentionedHosts } from '../engine/paths.ts'
 import { evaluate, modulesToPreload } from '../engine/policy.ts'
 import { decide, isPolicyMode } from '../engine/relax.ts'
 import type { Journal } from '../journal.ts'
@@ -34,6 +36,8 @@ export interface BridgeVerdict extends Verdict {
   /** Raisons qui refusent la commande dans ce mode. */
   blocking: PolicyReason[]
   modules: string[]
+  /** La commande doit s'exécuter en mode de langage contraint (réglage de la console, commandes de la liste blanche). */
+  constrained: boolean
   /** « cd dossier » seul : le dossier où la commande mène. */
   cd?: string
 }
@@ -47,6 +51,41 @@ export class BridgeError extends Error {
 }
 
 const MAX_COMMAND = 4000
+const MAX_SCRIPT = 256 * 1024
+
+/** Toutes les constantes d'une commande, quel que soit leur niveau (paramètres, listes). */
+function constants(elements: readonly Element[]): string[] {
+  const out: string[] = []
+  for (const el of elements) {
+    if ((el.k === 's' || el.k === 'n' || el.k === 'x') && el.v) out.push(el.v)
+    if (el.a) out.push(...constants([el.a]))
+    if (el.i) out.push(...constants(el.i))
+  }
+  return out
+}
+
+/** Machines citées en clair dans les arguments d'une commande (adresses IPv4, hôtes d'URL). */
+export function explicitTargets(analysis: Analysis): string[] {
+  const hosts = new Set<string>()
+  for (const cmd of analysis.commands) {
+    for (const value of [cmd.name ?? '', ...constants(cmd.elements)]) for (const host of mentionedHosts(value)) hosts.add(host)
+  }
+  return [...hosts]
+}
+
+/**
+ * Script PowerShell que la commande lance par son chemin : « .\\scan.ps1 », « & C:\\x\\scan.ps1 »,
+ * « powershell -File scan.ps1 ». Renvoie le chemin tel qu'il est écrit, ou null.
+ */
+export function scriptPath(analysis: Analysis): string | null {
+  if (!analysis.ok || analysis.commands.length !== 1) return null
+  const cmd = analysis.commands[0]
+  if (!cmd?.name) return null
+  if (/\.ps1$/i.test(cmd.name)) return cmd.name
+  if (!/^(?:powershell|pwsh)(?:\.exe)?$/i.test(cmd.name)) return null
+  const values = cmd.elements.filter((el) => el.k === 's' && typeof el.v === 'string').map((el) => el.v ?? '')
+  return values.find((v) => /\.ps1$/i.test(v)) ?? null
+}
 const CD_NODES = new Set(['ScriptBlockAst', 'NamedBlockAst', 'PipelineAst', 'CommandAst', 'CommandParameterAst', 'StringConstantExpressionAst'])
 
 const text = (value: unknown, name: string): string => {
@@ -89,6 +128,7 @@ export class Bridge {
     for (const rule of [...CMDLETS.values(), ...APPS.values()]) counts[rule.level]++
     return {
       counts,
+      constrained: s.engine.constrainedLanguage,
       custom: s.allowlist.custom,
       unlocked: s.allowlist.unlocked,
       roots: s.engine.roots,
@@ -111,16 +151,65 @@ export class Bridge {
       const found = existingDirectory(dir, target, home)
       if (!found.ok) {
         const reason: PolicyReason = { code: 'bad-cwd', message: found.message, severity: 'block', floor: true }
-        return { level: 'denied', reasons: [reason], commands: [{ ...finding, level: 'denied' }], writes: [], network: [], outcome: 'refused', mode, blocking: [reason], modules: [] }
+        return { level: 'denied', reasons: [reason], commands: [{ ...finding, level: 'denied' }], writes: [], network: [], outcome: 'refused', mode, blocking: [reason], modules: [], constrained: false }
       }
       const reasons: PolicyReason[] = [{ code: 'cd', message: `Change le dossier courant : ${found.cwd}`, severity: 'info' }]
       if (!s.engine.roots.some((root) => isInside(found.cwd, root)))
         reasons.push({ code: 'cd-outside', message: 'Ce dossier est en dehors de tes dossiers de travail : les écritures y seront refusées.', severity: 'info' })
-      return { level: 'read', reasons, commands: [finding], writes: [], network: [], outcome: 'read', mode, blocking: [], modules: [], cd: found.cwd }
+      return { level: 'read', reasons, commands: [finding], writes: [], network: [], outcome: 'read', mode, blocking: [], modules: [], constrained: s.engine.constrainedLanguage, cd: found.cwd }
     }
 
-    const verdict = evaluate(analysis, { cwd: dir, roots: s.engine.roots, home, custom: s.allowlist.custom, unlocked: s.allowlist.unlocked, targets: scope.list(), systemRoot })
-    return { ...verdict, ...decide(verdict, mode), mode, modules: modulesToPreload(analysis) }
+    const ctx = { cwd: dir, roots: s.engine.roots, home, custom: s.allowlist.custom, unlocked: s.allowlist.unlocked, targets: scope.list(), systemRoot }
+    const verdict = evaluate(analysis, ctx)
+    const decision = decide(verdict, mode)
+    const result: BridgeVerdict = { ...verdict, ...decision, mode, modules: modulesToPreload(analysis), constrained: s.engine.constrainedLanguage && decision.outcome !== 'outside' }
+    if (decision.outcome !== 'outside') return result
+
+    // Hors politique (mode souple) : l'analyse ne sait pas ce que fait la commande. Deux contrôles restent possibles.
+    // 1. Une machine citée en clair dans ses arguments doit être dans le périmètre.
+    const foreign = explicitTargets(analysis).filter((host) => !hostInScope(host, scope.list()))
+    if (foreign.length > 0) {
+      const blocking: PolicyReason[] = foreign.map((host) => ({
+        code: 'target-out-of-scope',
+        severity: 'block',
+        floor: true,
+        subject: host,
+        message: `« ${host} » n’est pas dans ton périmètre autorisé, et cette commande n’est pas analysable : elle est refusée.`,
+        plain: `« ${host} » n’est pas dans ton périmètre autorisé, et cette commande n’est pas analysable : elle est refusée.`,
+      }))
+      return { ...result, outcome: 'refused', blocking, reasons: [...verdict.reasons, ...blocking], network: [...new Set([...verdict.network, ...foreign])] }
+    }
+    // 2. Un script PowerShell lancé par son chemin : son contenu, lui, s'analyse.
+    const script = scriptPath(analysis)
+    if (script) return this.withScript(result, script, dir, mode, ctx)
+    return result
+  }
+
+  /** Analyse le contenu d'un script .ps1 : ses planchers refusent la commande, le reste s'ajoute à ce que tu lis avant de valider. */
+  private async withScript(outer: BridgeVerdict, script: string, dir: string, mode: PolicyMode, ctx: Parameters<typeof evaluate>[1]): Promise<BridgeVerdict> {
+    const file = path.win32.resolve(dir, script.replace(/^~(?=[\\/])/, this.deps.home))
+    const name = path.win32.basename(file)
+    const note = (message: string): BridgeVerdict => ({ ...outer, reasons: [...outer.reasons, { code: 'script', message, severity: 'warn' }] })
+    let content: string
+    try {
+      if (/^[\\/]{2}/.test(file)) return outer
+      if (fs.statSync(file).size > MAX_SCRIPT) return note(`${name} est trop long pour être analysé : son contenu n’est pas contrôlé.`)
+      content = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').trim()
+    } catch {
+      return note(`${name} est introuvable ou illisible : son contenu n’est pas contrôlé.`)
+    }
+    if (!content) return outer
+    const inner = evaluate(await this.deps.analyzer.analyze(content), ctx)
+    const floors = decide(inner, mode).blocking
+    if (floors.length > 0) {
+      const blocking = floors.map((r) => ({ ...r, message: `Dans ${name} : ${r.plain ?? r.message}`, plain: `Dans ${name} : ${r.plain ?? r.message}` }))
+      return { ...outer, outcome: 'refused', blocking, reasons: [...outer.reasons, ...blocking], writes: inner.writes, network: inner.network }
+    }
+    return {
+      ...note(`Contenu de ${name} analysé : aucune commande destructrice verrouillée ni cible hors périmètre.`),
+      writes: [...new Set([...outer.writes, ...inner.writes])],
+      network: [...new Set([...outer.network, ...inner.network])],
+    }
   }
 
   /** Autorise des commandes : débloque une destructrice, ou ajoute une commande absente de la liste. Les interdites le restent. */

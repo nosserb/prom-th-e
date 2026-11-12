@@ -6,7 +6,8 @@ import type { AddressInfo } from 'node:net'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import type { JournalEntry, PlatformStatus } from '../../shared/types.ts'
 import { createApp } from '../../server/app.ts'
-import { Bridge, BridgeError, soleCd } from '../../server/cli/bridge.ts'
+import { Bridge, BridgeError, explicitTargets, scriptPath, soleCd } from '../../server/cli/bridge.ts'
+import { mentionedHosts } from '../../server/engine/paths.ts'
 import { defaultSettings, loadConfig } from '../../server/config.ts'
 import { evaluate } from '../../server/engine/policy.ts'
 import { decide } from '../../server/engine/relax.ts'
@@ -60,6 +61,30 @@ describe('politique de la TUI : stricte ou souple', () => {
     const settings = { ...defaultSettings(loadConfig({}, { home: tmp, dataDir: tmp })), allowlist: { custom: [], unlocked: ['winget'] } }
     expect(catalogItems(settings).find((i) => i.name === 'winget.exe')).toMatchObject({ level: 'read', unlocked: true })
     expect(catalogItems(settings).find((i) => i.name === 'ipconfig.exe')?.unlocked).toBeUndefined()
+  })
+})
+
+describe('pont : machines et scripts cités par une commande', () => {
+  it('repère les adresses et les hôtes d’URL écrits en clair', () => {
+    expect(mentionedHosts('10.0.0.5')).toEqual(['10.0.0.5'])
+    expect(mentionedHosts('10.0.0.5:8080')).toEqual(['10.0.0.5'])
+    expect(mentionedHosts('10.0.0.0/24')).toEqual(['10.0.0.0/24'])
+    expect(mentionedHosts('10.0.0.1-50')).toEqual(['10.0.0.1-50'])
+    expect(mentionedHosts('https://exemple.fr:8443/x?y=1')).toEqual(['exemple.fr'])
+    expect(mentionedHosts('ftp://moi@serveur.test/f')).toEqual(['serveur.test'])
+    expect(mentionedHosts('file://C:/x')).toEqual([])
+    for (const plain of ['scan.py', 'Cargo.toml', '--version', '1.2.3', '999.1.1.1', 'a@b.fr'])
+      expect(mentionedHosts(plain), plain).toEqual([])
+    expect(explicitTargets(fixture('python scan.py --url https://exemple.fr/x -p 80'))).toEqual(['exemple.fr'])
+    expect(explicitTargets(fixture('python -m py_compile x.py'))).toEqual([])
+  })
+
+  it('reconnaît un script PowerShell lancé par son chemin', () => {
+    expect(scriptPath(fixture('.\\scan.ps1'))).toBe('.\\scan.ps1')
+    expect(scriptPath(fixture('& .\\scan.ps1 -Verbose'))).toBe('.\\scan.ps1')
+    expect(scriptPath(fixture('powershell -File .\\scan.ps1'))).toBe('.\\scan.ps1')
+    expect(scriptPath(fixture('.\\outil.exe'))).toBeNull()
+    expect(scriptPath(fixture('Get-Date'))).toBeNull()
   })
 })
 
@@ -136,6 +161,57 @@ describe('pont : demandes de la TUI', () => {
     await bridge.handle({ op: 'cible-retirer', host: 'scanme.example.org' })
     await expect(bridge.handle({ op: 'cible-retirer', host: 'scanme.example.org' })).rejects.toMatchObject({ code: 'not_found' })
     expect(journal.query({ kind: 'scope' })).toHaveLength(2)
+  })
+
+  it('dit si la commande doit s’exécuter en mode de langage contraint', async () => {
+    expect(await bridge.verdict('Get-Date', dir, 'stricte')).toMatchObject({ outcome: 'read', constrained: true })
+    expect(await bridge.verdict('python -m py_compile x.py', dir, 'souple')).toMatchObject({ outcome: 'outside', constrained: false })
+    expect(bridge.summary()).toMatchObject({ constrained: true })
+    const config = loadConfig({ SystemRoot: 'C:\\Windows' }, { home: dir, dataDir: dir })
+    new SettingsStore(path.join(dir, 'reglages.json'), defaultSettings(config)).patch({ engine: { constrainedLanguage: false } })
+    const later = new Date(Date.now() + 5000)
+    fs.utimesSync(path.join(dir, 'reglages.json'), later, later)
+    expect(await bridge.verdict('Get-Date', dir, 'stricte')).toMatchObject({ outcome: 'read', constrained: false })
+  })
+
+  it('en mode souple, refuse une commande non analysable qui cite une machine hors périmètre', async () => {
+    const refused = await bridge.verdict('python scan.py 10.0.0.5', dir, 'souple')
+    expect(refused).toMatchObject({ outcome: 'refused', network: ['10.0.0.5'] })
+    expect(refused.blocking).toMatchObject([{ code: 'target-out-of-scope', floor: true, subject: '10.0.0.5' }])
+    expect(await bridge.verdict('python scan.py --url https://exemple.fr/x -p 80', dir, 'souple')).toMatchObject({ outcome: 'refused' })
+    // Une plage ou un masque ne peut jamais être dans le périmètre
+    expect(await bridge.verdict('python scan.py 10.0.0.0/24', dir, 'souple')).toMatchObject({ outcome: 'refused' })
+    // Cette machine, ou une cible déclarée : la commande passe à ta validation
+    expect(await bridge.verdict('python scan.py 127.0.0.1', dir, 'souple')).toMatchObject({ outcome: 'outside' })
+    await bridge.handle({ op: 'cible-ajouter', host: '10.0.0.5', attest: true })
+    expect(await bridge.verdict('python scan.py 10.0.0.5', dir, 'souple')).toMatchObject({ outcome: 'outside', blocking: [] })
+  })
+
+  it('en mode souple, analyse le contenu d’un script PowerShell lancé par son chemin', async () => {
+    const script = path.join(dir, 'scan.ps1')
+    // Le script vise une cible hors périmètre : refusé, avec le nom du script dans la raison
+    fs.writeFileSync(script, '\uFEFFnmap -Pn scanme.example.org\r\n')
+    const scan = await bridge.verdict('.\\scan.ps1', dir, 'souple')
+    expect(scan.outcome).toBe('refused')
+    expect(scan.blocking[0]).toMatchObject({ code: 'target-out-of-scope', floor: true, subject: 'scanme.example.org' })
+    expect(scan.blocking[0]?.message).toBe('Dans scan.ps1 : nmap : « scanme.example.org » n’est pas dans ton périmètre autorisé.')
+    // Il supprime : refusé tant que Remove-Item n'est pas débloquée
+    fs.writeFileSync(script, 'Remove-Item notes.txt')
+    for (const command of ['.\\scan.ps1', '& .\\scan.ps1 -Verbose', 'powershell -File .\\scan.ps1'])
+      expect((await bridge.verdict(command, dir, 'souple')).blocking.map((r) => r.code), command).toEqual(['destructive'])
+    bridge.allow(['Remove-Item'])
+    const unlocked = await bridge.verdict('.\\scan.ps1', dir, 'souple')
+    expect(unlocked).toMatchObject({ outcome: 'outside', writes: [path.join(dir, 'notes.txt')] })
+    // Il ne fait que lire : hors politique (un script reste à ta validation), avec la note d'analyse
+    fs.writeFileSync(script, 'ipconfig /all')
+    const read = await bridge.verdict('.\\scan.ps1', dir, 'souple')
+    expect(read).toMatchObject({ outcome: 'outside', constrained: false })
+    expect(read.reasons.find((r) => r.code === 'script')?.message).toContain('Contenu de scan.ps1 analysé')
+    // Script absent : la note le dit, rien n'est inventé
+    fs.rmSync(script)
+    expect((await bridge.verdict('.\\scan.ps1', dir, 'souple')).reasons.find((r) => r.code === 'script')?.message).toContain('introuvable')
+    // En mode strict, un script lancé par son chemin est refusé sans être lu
+    expect((await bridge.verdict('.\\scan.ps1', dir, 'stricte')).blocking.map((r) => r.code)).toEqual(['path-invocation'])
   })
 
   it('voit les réglages changés par la console pendant qu’il tourne', async () => {
