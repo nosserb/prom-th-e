@@ -41,7 +41,7 @@ Le modèle n'a accès qu'à l'étape 1. L'étape 4 n'est déclenchée que par un
 - **Chemins écrits.** Doivent être des constantes, résolues puis comparées aux dossiers autorisés. Les jonctions sont suivies. Le dossier de Windows, les chemins réseau et les lecteurs PowerShell (`HKLM:`, `Function:`) sont refusés en écriture.
 - **Chemins réseau (`\\serveur\partage`).** Refusés partout : ils enverraient tes identifiants Windows au serveur visé.
 - **Outils système.** `whoami`, `ipconfig`, `netstat`… doivent se trouver dans `System32`, et le PATH de l'exécution place les dossiers de Windows en tête.
-- **Arguments.** `ipconfig` et `route` en lecture seulement. `ping` sans envoi continu ni paquets surdimensionnés. `curl.exe` en GET, HEAD ou OPTIONS vers http(s). `nmap` : options de découverte, une cible à la fois, ni leurres, ni usurpation, ni cibles aléatoires, ni scripts offensifs ou de déni de service.
+- **Arguments.** `ipconfig` et `route` en lecture seulement. `winget` : chercher et lister sont des lectures, installer ou désinstaller demande un déblocage. `ping` sans envoi continu ni paquets surdimensionnés. `curl.exe` en GET, HEAD ou OPTIONS vers http(s). `nmap` : options de découverte, une cible à la fois, ni leurres, ni usurpation, ni cibles aléatoires, ni scripts offensifs ou de déni de service.
 
 Chaque règle a un cas dans `tests/server/cases.ts`, enregistré avec le vrai parseur.
 
@@ -54,9 +54,31 @@ Par défaut, la commande s'exécute en `ConstrainedLanguage`. PowerShell bloque 
 Les audits réseau et les tests de ports (`nmap`, `Test-NetConnection -Port`) n'acceptent que :
 
 - la machine locale ;
-- les cibles déclarées dans Audits › Périmètre, avec attestation que la cible t'appartient ou que tu as une autorisation écrite.
+- les cibles déclarées dans Audits › Périmètre, ou dans la TUI avec `/perimetre ajouter`, avec attestation que la cible t'appartient ou que tu as une autorisation écrite.
 
 La vérification est faite par le serveur avant le premier paquet. Chaque déclaration et chaque refus sont écrits au journal. Les redirections HTTP qui sortent du périmètre ne sont pas suivies.
+
+## La TUI `prmt`
+
+La TUI applique la même politique, sans la réimplémenter. Elle lance le pont (`server/cli/pont.ts`) et lui envoie chaque commande avant de te la montrer. Le pont fait les étapes 1 et 2 du chemin ci-dessus, analyse et verdict, et rien d'autre : il n'exécute jamais.
+
+| | Console | TUI |
+|---|---|---|
+| Analyse et liste blanche | `policy.ts` | `policy.ts`, par le pont |
+| Commande refusée | refusée | refusée, non proposée, raison rendue au modèle |
+| Confirmation | ticket à usage unique, clic | demande de validation au clavier |
+| Exécution | mode de langage contraint | langage complet |
+| Journal | `data/journal.jsonl` | `Documents\Promethee\journal.jsonl`, lu par la console |
+
+La TUI a un second mode, **souple**, choisi avec `/politique souple`. Ce que l'analyse ne sait pas vérifier (script, compilateur, programme lancé par son chemin) t'est alors montré comme « hors politique », en rouge, et tu le valides. Certains refus sont des **planchers** et tiennent dans les deux modes (`floor` dans `policy.ts`, décision dans `relax.ts`) :
+
+- commande destructrice non débloquée, y compris `winget install`
+- test de ports ou scan vers une cible hors périmètre, ou vers une cible calculée
+- commande qui affaiblit une protection de Windows ou efface un disque
+- chemin réseau
+- erreur de syntaxe
+
+Si le pont ne répond pas, la TUI n'invente pas de verdict : elle retombe sur la validation manuelle de chaque commande et l'affiche dans sa barre d'état.
 
 ## Garde de l'API
 
@@ -75,3 +97,5 @@ La vérification est faite par le serveur avant le premier paquet. Chaque décla
 - **Mode contraint désactivable.** Si tu le coupes dans les réglages, il ne reste que la politique.
 - **Sortie des commandes.** Le journal garde les 800 derniers caractères de chaque sortie. Il reste sur ta machine, dans `data/`.
 - **Windows uniquement.** Le moteur vise PowerShell 5.1. Les tests qui l'exercent sont ignorés ailleurs.
+- **TUI, mode souple.** Une commande hors politique n'est contrôlée que par ta lecture. Une cible passée à un script (`python scan.py 10.0.0.5`) échappe au périmètre : l'analyse ne voit pas ce que fait le script.
+- **TUI, exécution.** La TUI exécute en langage PowerShell complet, sans le mode contraint de la console. Il n'y reste que la politique et ta validation.

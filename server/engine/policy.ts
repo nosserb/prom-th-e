@@ -84,6 +84,10 @@ const VARIABLE_SCOPES = new Set(['global', 'local', 'script', 'private'])
 const SCRIPT_HOST_EXTENSIONS = new Set(['.bat', '.cmd', '.ps1', '.psm1', '.vbs', '.vbe', '.js', '.jse', '.wsf', '.hta', '.msi', '.lnk'])
 
 const block = (code: string, message: string): PolicyReason => ({ code, message, severity: 'block' })
+/** Refus qui tient même en politique souple : destruction, cible hors périmètre, protections de Windows. */
+const floor = (code: string, message: string): PolicyReason => ({ code, message, severity: 'block', floor: true })
+/** Catégories interdites qui sont aussi des planchers. Les interpréteurs n'en sont pas : la politique souple les laisse à ta validation. */
+const FLOOR_CATEGORIES = new Set(['protections', 'disques'])
 const warn = (code: string, message: string): PolicyReason => ({ code, message, severity: 'warn' })
 const info = (code: string, message: string): PolicyReason => ({ code, message, severity: 'info' })
 
@@ -139,7 +143,7 @@ interface Draft {
 
 function checkWritePath(value: string, label: string, ctx: PolicyContext, draft: Draft): void {
   const resolved = classifyPath(value, ctx)
-  if (resolved.kind === 'unc') draft.reasons.push(block('unc-path', `${label} : les chemins réseau (\\\\serveur\\partage) sont refusés.`))
+  if (resolved.kind === 'unc') draft.reasons.push(floor('unc-path', `${label} : les chemins réseau (\\\\serveur\\partage) sont refusés.`))
   else if (resolved.kind === 'provider') draft.reasons.push(block('provider-write', `${label} : écriture hors du système de fichiers (« ${value} ») refusée.`))
   else if (!resolved.inScope) draft.reasons.push(block('out-of-scope', `${label} : « ${resolved.absolute} » est en dehors des dossiers autorisés en écriture.`))
   else if (isInside(resolved.absolute, ctx.systemRoot)) draft.reasons.push(block('out-of-scope', `${label} : écriture dans le dossier de Windows refusée.`))
@@ -155,7 +159,7 @@ function checkReadPath(value: string, label: string, ctx: PolicyContext, draft: 
 function checkScanHost(host: string, label: string, ctx: PolicyContext, draft: Draft): void {
   draft.network.push(host)
   if (!hostInScope(host, ctx.targets))
-    draft.reasons.push(block('target-out-of-scope', `${label} : « ${host} » n’est pas dans ton périmètre autorisé. Déclare cette cible dans Audits › Périmètre si elle t’appartient ou si tu as une autorisation écrite.`))
+    draft.reasons.push({ ...floor('target-out-of-scope', `${label} : « ${host} » n’est pas dans ton périmètre autorisé. Déclare cette cible dans Audits › Périmètre si elle t’appartient ou si tu as une autorisation écrite.`), plain: `${label} : « ${host} » n’est pas dans ton périmètre autorisé.`, subject: host })
 }
 
 function evaluateCmdlet(cmd: AnalyzedCommand, rule: CmdRule, label: string, ctx: PolicyContext, draft: Draft): void {
@@ -178,13 +182,13 @@ function evaluateCmdlet(cmd: AnalyzedCommand, rule: CmdRule, label: string, ctx:
 
   // Chemins réseau, où qu'ils apparaissent : ils enverraient les identifiants Windows au serveur visé.
   const everyConstant = cmd.elements.flatMap((el) => constants(el) ?? [])
-  if (everyConstant.some((v) => /^[\\/]{2}/.test(v))) draft.reasons.push(block('unc-path', `${label} : les chemins réseau (\\\\serveur\\partage) sont refusés, ils enverraient tes identifiants Windows au serveur visé.`))
+  if (everyConstant.some((v) => /^[\\/]{2}/.test(v))) draft.reasons.push(floor('unc-path', `${label} : les chemins réseau (\\\\serveur\\partage) sont refusés, ils enverraient tes identifiants Windows au serveur visé.`))
 
   // Interrogation d'une autre machine par un paramètre générique.
   for (const b of boundParam(cmd, ['ComputerName', 'CimSession']).filter((x) => !(rule.host ?? []).includes(x.name))) {
     const values = constants(b.el)
     draft.sensitive = true
-    if (!values) draft.reasons.push(block('dynamic-target', `${label} : la machine visée par -${b.name} n’est pas une constante.`))
+    if (!values) draft.reasons.push(floor('dynamic-target', `${label} : la machine visée par -${b.name} n’est pas une constante.`))
     else {
       draft.network.push(...values.map((v) => v.toLowerCase()))
       draft.reasons.push(warn('remote-host', `${label} interroge une autre machine : ${values.join(', ')}.`))
@@ -212,18 +216,18 @@ function evaluateCmdlet(cmd: AnalyzedCommand, rule: CmdRule, label: string, ctx:
   for (const b of boundParam(cmd, rule.host ?? [])) {
     const values = constants(b.el)
     if (!values) {
-      if (scanning) draft.reasons.push(block('dynamic-target', `${label} : la cible n’est pas une constante, elle ne peut pas être vérifiée.`))
+      if (scanning) draft.reasons.push(floor('dynamic-target', `${label} : la cible n’est pas une constante, elle ne peut pas être vérifiée.`))
       else if (writing) draft.reasons.push(warn('dynamic-target', `${label} : la cible est calculée, vérifie-la avant de confirmer.`))
       continue
     }
     for (const v of values) {
       const host = b.name.toLowerCase() === 'uri' ? hostFromUrl(v) : isSingleHost(v) ? v.toLowerCase() : null
-      if (!host) draft.reasons.push(block('bad-target', `${label} : « ${v} » n’est pas ${b.name.toLowerCase() === 'uri' ? 'une URL http(s)' : 'un hôte unique'}.`))
+      if (!host) draft.reasons.push(floor('bad-target', `${label} : « ${v} » n’est pas ${b.name.toLowerCase() === 'uri' ? 'une URL http(s)' : 'un hôte unique'}.`))
       else if (scanning) checkScanHost(host, label, ctx, draft)
       else draft.network.push(host)
     }
   }
-  if (scanning && boundParam(cmd, rule.host ?? []).length === 0) draft.reasons.push(block('dynamic-target', `${label} : indique la cible avec -ComputerName.`))
+  if (scanning && boundParam(cmd, rule.host ?? []).length === 0) draft.reasons.push(floor('dynamic-target', `${label} : indique la cible avec -ComputerName.`))
   // Start-Process débloqué : il ne doit quand même jamais lancer un interpréteur interdit ni un script.
   if (resolvedName === 'start-process') {
     const programs = constants(boundParam(cmd, ['FilePath'])[0]?.el)
@@ -243,8 +247,8 @@ function evaluateCmdlet(cmd: AnalyzedCommand, rule: CmdRule, label: string, ctx:
 function evaluateCommand(cmd: AnalyzedCommand, ctx: PolicyContext, draft: Draft): CommandFinding {
   const kind = (['Cmdlet', 'Function', 'Application', 'ExternalScript', 'Alias', 'NotFound', 'Dynamic'].includes(cmd.kind) ? cmd.kind : 'Other') as CommandKind
   const finding: CommandFinding = { name: cmd.name ?? cmd.text.slice(0, 60), resolved: cmd.resolved, kind, source: cmd.source, level: 'denied', note: '' }
-  const refuse = (code: string, message: string, note: string): CommandFinding => {
-    draft.reasons.push(block(code, message))
+  const refuse = (code: string, message: string, note: string, hard = false, extra: Pick<PolicyReason, 'plain' | 'subject'> = {}): CommandFinding => {
+    draft.reasons.push({ ...(hard ? floor(code, message) : block(code, message)), ...extra })
     return { ...finding, note }
   }
   if (!cmd.name) return refuse('dynamic-command', `Commande calculée à l’exécution (« ${cmd.text.slice(0, 80)} ») : elle ne peut pas être vérifiée.`, 'commande dynamique')
@@ -262,10 +266,10 @@ function evaluateCommand(cmd: AnalyzedCommand, ctx: PolicyContext, draft: Draft)
   const custom = ctx.custom.find((c) => c.name.toLowerCase() === key)
   const unlocked = ctx.unlocked.some((u) => u.toLowerCase() === key)
 
-  if (rule?.level === 'forbidden') return refuse('forbidden', `${label} est interdit : ${rule.note ?? rule.category}.`, `interdit · ${rule.category}`)
+  if (rule?.level === 'forbidden') return refuse('forbidden', `${label} est interdit : ${rule.note ?? rule.category}.`, `interdit · ${rule.category}`, FLOOR_CATEGORIES.has(rule.category))
   if (rule?.level === 'destructive' && !unlocked)
-    return refuse('destructive', `${label} est une commande destructrice (${rule.note ?? rule.category}), refusée par défaut. Tu peux la débloquer dans Réglages › Liste blanche.`, `destructif · ${rule.category}`)
-  if (!rule && !custom) return refuse('not-allowlisted', `${label} n’est pas dans la liste blanche. Tu peux l’ajouter dans Réglages › Liste blanche.`, 'hors liste blanche')
+    return refuse('destructive', `${label} est une commande destructrice (${rule.note ?? rule.category}), refusée par défaut. Tu peux la débloquer dans Réglages › Liste blanche.`, `destructif · ${rule.category}`, true, { plain: `${label} est une commande destructrice (${rule.note ?? rule.category}), refusée par défaut.`, subject: key })
+  if (!rule && !custom) return refuse('not-allowlisted', `${label} n’est pas dans la liste blanche. Tu peux l’ajouter dans Réglages › Liste blanche.`, 'hors liste blanche', false, { plain: `${label} n’est pas dans la liste blanche.`, subject: key })
 
   let level: RiskLevel = rule ? (rule.level === 'read' ? 'read' : 'sensitive') : custom?.level === 'read' ? 'read' : 'sensitive'
   const before = draft.reasons.length
@@ -286,11 +290,15 @@ function evaluateCommand(cmd: AnalyzedCommand, ctx: PolicyContext, draft: Draft)
       const result = appRule.args(argv)
       draft.reasons.push(...result.reasons)
       if (result.level) level = result.level
+      if (result.needsUnlock) {
+        if (unlocked) draft.reasons.push(warn('unlocked', `${cmd.name} : ${result.needsUnlock} (commande que tu as débloquée).`))
+        else draft.reasons.push({ ...floor('destructive', `${cmd.name} : ${result.needsUnlock}. C’est refusé par défaut : tu peux débloquer « ${key} » dans la liste blanche.`), plain: `${cmd.name} : ${result.needsUnlock}, refusé par défaut.`, subject: key })
+      }
       for (const host of result.hosts ?? []) draft.network.push(host)
       for (const host of result.scanHosts ?? []) checkScanHost(host, cmd.name, ctx, draft)
       for (const file of result.writes ?? []) checkWritePath(file, `${cmd.name} (fichier de sortie)`, ctx, draft)
     }
-    if (argv?.some((a) => /^[\\/]{2}/.test(a))) draft.reasons.push(block('unc-path', `${cmd.name} : les chemins réseau sont refusés.`))
+    if (argv?.some((a) => /^[\\/]{2}/.test(a))) draft.reasons.push(floor('unc-path', `${cmd.name} : les chemins réseau sont refusés.`))
   } else if (rule) {
     evaluateCmdlet(cmd, rule as CmdRule, label, ctx, draft)
   } else if (cmd.elements.some((el) => el.k === 'b')) {
@@ -308,7 +316,7 @@ export function evaluate(analysis: Analysis, ctx: PolicyContext): Verdict {
   const draft: Draft = { reasons: [], writes: [], network: [], sensitive: false }
   if (!analysis.ok) {
     const first = analysis.errors[0] ?? 'erreur inconnue'
-    draft.reasons.push(block('syntax', `Erreur de syntaxe PowerShell : ${first}`))
+    draft.reasons.push(floor('syntax', `Erreur de syntaxe PowerShell : ${first}`))
     return { level: 'denied', reasons: draft.reasons, commands: [], writes: [], network: [] }
   }
 

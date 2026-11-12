@@ -1,6 +1,7 @@
 /** Point d'entrée : npm start (ou « node server/index.ts »). */
 import { createApp } from './app.ts'
 import { VERSION, loadConfig } from './config.ts'
+import { writeRendezvous } from './lien.ts'
 
 const config = loadConfig()
 const app = await createApp({ config })
@@ -17,7 +18,10 @@ app.server.listen(config.port, config.host, () => {
   console.log(`  Console   ${url}`)
   console.log(`  Écoute    ${config.host}:${config.port} (cette machine uniquement)`)
   console.log(`  Données   ${config.dataDir}`)
-  console.log(`  Moteur    ${app.engine.available ? 'PowerShell prêt' : 'PowerShell indisponible'}\n`)
+  console.log(`  Moteur    ${app.engine.available ? 'PowerShell prêt' : 'PowerShell indisponible'}`)
+  // La TUI « prmt » lit ce fichier pour partager la liste blanche, le périmètre et le journal.
+  const lien = writeRendezvous(config)
+  console.log(`  TUI prmt  ${lien ? `reliée (${lien})` : 'non reliée : dossier Documents\\Promethee inaccessible'}\n`)
 })
 
 let closing = false

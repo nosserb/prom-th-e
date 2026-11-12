@@ -15,7 +15,7 @@ export interface Config {
   dev: boolean
   home: string
   systemRoot: string
-  /** Dossier de la TUI « prmt », lu en lecture seule pour afficher ses sessions. */
+  /** Dossier de la TUI « prmt » : ses sessions et son journal y sont lus, le fichier de rendez-vous y est écrit. */
   tuiDir: string
   defaultOllamaUrl: string
 }
@@ -40,7 +40,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
     dev: env.PROMETHEE_DEV === '1',
     home,
     systemRoot: env.SystemRoot ?? env.windir ?? 'C:\\Windows',
-    tuiDir: path.join(home, 'Documents', 'Promethee'),
+    tuiDir: env.PROMETHEE_TUI ? path.resolve(env.PROMETHEE_TUI) : path.join(home, 'Documents', 'Promethee'),
     defaultOllamaUrl: ollamaUrlFromEnv(env),
     ...overrides,
   }

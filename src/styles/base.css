@@ -419,6 +419,18 @@ kbd {
   font-family: var(--f-code);
   font-weight: 500;
 }
+/* Origine d'une entrée du journal : faite dans la TUI prmt */
+.badge-origine {
+  height: 18px;
+  margin-left: 8px;
+  padding: 0 6px;
+  font: 500 0.66rem var(--f-code);
+  letter-spacing: 0.04em;
+  color: #f1d08a;
+  border-color: var(--trait-or);
+  background: rgba(217, 154, 33, 0.08);
+  vertical-align: middle;
+}
 .point {
   width: 8px;
   height: 8px;

@@ -297,7 +297,10 @@ describe.skipIf(!windows)('API locale', () => {
     const status = await json<PlatformStatus>('GET', '/api/status')
     const commands = await journal('command')
     const today = status.stats.days.at(-1)
-    expect((today?.executed ?? 0) + (today?.failed ?? 0)).toBe(commands.length)
+    // Une commande annulée n'est ni exécutée ni en échec
+    expect(commands.some((c) => c.outcome === 'cancelled')).toBe(true)
+    expect((today?.executed ?? 0) + (today?.failed ?? 0)).toBe(commands.filter((c) => c.outcome !== 'cancelled').length)
+    expect(status.tui).toEqual({ linked: false, lastAt: null, actions: 0 })
     expect(status.stats.refused).toBe((await journal('refusal')).length)
     expect(status.engine).toMatchObject({ available: true, constrained: true, running: 0 })
     expect(status.models.selected).toBe('promethee:latest')

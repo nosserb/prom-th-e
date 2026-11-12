@@ -65,6 +65,32 @@ export function classifyPath(value: string, ctx: PathContext): ResolvedPath {
   return { kind: 'file', absolute, inScope }
 }
 
+/**
+ * Valide un changement de dossier (« cd ») : le dossier doit exister et se trouver dans les dossiers autorisés.
+ * Renvoie le chemin réel, ou une raison lisible.
+ */
+export function resolveDirectory(from: string, to: string, roots: readonly string[], home: string): { ok: true; cwd: string } | { ok: false; code: string; message: string } {
+  const found = existingDirectory(from, to, home)
+  if (!found.ok) return found
+  if (!roots.some((root) => isInside(found.cwd, root))) return { ok: false, code: 'cwd_out_of_scope', message: `« ${found.cwd} » est en dehors des dossiers autorisés (${roots.join(', ')}).` }
+  return found
+}
+
+/** Chemin réel d'un dossier local existant (les jonctions sont suivies). Les chemins réseau sont refusés. */
+export function existingDirectory(from: string, to: string, home: string): { ok: true; cwd: string } | { ok: false; code: string; message: string } {
+  const expanded = to === '~' || /^~[\\/]/.test(to) ? home + to.slice(1) : to
+  if (/^[\\/]{2}/.test(expanded) || /^[\\/]{2}/.test(from)) return { ok: false, code: 'bad_cwd', message: 'Les chemins réseau ne sont pas autorisés.' }
+  const wanted = win.resolve(from, expanded)
+  try {
+    const real = fs.realpathSync.native(wanted)
+    if (!fs.statSync(real).isDirectory()) throw new Error('pas un dossier')
+    if (/^[\\/]{2}/.test(real)) return { ok: false, code: 'bad_cwd', message: 'Les chemins réseau ne sont pas autorisés.' }
+    return { ok: true, cwd: real }
+  } catch {
+    return { ok: false, code: 'bad_cwd', message: `Le dossier « ${wanted} » n’existe pas.` }
+  }
+}
+
 export function isLoopback(host: string): boolean {
   const h = host.toLowerCase().replace(/^\[|\]$/g, '')
   return h === 'localhost' || h === '::1' || /^127(?:\.\d{1,3}){3}$/.test(h)

@@ -34,6 +34,8 @@ export interface AppArgResult {
   hosts?: string[]
   scanHosts?: string[]
   writes?: string[]
+  /** Ces arguments rendent la commande destructrice : elle doit avoir été débloquée dans les réglages. */
+  needsUnlock?: string
 }
 
 export interface AppRule {
@@ -43,6 +45,8 @@ export interface AppRule {
   /** Doit se trouver dans System32 (protection contre un exécutable placé plus tôt dans le PATH). */
   system: boolean
   args?: (argv: string[]) => AppArgResult
+  /** Certains de ses arguments demandent un déblocage (voir needsUnlock) : la liste blanche propose de la débloquer. */
+  unlockable?: true
 }
 
 const block = (code: string, message: string): PolicyReason => ({ code, message, severity: 'block' })
@@ -237,7 +241,15 @@ addApp('curl', { level: 'sensitive', category: 'réseau', system: true, note: 'e
 addApp('nmap', { level: 'sensitive', category: 'réseau', system: false, note: 'teste des ports : cible dans le périmètre autorisé', args: nmapArgs })
 addApp('ollama', { level: 'read', category: 'IA locale', system: false, args: ollamaArgs })
 
-addApp('taskkill shutdown net net1 netsh sc reg schtasks icacls takeown attrib winget choco', {
+/** winget : chercher et lister sont des lectures ; installer, mettre à jour ou désinstaller doivent être débloqués. */
+function wingetArgs(argv: string[]): AppArgResult {
+  const sub = (argv[0] ?? '').toLowerCase()
+  if (['search', 'list', 'show', 'source', '--version', '-v', '--info', ''].includes(sub) && !argv.some((a) => /^(?:add|remove|reset|update)$/i.test(a))) return { level: 'read', reasons: [] }
+  return { level: 'sensitive', reasons: [], needsUnlock: `winget ${sub} installe, met à jour ou retire un logiciel` }
+}
+
+addApp('winget', { level: 'read', category: 'système', system: false, note: 'recherche en lecture ; installation à débloquer', args: wingetArgs, unlockable: true })
+addApp('taskkill shutdown net net1 netsh sc reg schtasks icacls takeown attrib choco', {
   level: 'destructive',
   category: 'système',
   system: false,

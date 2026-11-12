@@ -17,6 +17,6 @@ export default defineConfig({
     url: `http://127.0.0.1:${PORT}/api/session`,
     reuseExistingServer: false,
     timeout: 60_000,
-    env: { PROMETHEE_PORT: String(PORT), PROMETHEE_DATA: 'test-results/donnees-e2e' },
+    env: { PROMETHEE_PORT: String(PORT), PROMETHEE_DATA: 'test-results/donnees-e2e', PROMETHEE_TUI: 'test-results/tui-e2e' },
   },
 })

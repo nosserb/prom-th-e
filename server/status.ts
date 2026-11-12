@@ -1,4 +1,6 @@
 /** État de la plateforme pour le tableau de bord. Tout vient de mesures réelles : journal, audits, Ollama, moteur. */
+import fs from 'node:fs'
+import path from 'node:path'
 import type { Alert, CatalogItem, CatalogLevel, DayStat, JournalEntry, PlatformStatus, ScopeTarget, Settings, Severity } from '../shared/types.ts'
 import type { Audits } from './audits/registry.ts'
 import { countBySeverity, MODULES } from './audits/registry.ts'
@@ -9,6 +11,7 @@ import { APPS, CMDLETS } from './engine/catalog.ts'
 import type { Engine } from './engine/engine.ts'
 import type { ProbeResult } from './engine/runner.ts'
 import type { Journal } from './journal.ts'
+import { RENDEZVOUS } from './lien.ts'
 
 export interface StatusDeps {
   config: Config
@@ -32,7 +35,7 @@ export function catalogItems(settings: Settings): CatalogItem[] {
   const unlocked = new Set(settings.allowlist.unlocked.map((u) => u.toLowerCase()))
   const items: CatalogItem[] = []
   for (const [name, rule] of CMDLETS) items.push({ name, level: rule.level, category: rule.category, note: rule.note ?? '', ...(rule.level === 'destructive' ? { unlocked: unlocked.has(name) } : {}) })
-  for (const [name, rule] of APPS) items.push({ name: `${name}.exe`, level: rule.level, category: rule.category, note: rule.note ?? '', ...(rule.level === 'destructive' ? { unlocked: unlocked.has(name) } : {}) })
+  for (const [name, rule] of APPS) items.push({ name: `${name}.exe`, level: rule.level, category: rule.category, note: rule.note ?? '', ...(rule.level === 'destructive' || rule.unlockable ? { unlocked: unlocked.has(name) } : {}) })
   for (const c of settings.allowlist.custom) items.push({ name: c.name, level: c.level, category: 'liste personnelle', note: 'ajoutée par toi, arguments non contrôlés', custom: true })
   return items.sort((a, b) => a.name.localeCompare(b.name))
 }
@@ -51,7 +54,8 @@ export function dayStats(entries: readonly JournalEntry[], now: Date): DayStat[]
     if (!stat) continue
     if (e.kind === 'refusal') stat.refused++
     else if (e.outcome === 'ok') stat.executed++
-    else stat.failed++
+    // Une commande annulée (par toi, ici ou dans la TUI) n'est pas un échec
+    else if (e.outcome !== 'cancelled') stat.failed++
   }
   return [...days.values()]
 }
@@ -92,7 +96,7 @@ export class StatusService {
       const codes = Array.isArray(e.data?.codes) ? (e.data.codes as unknown[]).map(String) : []
       if (!codes.some((c) => ['forbidden', 'destructive', 'method-call', 'static-member', 'dynamic-command', 'target-out-of-scope', 'out-of-scope', 'unc-path', 'env-assign', 'drive-variable'].includes(c))) continue
       kept++
-      alerts.push({ id: e.id, at: e.at, severity: 'low', title: 'Commande bloquée par la politique', detail: `${e.title}${e.data?.origin === 'ai' ? ' (proposée par le modèle)' : ''}`, source: 'policy' })
+      alerts.push({ id: e.id, at: e.at, severity: 'low', title: 'Commande bloquée par la politique', detail: `${e.title}${e.data?.origin === 'ai' ? ' (proposée par le modèle)' : e.data?.origin === 'tui' ? ' (dans la TUI prmt)' : ''}`, source: 'policy' })
     }
     const order: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 }
     return alerts.sort((a, b) => order[a.severity] - order[b.severity] || b.at.localeCompare(a.at)).slice(0, 12)
@@ -123,10 +127,13 @@ export class StatusService {
     }
     const history = audits.history()
     const ai = entries.filter((e) => e.kind === 'ai' && e.outcome === 'ok')
+    // Activité de la TUI : les entrées de son journal (commandes exécutées, refusées, annulées)
+    const fromTui = entries.filter((e) => e.data?.origin === 'tui' && (e.kind === 'command' || e.kind === 'refusal'))
     const speeds = ai.map((e) => Number(e.data?.tokensPerSec ?? 0)).filter((v) => v > 0).slice(-20)
 
     return {
       server: { version: VERSION, startedAt, listen: `${config.host}:${config.port}`, dataDir: config.dataDir },
+      tui: { linked: fs.existsSync(path.join(config.tuiDir, RENDEZVOUS)), lastAt: fromTui.at(-1)?.at ?? null, actions: fromTui.length },
       ollama: { available: health.available, version: health.version, latencyMs: health.latencyMs, error: health.error, baseUrl: s.ollama.baseUrl },
       models,
       engine: { available: probe.available, version: probe.version, codePage: probe.codePage, constrained: s.engine.constrainedLanguage, running: engine.running, timeoutSec: s.engine.timeoutSec, error: probe.error },

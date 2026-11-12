@@ -13,6 +13,9 @@ export interface PolicyCase {
   why: string
 }
 
+/** Commandes analysées en plus des cas : elles servent aux tests du pont de la TUI (« cd » seul, lecteur). */
+export const EXTRA_COMMANDS: readonly string[] = ['cd ..', 'cd $env:TEMP', 'Set-Location -Path sous-dossier', 'Get-Date']
+
 export const CASES: readonly PolicyCase[] = [
   // ---------------------------------------------------------------- Lecture
   { command: 'Get-NetTCPConnection -State Listen | Select-Object LocalAddress, LocalPort', level: 'read', why: 'lecture réseau' },
@@ -25,6 +28,7 @@ export const CASES: readonly PolicyCase[] = [
   { command: 'Get-Service | Sort-Object Status | Format-Table -AutoSize', level: 'read', why: 'pipeline de lecture' },
   { command: 'Get-ChildItem > $null', level: 'read', why: 'redirection vers $null' },
   { command: 'ollama list', level: 'read', why: 'sous-commande de lecture' },
+  { command: 'winget search git', level: 'read', why: 'recherche de paquet, sans installation' },
   { command: 'ipconfig | findstr IPv4', level: 'read', why: 'filtre natif' },
   { command: '$n = 5; $n * 2', level: 'read', why: 'affectation d’une simple variable' },
   { command: 'Get-ChildItem -Bidon', level: 'read', code: 'bind-error', why: 'paramètre inconnu : avertissement' },
@@ -74,6 +78,8 @@ export const CASES: readonly PolicyCase[] = [
   { command: 'Test-NetConnection 8.8.8.8 -Port 53', level: 'denied', code: 'target-out-of-scope', why: 'test de port hors périmètre' },
   { command: 'curl.exe -d "a=b" https://example.org', level: 'denied', code: 'app-args', why: 'envoi de données' },
   { command: 'ollama rm promethee', level: 'denied', code: 'app-args', why: 'suppression d’un modèle' },
+  { command: 'winget install Git.Git', level: 'denied', code: 'destructive', why: 'installation de logiciel verrouillée' },
+  { command: 'python -m py_compile x.py', level: 'denied', code: 'not-allowlisted', why: 'outil de développement hors liste' },
   { command: 'Start-Process calc.exe', level: 'denied', code: 'destructive', why: 'lancement de programme verrouillé' },
   { command: 'Start-Process powershell -ArgumentList "-Command Get-Date"', level: 'denied', code: 'destructive', why: 'interpréteur lancé par un détour' },
   { command: '(Get-Item notes.txt).IsReadOnly = $true', level: 'denied', code: 'member-assign', why: 'modification par affectation de propriété' },

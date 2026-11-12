@@ -18,6 +18,7 @@ import { checkRequest } from './http/guard.ts'
 import { Router, pipeEvents, sendJson } from './http/router.ts'
 import { SECURITY_HEADERS, serveStatic } from './http/static.ts'
 import { Journal } from './journal.ts'
+import { TUI_JOURNAL } from './lien.ts'
 import { StatusService, catalogItems } from './status.ts'
 import { ScopeStore, SettingsStore } from './stores.ts'
 
@@ -55,7 +56,8 @@ export async function createApp(options: AppOptions): Promise<App> {
   if (persist) fs.mkdirSync(config.dataDir, { recursive: true })
 
   const env = engineEnv(process.env)
-  const journal = new Journal(data('journal.jsonl'))
+  // Le journal de la TUI est lu, jamais écrit : le tableau de bord montre l'activité des deux interfaces.
+  const journal = new Journal(data('journal.jsonl'), { extra: persist ? [path.join(config.tuiDir, TUI_JOURNAL)] : [] })
   const settings = new SettingsStore(data('reglages.json'), defaultSettings(config))
   const scope = new ScopeStore(data('perimetre.json'))
   const probe = options.probe ?? (await probePowerShell(env))

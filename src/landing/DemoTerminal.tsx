@@ -14,8 +14,10 @@ interface ToolView {
   id: string
   label: string
   cmd: string
-  state: 'wait' | 'run' | 'ok'
+  state: 'wait' | 'run' | 'ok' | 'refus'
   text: string
+  /** Refus de la politique : la commande à taper pour la permettre. */
+  advice?: string
   lines: readonly string[] | null
   diff: readonly DiffLine[] | null
 }
@@ -35,7 +37,7 @@ interface Screen {
 }
 
 const SPINNER = ['·', '✢', '✳', '✶', '✻', '✽', '✻', '✶', '✳', '✢']
-const HINTS = '/ commandes · @ fichiers · ! commande · # mémoire · Shift+Tab mode plan'
+const HINTS = '/aide · Shift+Tab plan · Esc interrompre · Ctrl+C ×2 quitter'
 const PROMPT_HINT = '↑↓ choisir · Entrée valider (ou tape le numéro) · Esc refuser'
 const blank = (): Screen => ({ items: [], typed: '', spin: null, tasks: null, prompt: null, pressed: false, model: { text: 'promethee', color: '' } })
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
@@ -135,6 +137,11 @@ export function DemoTerminal() {
         case 'result':
           if (tool(op.id)) setTool(op.id, { state: 'ok', lines: op.lines })
           break
+        case 'refus':
+          // Refus de la politique : pas de demande de validation, rien ne s'exécute
+          if (!(await pause(500))) return
+          if (tool(op.id)) setTool(op.id, { state: 'refus', text: op.reason, advice: op.advice })
+          break
         case 'text':
           if (tool(op.id)) setTool(op.id, { state: 'ok', text: op.summary, lines: null, diff: op.diff ?? null })
           break
@@ -229,11 +236,16 @@ export function DemoTerminal() {
               <b>
                 <span className="tui-o">✻</span> Bienvenue dans Prométhée !
               </b>
-              {'\n\n'}
-              <span className="tui-dim">
-                {'  /aide pour l’aide, /modele pour changer de modèle\n  IA locale de cybersécurité · hors ligne · tes données restent sur ta machine\n  Exécution de commandes : '}
-              </span>
+              {'\n'}
+              <span className="tui-dim">{'  IA locale de cybersécurité · hors ligne · tes données restent sur ta machine\n\n  modèle    '}</span>
+              <span className="tui-ok">●</span>
+              {' promethee · 8.19B Q4_K_M · prêt\n'}
+              <span className="tui-dim">{'  politique '}</span>
+              <span className="tui-ok">●</span>
+              {' stricte · liste blanche et périmètre partagés avec la console\n'}
+              <span className="tui-dim">{'  commandes '}</span>
               <span className="tui-o">tu valides chaque commande</span>
+              {' avant qu’elle s’exécute'}
             </div>
             {screen.items.map((item, i) => {
               if (item.k === 'user')
@@ -260,7 +272,13 @@ export function DemoTerminal() {
                     </div>
                     <div className="tui-sortie">
                       <span className="tui-dim">⎿</span>
-                      {t.lines ? (
+                      {t.state === 'refus' ? (
+                        <pre className="tui-pli">
+                          <b className="tui-rouge">✕ Refusée par la politique</b> : {t.text}
+                          {t.advice ? '\n' : null}
+                          {t.advice ? <span className="tui-dim">Pour la permettre : {t.advice}</span> : null}
+                        </pre>
+                      ) : t.lines ? (
                         <pre>{t.lines.join('\n')}</pre>
                       ) : (
                         <pre className={t.state === 'ok' ? undefined : 'tui-dim'}>
@@ -306,12 +324,21 @@ export function DemoTerminal() {
                   <b>{screen.prompt.title}</b>
                 </div>
                 {'\n'}
-                {screen.prompt.body.map(([kind, text], i) => (
-                  <div key={i} className={kind === 'dim' ? 'tui-dim' : undefined}>
-                    {'  '}
-                    {kind === 'b' ? <b>{text}</b> : text}
-                  </div>
-                ))}
+                {screen.prompt.body.map(([kind, text], i) =>
+                  kind === 'lecture' || kind === 'sensible' ? (
+                    // Verdict de la politique : un signe et un mot, puis le mode
+                    <div key={i}>
+                      {'\n  '}
+                      <b className={kind === 'lecture' ? 'tui-ok' : 'tui-alerte'}>{kind === 'lecture' ? '● lecture' : '▲ sensible'}</b>
+                      <span className="tui-dim"> · {text}</span>
+                    </div>
+                  ) : (
+                    <div key={i} className={kind === 'dim' ? 'tui-dim' : undefined}>
+                      {'  '}
+                      {kind === 'b' ? <b>{text}</b> : text}
+                    </div>
+                  ),
+                )}
                 {screen.prompt.diff ? (
                   <>
                     {'\n'}
@@ -340,7 +367,9 @@ export function DemoTerminal() {
             )}
             <div className="tui-statut">
               <span>{screen.prompt ? PROMPT_HINT : HINTS}</span>
-              <span style={{ color: screen.model.color || undefined }}>{screen.model.text}</span>
+              <span>
+                <span style={{ color: screen.model.color || 'var(--tui-o)' }}>{screen.model.text}</span> · politique stricte
+              </span>
             </div>
           </div>
         </div>

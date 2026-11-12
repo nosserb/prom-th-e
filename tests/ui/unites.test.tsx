@@ -85,10 +85,13 @@ describe('présentation : éléments interactifs', () => {
   it('la palette filtre par nom et par alias', async () => {
     const user = userEvent.setup()
     render(<CommandPalette />)
-    expect(screen.getAllByRole('option')).toHaveLength(17)
+    expect(screen.getAllByRole('option')).toHaveLength(22)
     const input = screen.getByRole('textbox', { name: 'Filtrer les commandes de la TUI' })
     await user.type(input, 'co')
     expect(screen.getAllByRole('option').map((o) => within(o).getAllByText(/^\//)[0]?.textContent)).toEqual(['/compact', '/reprendre', '/code', '/commandes', '/contexte', '/copier'])
+    await user.clear(input)
+    await user.type(input, 'pe')
+    expect(screen.getAllByRole('option').map((o) => within(o).getAllByText(/^\//)[0]?.textContent)).toEqual(['/permissions', '/perimetre'])
     await user.clear(input)
     await user.type(input, '/zzz')
     expect(screen.getByText(/Aucune commande ne commence par/)).toBeInTheDocument()
@@ -97,13 +100,22 @@ describe('présentation : éléments interactifs', () => {
   it('la démo de validation suit les règles de la TUI', async () => {
     const user = userEvent.setup()
     render(<PermissionDemo />)
+    // Lecture : verdict affiché, trois choix dont « ne plus demander »
     expect(screen.getAllByRole('option')).toHaveLength(3)
-    await user.click(screen.getByRole('button', { name: /Commande qui supprime/ }))
+    expect(screen.getByText('● lecture')).toBeInTheDocument()
+    // Écriture : sensible, signalée, redemandée à chaque fois
+    await user.click(screen.getByRole('button', { name: /Commande qui écrit/ }))
     expect(screen.getAllByRole('option')).toHaveLength(2)
+    expect(screen.getByText('▲ sensible')).toBeInTheDocument()
     expect(screen.getByText(/peut modifier ou supprimer/)).toBeInTheDocument()
     screen.getByRole('listbox').focus()
     await user.keyboard('2')
     expect(await screen.findByText('Refusée')).toBeInTheDocument()
     expect(screen.getByText('Prométhée attend que tu lui dises quoi faire autrement.')).toBeInTheDocument()
+    // Suppression : refusée par la politique, sans demande de validation
+    await user.click(screen.getByRole('button', { name: /Commande qui supprime/ }))
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    expect(screen.getByText('✕ Refusée par la politique')).toBeInTheDocument()
+    expect(screen.getByText(/\/permissions autoriser remove-item/)).toBeInTheDocument()
   })
 })

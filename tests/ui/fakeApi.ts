@@ -14,6 +14,7 @@ type RouteValue = Handler | object
 
 export const STATUS: PlatformStatus = {
   server: { version: '2.0.0', startedAt: '2026-11-12T10:00:00.000Z', listen: '127.0.0.1:4317', dataDir: 'C:\\projet\\data' },
+  tui: { linked: true, lastAt: null, actions: 0 },
   ollama: { available: true, version: '0.40.16', latencyMs: 12, error: null, baseUrl: 'http://127.0.0.1:11434' },
   models: {
     installed: [{ name: 'promethee:latest', family: 'qwen3', parameterSize: '8.19B', quantization: 'Q4_K_M', contextLength: 32768, sizeBytes: 5_027_785_798, capabilities: ['completion', 'tools'], modifiedAt: '2026-11-11T22:34:16Z' }],

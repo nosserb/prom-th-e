@@ -16,7 +16,22 @@ export interface PolicyReason {
   message: string
   /** block : refus. warn : à lire avant de confirmer. info : contexte. */
   severity: 'block' | 'warn' | 'info'
+  /** Plancher : ce refus tient aussi en politique souple (destruction, cible hors périmètre, protections de Windows). */
+  floor?: true
+  /** Le constat seul, sans le renvoi vers un écran de la console (la TUI y ajoute ses propres commandes). */
+  plain?: string
+  /** Ce qu'il faudrait autoriser pour lever le refus : un nom de commande, ou un hôte. */
+  subject?: string
 }
+
+/**
+ * Politique de la TUI « prmt ». stricte : tout refus de la liste blanche est appliqué (comme la console).
+ * souple : seuls les planchers refusent ; le reste est montré comme « hors politique » et demande une validation.
+ */
+export type PolicyMode = 'stricte' | 'souple'
+
+/** read et sensitive : autorisée. outside : hors politique, à valider (souple seulement). refused : non exécutable. */
+export type PolicyOutcome = 'read' | 'sensitive' | 'outside' | 'refused'
 
 export interface CommandFinding {
   /** Nom tel que tapé. */
@@ -50,7 +65,8 @@ export interface Preview {
   expiresAt: number | null
 }
 
-export type ExecOrigin = 'terminal' | 'ai' | 'audit'
+/** terminal et ai : la console web. audit : un module d'audit. tui : la TUI « prmt », qui tient son propre journal. */
+export type ExecOrigin = 'terminal' | 'ai' | 'audit' | 'tui'
 
 export type ExecEvent =
   | { type: 'start'; execId: string; startedAt: string }
@@ -116,6 +132,7 @@ export interface CatalogItem {
   level: CatalogLevel
   category: string
   note: string
+  /** Présent si la commande peut être débloquée : destructrice, ou dont certains arguments le sont (winget install). */
   unlocked?: boolean
   custom?: boolean
 }
@@ -312,6 +329,8 @@ export interface DayStat {
 
 export interface PlatformStatus {
   server: { version: string; startedAt: string; listen: string; dataDir: string }
+  /** La TUI « prmt ». linked : elle sait où trouver la politique de la console. lastAt et actions viennent de son journal. */
+  tui: { linked: boolean; lastAt: string | null; actions: number }
   ollama: { available: boolean; version: string | null; latencyMs: number | null; error: string | null; baseUrl: string }
   models: { installed: ModelInfo[]; loaded: LoadedModel[]; selected: string | null }
   engine: {

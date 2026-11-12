@@ -23,31 +23,45 @@ export function writeJson(file: string, value: unknown): void {
   fs.renameSync(tmp, file)
 }
 
+/** Date de modification d'un fichier, ou 0 s'il n'existe pas. */
+const stamp = (file: string | null): number => (file ? (fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0) : 0)
+
 export class SettingsStore {
   private current: Settings
   private readonly file: string | null
+  private readonly defaults: Settings
+  private seen = 0
 
   constructor(file: string | null, defaults: Settings) {
     this.file = file
-    const saved = file ? readJson<Partial<Settings>>(file, {}) : {}
-    this.current = {
-      model: saved.model ?? defaults.model,
-      engine: { ...defaults.engine, ...saved.engine },
-      allowlist: { ...defaults.allowlist, ...saved.allowlist },
-      ollama: { ...defaults.ollama, ...saved.ollama },
+    this.defaults = defaults
+    this.current = this.read()
+  }
+
+  private read(): Settings {
+    const saved = this.file ? readJson<Partial<Settings>>(this.file, {}) : {}
+    this.seen = stamp(this.file)
+    return {
+      model: saved.model ?? this.defaults.model,
+      engine: { ...this.defaults.engine, ...saved.engine },
+      allowlist: { ...this.defaults.allowlist, ...saved.allowlist },
+      ollama: { ...this.defaults.ollama, ...saved.ollama },
     }
   }
 
+  /** La console et la TUI partagent ce fichier : il est relu dès que l'autre l'a modifié. */
   get(): Settings {
+    if (this.file && stamp(this.file) !== this.seen) this.current = this.read()
     return this.current
   }
 
   patch(patch: SettingsPatch): Settings {
+    const base = this.get()
     const next: Settings = {
-      model: patch.model === undefined ? this.current.model : patch.model,
-      engine: { ...this.current.engine, ...patch.engine },
-      allowlist: { ...this.current.allowlist, ...patch.allowlist },
-      ollama: { ...this.current.ollama, ...patch.ollama },
+      model: patch.model === undefined ? base.model : patch.model,
+      engine: { ...base.engine, ...patch.engine },
+      allowlist: { ...base.allowlist, ...patch.allowlist },
+      ollama: { ...base.ollama, ...patch.ollama },
     }
     if (patch.engine?.roots) {
       next.engine.roots = patch.engine.roots.map((root) => {
@@ -65,25 +79,36 @@ export class SettingsStore {
       })
     }
     this.current = next
-    if (this.file) writeJson(this.file, next)
+    if (this.file) {
+      writeJson(this.file, next)
+      this.seen = stamp(this.file)
+    }
     return next
   }
 }
 
 export class ScopeStore {
-  private targets: ScopeTarget[]
+  private targets: ScopeTarget[] = []
   private readonly file: string | null
+  private seen = 0
 
   constructor(file: string | null) {
     this.file = file
-    this.targets = file ? readJson<ScopeTarget[]>(file, []) : []
+    this.reload()
+  }
+
+  private reload(): void {
+    this.targets = this.file ? readJson<ScopeTarget[]>(this.file, []) : this.targets
+    this.seen = stamp(this.file)
   }
 
   list(): readonly ScopeTarget[] {
+    if (this.file && stamp(this.file) !== this.seen) this.reload()
     return this.targets
   }
 
   add(input: ScopeInput): ScopeTarget {
+    this.list()
     if (isLoopback(input.host)) throw badRequest('La machine locale est toujours autorisée, inutile de la déclarer.')
     if (this.targets.some((t) => t.host === input.host)) throw badRequest(`« ${input.host} » est déjà dans le périmètre.`)
     if (this.targets.length >= 100) throw badRequest('Le périmètre est limité à 100 cibles.')
@@ -100,7 +125,7 @@ export class ScopeStore {
   }
 
   remove(id: string): ScopeTarget {
-    const target = this.targets.find((t) => t.id === id)
+    const target = this.list().find((t) => t.id === id)
     if (!target) throw notFound('Cible introuvable dans le périmètre.')
     this.targets = this.targets.filter((t) => t.id !== id)
     this.save()
@@ -108,6 +133,8 @@ export class ScopeStore {
   }
 
   private save(): void {
-    if (this.file) writeJson(this.file, this.targets)
+    if (!this.file) return
+    writeJson(this.file, this.targets)
+    this.seen = stamp(this.file)
   }
 }

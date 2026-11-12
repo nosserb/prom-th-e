@@ -10,10 +10,10 @@ import type { Analysis } from '../shared/analysis.ts'
 import { PowerShellAnalyzer } from '../server/engine/analyzer.ts'
 import { engineEnv } from '../server/engine/runner.ts'
 import { CONFIG_CHECKS } from '../server/audits/modules/local.ts'
-import { CASES } from '../tests/server/cases.ts'
+import { CASES, EXTRA_COMMANDS } from '../tests/server/cases.ts'
 
 const analyzer = new PowerShellAnalyzer({ env: engineEnv(process.env), cwd: os.tmpdir() })
-const commands = [...new Set([...CASES.map((c) => c.command), ...CONFIG_CHECKS.map((c) => c.command), 'Get-Date -Format yyyy', 'Start-Sleep -Seconds 30'])]
+const commands = [...new Set([...CASES.map((c) => c.command), ...CONFIG_CHECKS.map((c) => c.command), ...EXTRA_COMMANDS, 'Get-Date -Format yyyy', 'Start-Sleep -Seconds 30'])]
 const out: Record<string, Analysis> = {}
 for (const command of commands) {
   const analysis = await analyzer.analyze(command)

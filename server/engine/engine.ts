@@ -8,14 +8,12 @@
  * L'IA ne peut qu'appeler preview() : elle propose, l'humain confirme.
  */
 import { randomBytes } from 'node:crypto'
-import fs from 'node:fs'
-import path from 'node:path'
 import type { Analysis } from '../../shared/analysis.ts'
 import type { ExecEvent, ExecOrigin, ExecSummary, Preview, ScopeTarget, Settings, Verdict } from '../../shared/types.ts'
 import { AppError, badRequest } from '../errors.ts'
 import type { Journal } from '../journal.ts'
 import type { Analyzer } from './analyzer.ts'
-import { isInside } from './paths.ts'
+import { resolveDirectory } from './paths.ts'
 import { evaluate, modulesToPreload, type PolicyContext } from './policy.ts'
 import type { ProbeResult, Runner, RunHandle } from './runner.ts'
 
@@ -53,7 +51,6 @@ export interface Execution {
 const TICKET_TTL_MS = 5 * 60_000
 const MAX_RUNNING = 4
 const MAX_OUTPUT_BYTES = 1024 * 1024
-const win = path.win32
 
 export class Engine {
   private readonly tickets = new Map<string, Ticket>()
@@ -78,22 +75,13 @@ export class Engine {
 
   /** Valide un changement de dossier demandé par le terminal (« cd »), sans passer par PowerShell. */
   resolveCwd(from: string, to: string): string {
-    const expanded = to === '~' || /^~[\\/]/.test(to) ? this.deps.home + to.slice(1) : to
-    if (/^[\\/]{2}/.test(expanded)) throw badRequest('Les chemins réseau ne sont pas autorisés.')
-    return this.checkCwd(win.resolve(from, expanded))
+    const result = resolveDirectory(from, to, this.deps.settings().engine.roots, this.deps.home)
+    if (!result.ok) throw badRequest(result.message, result.code)
+    return result.cwd
   }
 
   private checkCwd(cwd: string): string {
-    const roots = this.deps.settings().engine.roots
-    let real: string
-    try {
-      real = fs.realpathSync.native(cwd)
-      if (!fs.statSync(real).isDirectory()) throw new Error('pas un dossier')
-    } catch {
-      throw badRequest(`Le dossier « ${cwd} » n’existe pas.`, 'bad_cwd')
-    }
-    if (!roots.some((root) => isInside(real, root))) throw badRequest(`« ${real} » est en dehors des dossiers autorisés (${roots.join(', ')}).`, 'cwd_out_of_scope')
-    return real
+    return this.resolveCwd(cwd, '.')
   }
 
   private policyContext(cwd: string): PolicyContext {

@@ -4,5 +4,5 @@
     "lib": ["ES2023", "DOM"],
     "types": ["node"]
   },
-  "include": ["tests/e2e", "scripts/captures.ts", "playwright.config.ts"]
+  "include": ["tests/e2e", "scripts/captures.ts", "scripts/captures-demo.ts", "playwright.config.ts"]
 }

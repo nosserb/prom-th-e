@@ -6,15 +6,22 @@ import { BENCH, COMMANDS, MODES, type BenchRow } from './data.ts'
 // ------------------------------------------------------------------ Validation d'une commande (TUI)
 
 const OPT_NO = 'Non, et dire à Prométhée quoi faire autrement (Esc)'
+/**
+ * Trois commandes et ce que la TUI en fait, en politique stricte, sans rien avoir débloqué.
+ * Les verdicts et les messages sont ceux que rend le moteur de politique pour ces commandes.
+ */
 const PERMS = {
   safe: {
     cmd: 'Get-ChildItem .\\logs -Filter *.log',
     why: 'Liste les fichiers .log du dossier logs.',
-    prefix: 'Get-ChildItem',
+    prefix: 'get-childitem',
     out: ['    Répertoire : C:\\Users\\toi\\Desktop\\logs', '', 'Mode     LastWriteTime        Length Name', '----     -------------        ------ ----', '-a----   12/11/2026  09:14     48213 auth.log', '-a----   11/11/2026  22:47      9120 ancien.log'],
   },
-  danger: { cmd: 'Remove-Item .\\logs\\ancien.log', why: 'Supprime l’ancien journal.', prefix: '', out: [] as string[] },
+  write: { cmd: 'Set-Content .\\notes.txt "scan du 12/11"', why: 'Écrit la note dans notes.txt.', prefix: '', out: [] as string[] },
+  refused: { cmd: 'Remove-Item .\\logs\\ancien.log', why: 'Supprime l’ancien journal.', prefix: '', out: [] as string[] },
 } as const
+const REFUSAL = 'Remove-Item est une commande destructrice (supprime des fichiers ou leur contenu), refusée par défaut.'
+const REFUSAL_ADVICE = '/permissions autoriser remove-item'
 
 type PermKind = keyof typeof PERMS
 type Choice = 'yes' | 'always' | 'no'
@@ -25,7 +32,8 @@ export function PermissionDemo() {
   const [choice, setChoice] = useState<Choice | null>(null)
   const [ran, setRan] = useState(false)
   const perm = PERMS[kind]
-  const danger = kind === 'danger'
+  const danger = kind === 'write'
+  const refused = kind === 'refused'
   const options: readonly (readonly [Choice, string])[] = danger
     ? [['yes', 'Oui'], ['no', OPT_NO]]
     : [['yes', 'Oui'], ['always', `Oui, et ne plus demander pour « ${perm.prefix} » pendant cette session`], ['no', OPT_NO]]
@@ -59,14 +67,17 @@ export function PermissionDemo() {
     }
   }
 
-  const state = !choice ? 'wait' : choice === 'no' ? 'wait' : ran ? 'ok' : 'run'
+  const state = refused ? 'refus' : !choice ? 'wait' : choice === 'no' ? 'wait' : ran ? 'ok' : 'run'
   return (
     <div className="tui tui-compact">
       <div className="perm-haut" role="group" aria-label="Type de commande">
         <button type="button" className="btn btn-nu btn-s" aria-pressed={kind === 'safe'} onClick={() => reset('safe')}>
-          <i style={{ background: 'var(--ambre)' }} /> Commande en lecture
+          <i style={{ background: 'var(--ok)' }} /> Commande en lecture
         </button>
-        <button type="button" className="btn btn-nu btn-s" aria-pressed={kind === 'danger'} onClick={() => reset('danger')}>
+        <button type="button" className="btn btn-nu btn-s" aria-pressed={kind === 'write'} onClick={() => reset('write')}>
+          <i style={{ background: 'var(--alerte)' }} /> Commande qui écrit
+        </button>
+        <button type="button" className="btn btn-nu btn-s" aria-pressed={kind === 'refused'} onClick={() => reset('refused')}>
           <i style={{ background: 'var(--danger)' }} /> Commande qui supprime
         </button>
         <span className="espace" />
@@ -84,7 +95,13 @@ export function PermissionDemo() {
           </div>
           <div className="tui-sortie">
             <span className="tui-dim">⎿</span>
-            {!choice ? (
+            {refused ? (
+              <pre className="tui-pli">
+                <b className="tui-rouge">✕ Refusée par la politique</b> : {REFUSAL}
+                {'\n'}
+                <span className="tui-dim">Pour la permettre : {REFUSAL_ADVICE}</span>
+              </pre>
+            ) : !choice ? (
               <pre className="tui-dim">En attente de ta validation…</pre>
             ) : choice === 'no' ? (
               <pre style={{ color: 'var(--alerte)' }}>Refusée</pre>
@@ -97,7 +114,9 @@ export function PermissionDemo() {
             )}
           </div>
         </div>
-        {!choice ? (
+        {refused ? (
+          <div className="tui-dim">Elle ne t’est pas proposée et rien ne s’exécute. Prométhée reçoit la raison du refus, et te dit quoi taper si tu veux la permettre.</div>
+        ) : !choice ? (
           <div className={cx('tui-invite', danger && 'danger')} tabIndex={0} role="listbox" aria-label="Veux-tu exécuter cette commande ?" onKeyDown={onKeyDown}>
             <div className={danger ? 'tui-rouge' : 'tui-o'}>
               <b>Exécuter une commande</b>
@@ -111,6 +130,13 @@ export function PermissionDemo() {
               {'  '}
               {perm.why}
             </div>
+            {'\n'}
+            <div>
+              {'  '}
+              <b className={danger ? 'tui-alerte' : 'tui-ok'}>{danger ? '▲ sensible' : '● lecture'}</b>
+              <span className="tui-dim"> · politique stricte</span>
+            </div>
+            {danger ? <div className="tui-dim">{'    '}écrit : C:\Users\toi\Desktop\notes.txt</div> : null}
             {danger ? (
               <div className="tui-rouge">
                 {'\n  '}
@@ -132,9 +158,13 @@ export function PermissionDemo() {
           </div>
         )}
       </div>
-      <p className="perm-aide">
-        Essaie : clique une option, ou mets le focus sur l’encadré et tape <kbd>1</kbd>, <kbd>2</kbd>, <kbd>3</kbd> ou <kbd>↑</kbd> <kbd>↓</kbd> puis <kbd>Entrée</kbd>.
-      </p>
+      {refused ? (
+        <p className="perm-aide">Rien à valider ici : choisis une autre commande au-dessus pour essayer les réponses.</p>
+      ) : (
+        <p className="perm-aide">
+          Essaie : clique une option, ou mets le focus sur l’encadré et tape <kbd>1</kbd>, <kbd>2</kbd>, <kbd>3</kbd> ou <kbd>↑</kbd> <kbd>↓</kbd> puis <kbd>Entrée</kbd>.
+        </p>
+      )}
     </div>
   )
 }

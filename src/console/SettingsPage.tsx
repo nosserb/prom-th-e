@@ -242,12 +242,12 @@ export default function SettingsPage() {
                 <tr key={`${item.name}-${item.custom ? 'c' : 'b'}`}>
                   <td className="mono">{item.name}</td>
                   <td>
-                    <span className={cx('badge', item.level === 'destructive' && item.unlocked ? 'badge-alerte' : LEVEL[item.level].tone)}>{item.level === 'destructive' && item.unlocked ? 'Débloquée' : LEVEL[item.level].label}</span>
+                    <span className={cx('badge', item.unlocked ? 'badge-alerte' : LEVEL[item.level].tone)}>{item.unlocked ? 'Débloquée' : LEVEL[item.level].label}</span>
                   </td>
                   <td className="t2">{item.category}</td>
                   <td className="t2">{item.note || LEVEL[item.level].help}</td>
                   <td className="droite">
-                    {item.level === 'destructive' ? (
+                    {item.unlocked !== undefined ? (
                       item.unlocked ? (
                         <button type="button" className="btn btn-trait btn-s" disabled={saving} onClick={() => void toggleUnlock(item, false)}>
                           <Lock size={14} /> Reverrouiller

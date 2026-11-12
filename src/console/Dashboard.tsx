@@ -98,6 +98,9 @@ function Systems({ s, latency }: { s: PlatformStatus; latency: number | null }) 
         <Fact label="Serveur ↔ PowerShell">
           <Dot state={s.engine.available ? 'ok' : 'ko'} /> {s.engine.available ? 'opérationnelle' : 'coupée'}
         </Fact>
+        <Fact label="TUI prmt">
+          <Dot state={s.tui.linked ? 'ok' : 'ko'} /> {!s.tui.linked ? 'non reliée (npm run lier)' : s.tui.lastAt ? `dernière action ${ago(s.tui.lastAt)}` : 'reliée, aucune action enregistrée'}
+        </Fact>
         <Fact label="Depuis le réseau">inaccessible</Fact>
       </System>
     </div>
@@ -286,6 +289,7 @@ export default function Dashboard() {
                   <td>{KIND[e.kind]}</td>
                   <td className="operation">
                     <span className={e.kind === 'command' || e.kind === 'refusal' ? 'mono' : undefined}>{e.title}</span>
+                    {e.data?.origin === 'tui' ? <span className="badge badge-origine">TUI</span> : null}
                     {e.detail ? <small className="t3">{e.detail.split('\n')[0]}</small> : null}
                   </td>
                   <td>

@@ -223,7 +223,8 @@ describe('statistiques du tableau de bord', () => {
     )
     expect(days).toHaveLength(14)
     expect(days[13]).toMatchObject({ executed: 1, failed: 1, refused: 1 })
-    expect(days[12]).toMatchObject({ executed: 0, failed: 1, refused: 0 })
-    expect(days.reduce((n, d) => n + d.executed + d.failed + d.refused, 0)).toBe(4)
+    // La commande annulée la veille n'est ni exécutée ni en échec
+    expect(days[12]).toMatchObject({ executed: 0, failed: 0, refused: 0 })
+    expect(days.reduce((n, d) => n + d.executed + d.failed + d.refused, 0)).toBe(3)
   })
 })

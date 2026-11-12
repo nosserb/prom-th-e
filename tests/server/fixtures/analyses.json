@@ -598,6 +598,50 @@
   "variables": [],
   "assignTargets": []
  },
+ "winget search git": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "winget",
+    "resolved": "winget.exe",
+    "kind": "Application",
+    "source": "C:\\Users\\essai\\AppData\\Local\\Microsoft\\WindowsApps\\winget.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "winget search git",
+    "elements": [
+     {
+      "k": "s",
+      "v": "search",
+      "t": "search",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "git",
+      "t": "git",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
  "ipconfig | findstr IPv4": {
   "ok": true,
   "errors": [],
@@ -3046,6 +3090,100 @@
   "variables": [],
   "assignTargets": []
  },
+ "winget install Git.Git": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "winget",
+    "resolved": "winget.exe",
+    "kind": "Application",
+    "source": "C:\\Users\\essai\\AppData\\Local\\Microsoft\\WindowsApps\\winget.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "winget install Git.Git",
+    "elements": [
+     {
+      "k": "s",
+      "v": "install",
+      "t": "install",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "Git.Git",
+      "t": "Git.Git",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "python -m py_compile x.py": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "python",
+    "resolved": "python.exe",
+    "kind": "Application",
+    "source": "C:\\Users\\essai\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "python -m py_compile x.py",
+    "elements": [
+     {
+      "k": "p",
+      "n": "m",
+      "t": "-m"
+     },
+     {
+      "k": "s",
+      "v": "py_compile",
+      "t": "py_compile",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "x.py",
+      "t": "x.py",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
  "Start-Process calc.exe": {
   "ok": true,
   "errors": [],
@@ -4427,6 +4565,195 @@
     "alias": false,
     "op": "Unknown",
     "text": "Get-ExecutionPolicy",
+    "elements": [],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "cd ..": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "cd",
+    "resolved": "Set-Location",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": true,
+    "op": "Unknown",
+    "text": "cd ..",
+    "elements": [
+     {
+      "k": "s",
+      "v": "..",
+      "t": "..",
+      "bare": true
+     }
+    ],
+    "bound": [
+     {
+      "name": "Path",
+      "el": {
+       "k": "s",
+       "v": "..",
+       "t": "..",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "cd $env:TEMP": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst",
+   "VariableExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "cd",
+    "resolved": "Set-Location",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": true,
+    "op": "Unknown",
+    "text": "cd $env:TEMP",
+    "elements": [
+     {
+      "k": "v",
+      "n": "env:TEMP",
+      "t": "$env:TEMP",
+      "splat": false
+     }
+    ],
+    "bound": [
+     {
+      "name": "Path",
+      "el": {
+       "k": "v",
+       "n": "env:TEMP",
+       "t": "$env:TEMP",
+       "splat": false
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [
+   {
+    "name": "env:TEMP",
+    "drive": "env",
+    "assigned": false,
+    "splat": false
+   }
+  ],
+  "assignTargets": []
+ },
+ "Set-Location -Path sous-dossier": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Set-Location",
+    "resolved": "Set-Location",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Management",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Set-Location -Path sous-dossier",
+    "elements": [
+     {
+      "k": "p",
+      "n": "Path",
+      "t": "-Path"
+     },
+     {
+      "k": "s",
+      "v": "sous-dossier",
+      "t": "sous-dossier",
+      "bare": true
+     }
+    ],
+    "bound": [
+     {
+      "name": "Path",
+      "el": {
+       "k": "s",
+       "v": "sous-dossier",
+       "t": "sous-dossier",
+       "bare": true
+      }
+     }
+    ],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "Get-Date": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "Get-Date",
+    "resolved": "Get-Date",
+    "kind": "Cmdlet",
+    "source": null,
+    "module": "Microsoft.PowerShell.Utility",
+    "alias": false,
+    "op": "Unknown",
+    "text": "Get-Date",
     "elements": [],
     "bound": [],
     "bindErrors": []

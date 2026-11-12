@@ -251,7 +251,7 @@ export default function Landing({ anchor }: { anchor: string | null }) {
           </div>
         </section>
 
-        <Section id="plateforme" kicker="npm start" title="La console web locale" lead="Depuis la version 2, Prométhée a une console dans le navigateur. Elle tourne sur ta machine, n’écoute que sur 127.0.0.1, et suit le même principe que la TUI : le modèle propose, tu valides.">
+        <Section id="plateforme" kicker="npm start" title="La console web locale" lead="Depuis la version 2, Prométhée a une console dans le navigateur. Elle tourne sur ta machine, n’écoute que sur 127.0.0.1, et suit le même principe que la TUI : le modèle propose, tu valides. Les deux interfaces partagent la même liste blanche, le même périmètre et un journal commun.">
           <div className="atouts">
             {PLATFORM.map((p, i) => (
               <a key={p.title} className="carte carte-reflet carte-survol lueur atout revele" href={p.link} onPointerMove={glow} style={{ '--i': i } as CSSProperties}>
@@ -286,7 +286,7 @@ export default function Landing({ anchor }: { anchor: string | null }) {
         <section id="fonctionnement" className="section">
           <div className="colonne deux-colonnes">
             <div className="section-tete collante">
-              <p className="surtitre">prmt_tui.py</p>
+              <p className="surtitre">prmt</p>
               <h2>Ce qui se passe entre ta demande et la réponse</h2>
               <p>{fr('Le modèle fait 8 milliards de paramètres et tourne sur la carte graphique d’un portable. Autour de lui, l’interface classe la demande, vérifie les commandes, attend ton accord et contrôle la réponse.')}</p>
             </div>
@@ -294,18 +294,21 @@ export default function Landing({ anchor }: { anchor: string | null }) {
           </div>
         </section>
 
-        <Section id="validation" band kicker="executer_commande" title="Tu valides chaque commande" lead="Ta validation sert de garde-fou. Prométhée ne refuse pas une action que tu lui demandes et ne te demande pas de confirmation par écrit : il propose la commande exacte et c’est toi qui tranches. De sa propre initiative, il s’en tient aux commandes en lecture seule.">
+        <Section id="validation" band kicker="executer_commande" title="Tu valides chaque commande" lead="Deux garde-fous se suivent. La politique d’abord : chaque commande est analysée sans être exécutée, et ce qui sort de la liste blanche ou du périmètre est refusé sans t’être proposé. Ta validation ensuite : Prométhée ne te demande pas de confirmation par écrit, il propose la commande exacte et c’est toi qui tranches. De sa propre initiative, il s’en tient aux commandes en lecture seule.">
           <div className="validation">
             <PermissionDemo />
             <ul className="regles revele">
               {(
                 [
-                  ['var(--ambre)', 'Commande PowerShell', 'Toujours affichée avec une phrase d’explication avant de partir.'],
-                  ['var(--danger)', 'Commande qui modifie ou supprime', 'Encadré rouge, avertissement, et pas d’option « ne plus demander ».'],
+                  ['var(--ok)', 'Commande en lecture', 'Affichée avec une phrase d’explication et son verdict. « Ne plus demander » vaut pour son nom, jusqu’à la fin de la session.'],
+                  ['var(--alerte)', 'Commande sensible', 'Elle écrit, contacte le réseau ou vient de ta liste personnelle : redemandée à chaque fois, avec ce qu’elle écrit et qui elle contacte.'],
+                  ['var(--danger)', 'Commande qui modifie ou supprime', 'Encadré rouge et avertissement. Une commande destructrice est refusée tant que tu ne l’as pas débloquée avec /permissions autoriser.'],
+                  ['var(--danger)', 'Cible hors périmètre', 'Un test de ports ou un scan n’est permis que sur cette machine et sur les cibles déclarées avec /perimetre, après attestation.'],
                   ['var(--ambre)', 'Création ou modification de fichier', 'Diff en couleur, puis Oui, Oui pour toute la session, ou Non.'],
                   ['var(--danger)', 'Fichier hors de ton dossier utilisateur', 'Signalé en rouge, validation demandée à chaque fois.'],
                   ['var(--ok)', 'Lecture et recherche de fichiers', 'Sans question : c’est de la lecture seule.'],
-                  ['#ff5fd7', '! commande', 'Tu l’as tapée toi-même, elle part sans validation. Sa sortie rejoint la conversation pour que Prométhée l’analyse.'],
+                  ['var(--danger)', 'Fichier relu ou exécuté plus tard', 'Mémoire PROMETHEE.md, agents, profil PowerShell, dossiers cachés : montrés à chaque fois, même après « Oui pour toute la session ».'],
+                  ['#ff5fd7', '! commande', 'Tu l’as tapée toi-même : une lecture part directement, une commande sensible demande une confirmation, un refus de la politique vaut aussi pour toi.'],
                 ] as const
               ).map(([color, title, text]) => (
                 <li key={title}>
@@ -427,7 +430,7 @@ export default function Landing({ anchor }: { anchor: string | null }) {
               [
                 ['#5fafff', 'PROMETHEE.md · /init · /memoire', 'Une mémoire qu’il relit à chaque message', 'L’équivalent de CLAUDE.md pour Claude Code. Il y a une mémoire globale et une par dossier. /init explore le dossier courant et écrit sa mémoire, que tu valides avant l’écriture.'],
                 ['#af87ff', '/agents · @agent-nom', 'Des agents qui travaillent à part', 'Deux sont intégrés. explorateur fouille les fichiers en lecture seule, analyste-logs repère force brute, scans et connexions suspectes et rend un rapport chiffré. Pour en créer un, tu le décris et Prométhée écrit sa définition.'],
-                ['#ff8700', '/commandes · $ARGUMENTS', 'Tes propres commandes', 'Un fichier nom.md devient la commande /nom, et $ARGUMENTS y est remplacé par ce que tu tapes après. /rust-cours explique une notion à partir du livre Rust en français. /rust-erreur lance rustc --explain et cherche dans le même livre.'],
+                ['#ff9900', '/commandes · $ARGUMENTS', 'Tes propres commandes', 'Un fichier nom.md devient la commande /nom, et $ARGUMENTS y est remplacé par ce que tu tapes après. /rust-cours explique une notion à partir du livre Rust en français. /rust-erreur lance rustc --explain et cherche dans le même livre.'],
                 ['#5fd787', '/code', 'Une IA de code qui vérifie avant de conclure', 'Pour écrire, corriger ou expliquer du code, qwen3.5:9b prend la main le temps d’une réponse. Il écrit le code dans un fichier, le compile, le lance, et ne dit pas que ça marche sans l’avoir vu dans une sortie.'],
                 ['#5fd7d7', '/reprendre · /compact · Esc Esc', 'Des conversations qu’on reprend', 'Elles sont enregistrées dans Documents\\Promethee\\sessions, et la console web les affiche en lecture seule. prmt -c reprend la dernière. /compact résume la conversation, automatiquement à 80 % du contexte.'],
               ] as const

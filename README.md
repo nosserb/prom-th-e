@@ -2,7 +2,7 @@
 
 IA locale de cybersécurité. Le modèle tourne sur ta machine avec Ollama, propose des commandes PowerShell, et rien ne s'exécute sans ton accord.
 
-Ce dépôt contient la **console web locale** (version 2) et sa page de présentation. La TUI `prmt` (Python, Textual) vit à part dans `ollama/promethee` et continue de fonctionner : les deux partagent le même modèle et le même principe de validation.
+Ce dépôt contient la **console web locale** (version 2) et sa page de présentation. La TUI `prmt` (Python, Textual) vit à part dans `ollama/promethee`. Les deux interfaces partagent le modèle, la liste blanche, le périmètre réseau et un journal que chacune sait lire : la politique est écrite une fois, ici, et la TUI l'interroge.
 
 ## Démarrer
 
@@ -18,6 +18,12 @@ Ouvre ensuite `http://127.0.0.1:4317`. Le serveur n'écoute que sur la boucle lo
 
 Pendant le développement, `npm run dev` lance le serveur (relancé à chaque modification) et Vite sur `http://127.0.0.1:5173`.
 
+## Relier la TUI
+
+À chaque démarrage, le serveur écrit `Documents\Promethee\plateforme.json` : la TUI y lit où trouver Node, le pont de politique et les données communes. `npm run lier` écrit ce fichier sans démarrer le serveur.
+
+Le pont (`server/cli/pont.ts`) est un petit programme que la TUI lance elle-même. Il analyse une commande et rend un verdict, sans jamais l'exécuter. La console n'a donc pas besoin de tourner pour que la TUI applique la politique.
+
 ## Ce que fait la console
 
 | Page | Contenu |
@@ -27,7 +33,7 @@ Pendant le développement, `npm run dev` lance le serveur (relancé à chaque mo
 | Cerveau | Conversation avec le modèle local. Il propose des commandes, tu les relis et tu décides. Les sessions de la TUI sont visibles en lecture seule. |
 | Audits | Huit modules : surface d'attaque, ports, en-têtes HTTP, TLS, application web, fichiers exposés, configuration Windows, fichiers locaux. Les modules réseau refusent toute cible absente du périmètre déclaré. |
 | Rapports | Constats ouverts par gravité, historique des audits, export Markdown. |
-| Journal | Chaque commande exécutée ou refusée, audit, réponse du modèle, cible déclarée, changement de réglage. Export JSONL. |
+| Journal | Chaque commande exécutée ou refusée, audit, réponse du modèle, cible déclarée, changement de réglage. Les actions faites dans la TUI y figurent aussi, marquées TUI. Export JSONL. |
 | Réglages | Modèle, adresse d'Ollama, délais, mode de langage contraint, dossiers autorisés, liste blanche. |
 
 Sans serveur local, la console affiche qu'elle est déconnectée. Elle n'invente ni sortie ni statistique.
@@ -45,7 +51,7 @@ Le détail, les limites connues et le modèle de menace sont dans [docs/SECURITE
 ## Tests
 
 ```powershell
-npm test            # 174 tests : politique, moteur réel, audits, API, interface
+npm test            # 194 tests : politique, pont de la TUI, moteur réel, audits, API, interface
 npm run test:e2e    # 10 parcours dans Chrome, avec le vrai serveur et le vrai PowerShell
 npm run verify      # types + tests + parcours
 ```
@@ -60,6 +66,7 @@ Le parcours du cerveau n'est joué que si Ollama répond avec un modèle qui gè
 shared/    contrats partagés : types, validation des entrées (zod)
 server/    serveur local (Node, TypeScript exécuté tel quel)
   engine/    analyse, liste blanche, politique, exécution PowerShell
+  cli/       pont de politique lancé par la TUI
   brain/     fournisseur de modèles (Ollama), conversations, propositions
   audits/    modules d'audit, périmètre, historique, rapports
   http/      routeur, garde de l'API, fichiers de l'interface
@@ -78,6 +85,8 @@ docs/      analyse et architecture, sécurité
 - `node scripts/essai-politique.ts "Get-Process | Stop-Process"` : affiche le verdict de la politique pour une commande, sans rien exécuter.
 - `node scripts/captures.ts captures 1440` : capture chaque page dans Chrome et signale les erreurs de console et les débordements.
 - `node scripts/fixtures.ts` : réenregistre les analyses PowerShell des cas de test.
+- `node scripts/captures-demo.ts captures 390` : capture les démos de la page de présentation, sur un serveur et des données jetables.
+- `npm run lier` : écrit le fichier de liaison de la TUI.
 
 ## Données et réglages
 
@@ -87,6 +96,7 @@ Les données restent dans `data/` (ignoré par git) : journal, réglages, périm
 |---|---|---|
 | `PROMETHEE_PORT` | port du serveur local | `4317` |
 | `PROMETHEE_DATA` | dossier des données | `data/` |
+| `PROMETHEE_TUI` | dossier de la TUI (sessions, journal, fichier de liaison) | `Documents\Promethee` |
 | `OLLAMA_HOST` | adresse d'Ollama | `127.0.0.1:11434` |
 
 ## Cadre d'usage

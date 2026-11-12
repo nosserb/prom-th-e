@@ -6,7 +6,7 @@ Ce document suit la méthode de `prompt.md` : l'existant, ses défauts, l'archit
 
 | Élément | Emplacement | État |
 |---|---|---|
-| TUI `prmt` | `ollama/promethee/prmt_tui.py` (Python, Textual, 5 270 lignes) | Fonctionnelle : outils, validation des commandes, agents, mémoire, contrôles automatiques. |
+| TUI `prmt` | `ollama/promethee` (Python, Textual). Un fichier de 5 270 lignes au départ, un paquet de 40 modules après sa refonte | Fonctionnelle : outils, validation des commandes, agents, mémoire, contrôles automatiques. Son analyse et sa refonte sont décrites dans `ollama/promethee/docs/ANALYSE.md`. |
 | Modèle | `ollama/promethee/Modelfile` (RedSage-Qwen3-8B, Q4_K_M) | Choisi sur le banc d'essai `ollama/eval`. |
 | Vitrine v1 | un seul fichier HTML (conservé dans `reference/vitrine-v1.html`) | Statique. |
 
@@ -16,11 +16,13 @@ Ce document suit la méthode de `prompt.md` : l'existant, ses défauts, l'archit
 - **Un fichier de 96 Ko, sans types ni tests.** CSS, données et 600 lignes de JavaScript dans la même page.
 - **Dépendance en ligne.** Les polices venaient de Google Fonts, pour un outil présenté comme local.
 - **Pas de tableau de bord, pas de journal, pas d'historique** en dehors des fichiers de session de la TUI.
-- **Validation visuelle seulement.** Dans la TUI, la sécurité repose sur la lecture de chaque commande par l'utilisateur et sur des listes de mots dangereux. Il n'y avait ni liste blanche, ni contrôle des arguments, ni périmètre.
+- **Validation visuelle seulement.** Dans la TUI, la sécurité reposait sur la lecture de chaque commande par l'utilisateur et sur des listes de mots dangereux. Il n'y avait ni liste blanche, ni contrôle des arguments, ni périmètre, ni journal. C'est corrigé : la TUI interroge maintenant la politique de la console.
 
 ## 3. Décisions
 
-**La TUI n'est pas migrée.** Elle fonctionne, elle a été mise au point sur des mesures, et la réécrire en TypeScript n'apporterait rien. La console web est construite à côté et lit ses sessions en lecture seule.
+**La TUI reste en Python, et elle est refondue sur place.** Elle fonctionne, elle a été mise au point sur des mesures, et la réécrire en TypeScript n'apporterait rien. Elle a été découpée en modules, dotée de tests, d'un journal et d'un thème à la palette de Prométhée. La console lit ses sessions et son journal en lecture seule.
+
+**Une seule politique, en TypeScript.** La TUI ne réimplémente pas la liste blanche. Elle lance un pont (`server/cli/pont.ts`) qui lui rend les verdicts de `server/engine/policy.ts`. Les réglages et le périmètre sont dans les mêmes fichiers pour les deux interfaces, relus dès que l'autre les modifie.
 
 **TypeScript partout dans la console**, en mode strict (`strict`, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`), sans aucun `any`. La pile reprend celle du projet `vinpro` : Vite 8, React 19, TypeScript 7.
 
@@ -36,10 +38,15 @@ Ce document suit la méthode de `prompt.md` : l'existant, ses défauts, l'archit
 navigateur (React)  ──HTTP sur 127.0.0.1──  serveur local (Node)  ──┬── PowerShell (analyse, puis exécution)
                                                                     ├── Ollama (API HTTP locale)
                                                                     └── cibles d'audit déclarées
+
+TUI prmt (Python)   ──JSON, une ligne par demande──  pont (Node)   ──── PowerShell (analyse seulement)
+        │                                               │
+        └── journal.jsonl (lu par la console)           └── réglages et périmètre de la console
 ```
 
 - `shared/` : les contrats. Types des réponses, schémas zod des entrées. Importé des deux côtés.
-- `server/engine/` : le seul chemin d'exécution. `analyzer` (arbre syntaxique), `catalog` (liste blanche), `policy` (verdict, fonction pure), `runner` (PowerShell), `engine` (tickets, confirmation, journal).
+- `server/engine/` : le seul chemin d'exécution. `analyzer` (arbre syntaxique), `catalog` (liste blanche), `policy` (verdict, fonction pure), `runner` (PowerShell), `engine` (tickets, confirmation, journal). `relax` dit ce que la TUI fait d'un verdict selon son mode, strict ou souple.
+- `server/cli/` : `bridge` répond aux demandes de la TUI (verdict, liste blanche, périmètre), `pont` le branche sur l'entrée et la sortie standard. `server/lien.ts` écrit le fichier de liaison.
 - `server/brain/` : `provider.ts` définit le contrat d'un fournisseur de modèles, `ollama.ts` l'implémente. Brancher un autre moteur d'inférence revient à écrire un second fichier de ce type.
 - `server/audits/` : un module par fichier logique, chacun avec son objectif, son périmètre et ses résultats. Les analyseurs sont des fonctions pures, testées sans réseau.
 - `src/` : l'interface ne contient aucune logique métier. Elle appelle l'API par `services/api.ts` et gère trois états pour chaque donnée : chargement, erreur, résultat.
@@ -68,7 +75,8 @@ Direction : la nuit, l'or antique et le feu. Une console sombre dont la seule lu
 ## 6. Ce qui a été vérifié
 
 - Types stricts sur l'interface, le serveur et les tests de bout en bout.
-- 174 tests unitaires et d'intégration, dont 61 cas de politique enregistrés avec le vrai parseur et 9 tests qui lancent le vrai PowerShell.
+- 194 tests unitaires et d'intégration, dont 64 cas de politique enregistrés avec le vrai parseur, 17 tests du pont et du journal commun, et 9 tests qui lancent le vrai PowerShell.
+- Côté TUI : 65 tests sans écran, et un essai de bout en bout avec le vrai modèle, le vrai PowerShell et le vrai pont.
 - 10 parcours dans Chrome avec le vrai serveur : terminal, refus, écriture confirmée, journal, audit, réglages, cerveau avec le modèle réel, mise en page à 390 et 820 px.
 - Aucune erreur de console sur les pages capturées.
 

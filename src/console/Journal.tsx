@@ -48,6 +48,7 @@ function Row({ entry }: { entry: JournalEntry }) {
         <td>{KIND_LABEL[entry.kind]}</td>
         <td className="operation">
           <span className={command ? 'mono' : undefined}>{entry.title}</span>
+          {entry.data?.origin === 'tui' ? <span className="badge badge-origine" title="Action faite dans la TUI prmt">TUI</span> : null}
         </td>
         <td>
           <span className={`badge ${OUTCOME[entry.outcome].tone}`}>{OUTCOME[entry.outcome].label}</span>
@@ -145,7 +146,7 @@ export default function JournalPage() {
           </button>
         }
       >
-        {fr(`Chaque action passe par ici : commandes exécutées ou refusées, audits, réponses du modèle, cibles déclarées. ${num(total)} entrées conservées dans un fichier en ajout seul.`)}
+        {fr(`Chaque action passe par ici : commandes exécutées ou refusées, audits, réponses du modèle, cibles déclarées. Les actions faites dans la TUI prmt y figurent aussi, marquées TUI. ${num(total)} entrées conservées dans des fichiers en ajout seul.`)}
       </PageHead>
 
       <section className="carte carte-reflet">
