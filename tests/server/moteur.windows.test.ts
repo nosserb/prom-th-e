@@ -75,6 +75,14 @@ describe.skipIf(!windows)('moteur réel (PowerShell)', () => {
     expect(result.end).toMatchObject({ exitCode: 0, cancelled: false, timedOut: false })
   }, 60_000)
 
+  it('garde les tableaux mis en forme automatiquement, et l’ordre des sorties', async () => {
+    const table = await collect(run('Get-Service | Select-Object -First 2 Name, Status'))
+    expect(table.out).toMatch(/Name\s+Status/)
+    expect(table.end?.exitCode).toBe(0)
+    const mixed = await collect(run("Get-Service | Select-Object -First 1 Name | Format-Table -AutoSize; 'après le tableau'; whoami"))
+    expect(mixed.out).toMatch(/Name[\s\S]*après le tableau[\s\S]*\\/)
+  }, 60_000)
+
   it('rend le code de sortie d’un programme et un message d’erreur allégé', async () => {
     const result = await collect(run('Get-Item C:\\dossier-inexistant-promethee; whoami /option-inexistante'))
     expect(result.end?.exitCode).toBe(1)

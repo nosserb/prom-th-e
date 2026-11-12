@@ -38,14 +38,19 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
     }
   }, [attempt])
 
-  // Hors ligne : nouvelle tentative toutes les cinq secondes, sans bruit.
+  // Hors ligne : nouvelles tentatives de plus en plus espacées (5 s, 10 s, 20 s… une minute au plus), sans bruit.
+  const failures = useRef(0)
   useEffect(() => {
+    if (phase === 'online') failures.current = 0
     if (phase !== 'offline') return
-    const timer = setTimeout(() => setAttempt((n) => n + 1), 5000)
+    const delay = Math.min(60_000, 5000 * 2 ** Math.min(failures.current, 4))
+    failures.current++
+    const timer = setTimeout(() => setAttempt((n) => n + 1), delay)
     return () => clearTimeout(timer)
   }, [phase, attempt])
 
   const retry = useCallback(() => {
+    failures.current = 0
     setPhase('connecting')
     setAttempt((n) => n + 1)
   }, [])

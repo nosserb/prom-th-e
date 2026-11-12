@@ -60,6 +60,8 @@ describe('en-têtes HTTP', () => {
   it('repère une CSP permissive, un HSTS court et un CORS ouvert avec identifiants', () => {
     const out = analyzeHeaders({ ...good, 'strict-transport-security': 'max-age=600', 'content-security-policy': "default-src 'self' 'unsafe-inline'", 'x-frame-options': 'DENY', 'access-control-allow-origin': '*', 'access-control-allow-credentials': 'true' }, [], true)
     expect(severities(out)).toEqual(['low:HSTS trop court', 'low:CSP permissive', 'high:CORS ouvert avec identifiants'])
+    // unsafe-inline limité aux styles : la protection des scripts reste entière.
+    expect(analyzeHeaders({ ...good, 'content-security-policy': "default-src 'self'; style-src-attr 'unsafe-inline'; frame-ancestors 'none'" }, [], true).findings).toEqual([])
   })
 
   it('ne réclame pas HSTS sur une page HTTP', () => {

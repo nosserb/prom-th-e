@@ -58,6 +58,8 @@ describe('script d’exécution', () => {
     expect(lockAt).toBeLessThan(commandAt)
     expect(script.join('\n')).not.toContain('mauvais')
     expect(buildScript({ command: 'x', modules: [], constrained: false })).not.toContain('ConstrainedLanguage')
+    // « exit » dans le bloc couperait la mise en forme des tableaux : il n'y figure pas.
+    expect(script.some((l) => /^\s*exit\b|\{ exit /.test(l))).toBe(false)
   })
 
   it('place les dossiers de Windows en tête du PATH', () => {

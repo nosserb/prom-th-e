@@ -81,7 +81,7 @@ function Offline() {
           </a>
         </div>
         <p className="t3" style={{ fontSize: '.84rem' }}>
-          Nouvelle tentative automatique toutes les cinq secondes.
+          Nouvelles tentatives automatiques, de plus en plus espacées.
         </p>
       </div>
     </div>

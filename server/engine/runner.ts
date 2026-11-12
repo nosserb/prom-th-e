@@ -65,11 +65,16 @@ export function buildScript(request: Pick<RunRequest, 'command' | 'modules' | 'c
     ...imports,
     ...(request.constrained ? [`$ExecutionContext.SessionState.LanguageMode = 'ConstrainedLanguage'`] : []),
     request.command,
+    // Le code de sortie est seulement noté ici. « exit » n'est appelé qu'après la fin du bloc (voir runLines) :
+    // appelé dans le bloc, il couperait les tableaux que PowerShell met en forme à la fin du pipeline.
     `$__ok = $?; $__code = $LASTEXITCODE`,
-    `if (-not $__ok) { if ($__code) { exit $__code } else { exit 1 } }`,
-    `exit 0`,
+    `$global:__prm_exit = 0`,
+    `if (-not $__ok) { if ($__code) { $global:__prm_exit = $__code } else { $global:__prm_exit = 1 } }`,
   ].join('\n')
 }
+
+/** Lignes envoyées à PowerShell : le bloc, puis la sortie avec le code noté par le bloc. */
+const runLines = (script: string): string => `${bootstrap(script)}exit $global:__prm_exit\n`
 
 const POWERSHELL_ARGS = ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', '-']
 
@@ -163,7 +168,7 @@ export class PowerShellRunner implements Runner {
     })
     child.on('close', (code) => end(code))
     child.stdin.on('error', () => undefined)
-    child.stdin.end(bootstrap(buildScript(request)))
+    child.stdin.end(runLines(buildScript(request)))
 
     const events: AsyncIterable<RunnerEvent> = {
       [Symbol.asyncIterator]: () => ({

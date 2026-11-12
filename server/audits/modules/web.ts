@@ -46,9 +46,12 @@ export function analyzeHeaders(headers: Record<string, string>, setCookies: read
     check('Content-Security-Policy', 'fail', 'absent')
     findings.push({ severity: 'medium', title: 'Content-Security-Policy absente', detail: 'Aucune politique ne limite les scripts que la page peut charger : une injection de script (XSS) s’exécute sans obstacle.', recommendation: 'Définir une CSP, en commençant par « default-src \'self\' ».' })
   } else {
-    const loose = /'unsafe-inline'|'unsafe-eval'/.test(csp)
+    // Seule la directive qui gouverne les scripts compte ici : script-src, sinon default-src.
+    const directives = new Map(csp.split(';').map((d) => d.trim().split(/\s+/)).filter((parts) => parts[0]).map((parts) => [(parts[0] ?? '').toLowerCase(), parts.slice(1).join(' ')] as const))
+    const scripts = directives.get('script-src') ?? directives.get('default-src') ?? ''
+    const loose = /'unsafe-inline'|'unsafe-eval'/.test(scripts)
     check('Content-Security-Policy', loose ? 'warn' : 'pass', csp.length > 120 ? `${csp.slice(0, 120)}…` : csp)
-    if (loose) findings.push({ severity: 'low', title: 'CSP permissive', detail: 'La politique autorise unsafe-inline ou unsafe-eval, ce qui annule une bonne partie de la protection contre les XSS.', evidence: csp.slice(0, 300), recommendation: 'Remplacer unsafe-inline par des nonces ou des empreintes.' })
+    if (loose) findings.push({ severity: 'low', title: 'CSP permissive', detail: 'La politique autorise unsafe-inline ou unsafe-eval pour les scripts, ce qui annule une bonne partie de la protection contre les XSS.', evidence: csp.slice(0, 300), recommendation: 'Remplacer unsafe-inline par des nonces ou des empreintes.' })
   }
 
   const xfo = has('x-frame-options')

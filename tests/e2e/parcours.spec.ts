@@ -2,6 +2,9 @@
  * Parcours de bout en bout : vrai navigateur, vrai serveur local, vrai PowerShell.
  * Le cerveau n'est testé que si Ollama répond avec un modèle capable d'outils.
  */
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 
 const PORT = 4399
@@ -57,8 +60,12 @@ test('terminal : une commande destructrice est refusée avec sa raison', async (
 })
 
 test('terminal : une écriture exige la confirmation renforcée, puis écrit vraiment', async ({ page }) => {
+  // Le test écrit dans un dossier temporaire à lui, supprimé à la fin : rien ne reste dans ton dossier personnel.
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'promethee-e2e-'))
+  const name = 'essai.txt'
   await page.goto('/#console-terminal')
-  const name = `essai-e2e-${Date.now()}.txt`
+  await runInTerminal(page, `cd "${folder}"`)
+  await expect(page.getByText(/^Dossier courant : /)).toBeVisible()
   await runInTerminal(page, `Set-Content -Path ${name} -Value 'ok'; Get-Content ${name}`)
   const dialog = page.getByRole('dialog', { name: 'Commande sensible à confirmer' })
   await expect(dialog.getByRole('button', { name: 'Exécuter' })).toBeDisabled()
@@ -66,9 +73,12 @@ test('terminal : une écriture exige la confirmation renforcée, puis écrit vra
   await dialog.getByRole('checkbox').check()
   await dialog.getByRole('button', { name: 'Exécuter' }).click()
   await expect(page.getByLabel('Sortie de la commande')).toContainText('ok')
-  // Nettoyage : la suppression est refusée par défaut, ce qui est le comportement attendu.
+  expect(fs.readFileSync(path.join(folder, name), 'utf8').trim()).toBe('ok')
+  // Supprimer par le terminal est refusé par défaut : c'est le comportement attendu.
   await runInTerminal(page, `Remove-Item ${name}`)
   await expect(page.getByText(/commande destructrice/)).toBeVisible()
+  expect(fs.existsSync(path.join(folder, name))).toBe(true)
+  fs.rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
 })
 
 test('journal : les commandes exécutées et refusées y sont', async ({ page }) => {

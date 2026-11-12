@@ -210,7 +210,7 @@ export default function Dashboard() {
                   <b className="num">{num(lastSpeed)}</b>
                   <span>tokens par seconde, dernière réponse</span>
                 </div>
-                <Sparkline values={s.stats.speeds} unit="tokens/s" />
+                {s.stats.speeds.length >= 3 ? <Sparkline values={s.stats.speeds} unit="tokens/s" /> : null}
                 <p className="t3">{plural(s.stats.aiReplies, 'réponse enregistrée', 'réponses enregistrées')} au journal.</p>
               </>
             )}
