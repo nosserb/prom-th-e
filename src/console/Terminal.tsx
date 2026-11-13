@@ -7,13 +7,13 @@
 import { Ban, CircleStop, CornerDownLeft, FolderOpen, History, ListChecks, SquareTerminal } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { ExecEvent, JournalEntry, Preview, Settings } from '@shared/types.ts'
+import { PageHead } from '@/components/Text.tsx'
 import { Callout, ErrorBlock, LevelBadge, Loading, Ps } from '@/components/ui.tsx'
 import { cx, duration, fr } from '@/lib/format.ts'
 import { href } from '@/lib/router.ts'
 import { api, apiStream, errorMessage } from '@/services/api.ts'
 import { useConnection, useLoad, useStatus, useToast } from '@/services/stores.tsx'
 import { ConfirmCommand, VerdictDetails } from './command.tsx'
-import { PageHead } from './Shell.tsx'
 
 type EntryStatus = 'analyzing' | 'awaiting' | 'running' | 'done' | 'refused' | 'dismissed' | 'error'
 

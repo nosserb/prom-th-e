@@ -7,13 +7,13 @@ import { Brain, CircleStop, MessageSquare, Plus, Send, Trash2, TriangleAlert } f
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { BrainEvent, ChatMessage, Conversation, ConversationSummary, LoadedModel, ModelInfo, Preview, Proposal, TuiSession } from '@shared/types.ts'
 import { Flame } from '@/components/brand.tsx'
+import { PageHead } from '@/components/Text.tsx'
 import { Callout, Dot, Empty, ErrorBlock, LevelBadge, Loading, Modal, Ps, Skeleton } from '@/components/ui.tsx'
 import { ago, bytes, cx, duration, fr, num } from '@/lib/format.ts'
 import { Markdown } from '@/lib/markdown.tsx'
 import { api, apiStream, errorMessage } from '@/services/api.ts'
 import { useConnection, useLoad, useStatus, useToast } from '@/services/stores.tsx'
 import { ConfirmCommand, VerdictDetails } from './command.tsx'
-import { PageHead } from './Shell.tsx'
 
 interface Models {
   installed: ModelInfo[]

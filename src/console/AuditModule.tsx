@@ -2,6 +2,7 @@
 import { ArrowLeft, Crosshair, Eye, ListChecks, Play, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import type { AuditEvent, AuditRun, AuditSummary, ModuleId, ModuleInfo, ScopeTarget } from '@shared/types.ts'
+import { PageHead } from '@/components/Text.tsx'
 import { Callout, Dot, Empty, ErrorBlock, Loading, Modal, Ps, Skeleton, useArmement } from '@/components/ui.tsx'
 import { ago, dateTime, duration, fr, plural } from '@/lib/format.ts'
 import { href } from '@/lib/router.ts'
@@ -9,7 +10,6 @@ import { api, apiStream, errorMessage } from '@/services/api.ts'
 import { useConnection, useLoad, useStatus, useToast } from '@/services/stores.tsx'
 import { actionable } from './auditUtils.ts'
 import { RunResult } from './auditViews.tsx'
-import { PageHead } from './Shell.tsx'
 
 interface Progress {
   label: string

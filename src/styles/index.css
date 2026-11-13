@@ -1,0 +1,12 @@
+/*
+ * Feuille d'entrée, importée par main.tsx après les polices.
+ * L'ordre des couches est fixé ici, une seule fois : une couche placée plus loin l'emporte, quel que soit l'ordre de chargement des fichiers.
+ * Les feuilles de la console et de la présentation entreront dans la couche « pages », importées par Shell.tsx et Landing.tsx
+ * avec leur première règle : une entrée vide coûterait une requête de plus à la présentation.
+ */
+@layer jetons, heritage, socle, composants, pages, utilitaires;
+
+/* Héritage : les trois feuilles d'avant la refonte, déplacées sans changement et gelées. Elles disparaissent page par page. */
+@import './heritage/base.css' layer(heritage);
+@import './heritage/console.css' layer(heritage);
+@import './heritage/landing.css' layer(heritage);

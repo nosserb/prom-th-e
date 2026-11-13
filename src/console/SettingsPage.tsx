@@ -3,11 +3,11 @@ import { Brain, Cpu, FolderOpen, Lock, LockOpen, Plus, Search, Server, ShieldChe
 import { useMemo, useState, type FormEvent } from 'react'
 import type { CatalogItem, CatalogLevel, ModelInfo, Settings } from '@shared/types.ts'
 import type { SettingsPatch } from '@shared/schemas.ts'
+import { PageHead } from '@/components/Text.tsx'
 import { Callout, ErrorBlock, Modal, Skeleton, Spinner } from '@/components/ui.tsx'
 import { cx, fr, num } from '@/lib/format.ts'
 import { api, errorMessage } from '@/services/api.ts'
 import { useLoad, useStatus, useToast } from '@/services/stores.tsx'
-import { PageHead } from './Shell.tsx'
 
 const LEVEL: Record<CatalogLevel, { label: string; tone: string; help: string }> = {
   read: { label: 'Lecture', tone: 'badge-ok', help: 'exécutable après confirmation simple' },

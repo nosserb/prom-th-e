@@ -1,6 +1,6 @@
 /**
  * Garde des feuilles de style (B-plan F0, critères 3, 5 et 7 d'ARB). Lit `src/styles` hors de l'héritage.
- * L'héritage, ce sont les trois feuilles d'avant la refonte : elles passent telles quelles dans `heritage/` en F1, puis disparaissent page par page.
+ * L'héritage, ce sont les trois feuilles d'avant la refonte, rangées telles quelles dans `heritage/` : elles disparaissent page par page.
  * Chaque règle est d'abord éprouvée sur une feuille fautive écrite ici : une garde qui ne voit rien ne prouve rien.
  */
 import { describe, expect, it } from 'vitest'
@@ -19,8 +19,6 @@ const fs = (globalThis as unknown as { process: { getBuiltinModule(id: 'node:fs'
 // En deux temps : Vite réécrit la forme `new URL('…', import.meta.url)` en adresse de ressource du document simulé.
 const here = import.meta.url
 const ROOT = new URL('../../src/styles/', here)
-/** Feuilles héritées encore à la racine de `src/styles`. F1 les déplace dans `heritage/` et vide cette liste. */
-const LEGACY_AT_ROOT = ['base.css', 'console.css', 'landing.css']
 
 interface Sheet {
   /** Chemin depuis `src/styles`, avec des `/`. */
@@ -270,11 +268,10 @@ function read(dir: URL): Sheet[] {
 
 describe('garde des feuilles de style', () => {
   const all = read(ROOT)
-  const guarded = all.filter((s) => !s.file.startsWith('heritage/') && !LEGACY_AT_ROOT.includes(s.file))
+  const guarded = all.filter((s) => !s.file.startsWith('heritage/'))
 
-  it('lit les feuilles de src/styles, et l’héritage encore à la racine y est : la liste se vide quand F1 le déplace', () => {
-    expect(all.length).toBeGreaterThan(0)
-    for (const name of LEGACY_AT_ROOT) expect(all.map((s) => s.file), name).toContain(name)
+  it('lit les feuilles de src/styles hors héritage, index.css compris', () => {
+    expect(guarded.map((s) => s.file)).toContain('index.css')
   })
 
   for (const [name, rule] of Object.entries(RULES)) {

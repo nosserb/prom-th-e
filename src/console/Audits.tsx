@@ -1,13 +1,13 @@
 /** Audits : le périmètre autorisé, puis les huit modules. */
 import { ArrowRight } from 'lucide-react'
 import type { ModuleInfo } from '@shared/types.ts'
+import { PageHead } from '@/components/Text.tsx'
 import { Dot, ErrorBlock, Skeleton, glow } from '@/components/ui.tsx'
 import { ago, fr, plural } from '@/lib/format.ts'
 import { href } from '@/lib/router.ts'
 import { useLoad, useStatus } from '@/services/stores.tsx'
 import { actionable } from './auditUtils.ts'
 import { ScopeCard } from './auditViews.tsx'
-import { PageHead } from './Shell.tsx'
 
 const INPUT_LABEL = { target: 'cible réseau', url: 'site web', path: 'fichier local', none: 'cette machine' } as const
 

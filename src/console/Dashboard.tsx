@@ -3,11 +3,11 @@ import { Activity, ArrowRight, Brain, CircleAlert, Cpu, Gauge, Plug, Radar, Scro
 import { useId, type ReactNode } from 'react'
 import { SEVERITIES, type Alert, type JournalEntry, type PlatformStatus, type Severity } from '@shared/types.ts'
 import { ActivityChart, SeverityBar, Sparkline } from '@/components/charts.tsx'
+import { PageHead } from '@/components/Text.tsx'
 import { Dot, Empty, ErrorBlock, SeverityBadge, Skeleton, glow } from '@/components/ui.tsx'
 import { ago, bytes, fr, num, plural } from '@/lib/format.ts'
 import { href } from '@/lib/router.ts'
 import { useStatus } from '@/services/stores.tsx'
-import { PageHead } from './Shell.tsx'
 
 function System({ icon, title, state, headline, children, i }: { icon: ReactNode; title: string; state: 'ok' | 'ko' | 'actif'; headline: string; children: ReactNode; i: number }) {
   const titleId = useId()

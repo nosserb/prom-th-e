@@ -2,11 +2,11 @@
 import { ChevronDown, ChevronRight, Download, Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { JournalEntry, JournalKind, JournalOutcome } from '@shared/types.ts'
+import { PageHead } from '@/components/Text.tsx'
 import { Empty, ErrorBlock, Ps, Skeleton, Spinner } from '@/components/ui.tsx'
 import { cx, dateTime, fr, num } from '@/lib/format.ts'
 import { api, apiText, errorMessage, saveText } from '@/services/api.ts'
 import { useConnection, useToast } from '@/services/stores.tsx'
-import { PageHead } from './Shell.tsx'
 
 const KINDS: readonly { id: JournalKind | 'all'; label: string }[] = [
   { id: 'all', label: 'Tout' },
