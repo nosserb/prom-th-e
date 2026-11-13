@@ -1,6 +1,6 @@
 /** Kit d'interface de la console : fenêtres modales, notifications, états vides, code PowerShell, badges. */
 import { CircleAlert, CircleCheck, Info, LoaderCircle, RefreshCw, ShieldAlert, ShieldCheck, ShieldX, TriangleAlert, X } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import type { RiskLevel, Severity } from '@shared/types.ts'
 import { SEVERITY_COLOR, SEVERITY_LABEL, cx } from '@/lib/format.ts'
 import { tokenize } from '@/lib/psHighlight.ts'
@@ -82,6 +82,38 @@ export function Modal({ title, subtitle, onClose, children, footer, width, icon 
       </div>
     </div>
   )
+}
+
+/** Durée de l'entrée d'une fenêtre modale (animation `modale`, 0,24 s). Le bouton qui confirme ne répond pas avant. */
+export const ARMEMENT_MS = 240
+
+interface Armement {
+  onClick(): void
+  onKeyDown(e: ReactKeyboardEvent<HTMLElement>): void
+  /** Présent quand le bouton répond. Aucune règle de style ne le lit : le rendu ne change pas. Les tests l'attendent avant de cliquer. */
+  'data-arme'?: ''
+}
+
+/**
+ * Armement du bouton qui confirme une action réelle (DEC 9). Une touche maintenue ne traverse pas le dialogue qui vient de s'ouvrir :
+ * un appui répété sur Entrée ou Espace est annulé, et toute activation pendant l'entrée du dialogue est ignorée.
+ * Un nouvel appui, après l'entrée, confirme normalement, au clavier comme au pointeur.
+ */
+export function useArmement(action: () => void): Armement {
+  const [armed, setArmed] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setArmed(true), ARMEMENT_MS)
+    return () => window.clearTimeout(timer)
+  }, [])
+  return {
+    'data-arme': armed ? '' : undefined,
+    onKeyDown: (e) => {
+      if ((e.key === 'Enter' || e.key === ' ') && (e.repeat || !armed)) e.preventDefault()
+    },
+    onClick: () => {
+      if (armed) action()
+    },
+  }
 }
 
 // ------------------------------------------------------------------ Notifications

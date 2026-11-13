@@ -1,6 +1,6 @@
 /** Tableau de bord : l'état réel de la machine, du modèle, du moteur et des audits. */
 import { Activity, ArrowRight, Brain, CircleAlert, Cpu, Gauge, Plug, Radar, ScrollText, ShieldCheck, SquareTerminal } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { SEVERITIES, type Alert, type JournalEntry, type PlatformStatus, type Severity } from '@shared/types.ts'
 import { ActivityChart, SeverityBar, Sparkline } from '@/components/charts.tsx'
 import { Dot, Empty, ErrorBlock, SeverityBadge, Skeleton, glow } from '@/components/ui.tsx'
@@ -10,11 +10,12 @@ import { useStatus } from '@/services/stores.tsx'
 import { PageHead } from './Shell.tsx'
 
 function System({ icon, title, state, headline, children, i }: { icon: ReactNode; title: string; state: 'ok' | 'ko' | 'actif'; headline: string; children: ReactNode; i: number }) {
+  const titleId = useId()
   return (
-    <section className="carte carte-reflet carte-survol lueur systeme monte" style={{ '--i': i } as React.CSSProperties} onPointerMove={glow}>
+    <section role="group" aria-labelledby={titleId} className="carte carte-reflet carte-survol lueur systeme monte" style={{ '--i': i } as React.CSSProperties} onPointerMove={glow}>
       <header>
         <span className="systeme-ico">{icon}</span>
-        <h2>{title}</h2>
+        <h2 id={titleId}>{title}</h2>
         <span className="espace" />
         <Dot state={state} />
       </header>

@@ -2,7 +2,7 @@
 import { FolderOpen, Globe, Pencil, ShieldAlert, ShieldCheck, ShieldX, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import type { Preview, Verdict } from '@shared/types.ts'
-import { LevelBadge, Modal, Ps } from '@/components/ui.tsx'
+import { LevelBadge, Modal, Ps, useArmement } from '@/components/ui.tsx'
 
 const LEVEL_TEXT = {
   read: 'Lecture seule : la commande ne modifie rien.',
@@ -99,6 +99,7 @@ interface ConfirmProps {
 export function ConfirmCommand({ preview, source, explanation, onConfirm, onCancel }: ConfirmProps) {
   const [ack, setAck] = useState(false)
   const sensitive = preview.verdict.level === 'sensitive'
+  const armement = useArmement(() => onConfirm(ack))
   return (
     <Modal
       title={sensitive ? 'Commande sensible à confirmer' : 'Exécuter cette commande ?'}
@@ -110,7 +111,7 @@ export function ConfirmCommand({ preview, source, explanation, onConfirm, onCanc
           <button type="button" className="btn btn-trait" onClick={onCancel}>
             Annuler
           </button>
-          <button type="button" className="btn btn-feu" data-autofocus={sensitive ? undefined : ''} disabled={sensitive && !ack} onClick={() => onConfirm(ack)}>
+          <button type="button" className="btn btn-feu" data-autofocus={sensitive ? undefined : ''} disabled={sensitive && !ack} {...armement}>
             Exécuter
           </button>
         </>

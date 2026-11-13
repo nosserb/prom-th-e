@@ -1,13 +1,33 @@
 /** Parcours principaux de la console, dans un navigateur simulé, avec un faux serveur local. */
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import type { ModuleInfo } from '@shared/types.ts'
 import App from '@/App.tsx'
+import { ConfirmCommand } from '@/console/command.tsx'
 import { STATUS, fakeApi, ndjson, offlineApi, preview, verdict } from './fakeApi.ts'
 
 const open = (hash: string): void => {
   window.location.hash = hash
   render(<App />)
+}
+
+/** Le bouton qui confirme ne répond qu'une fois armé, à la fin de l'entrée du dialogue (240 ms). */
+const armed = async (button: HTMLElement): Promise<HTMLElement> => {
+  await waitFor(() => expect(button).toHaveAttribute('data-arme'))
+  return button
+}
+
+const CONFIG_MODULE: ModuleInfo = {
+  id: 'config',
+  letter: 'η',
+  title: 'Configuration de la machine',
+  objective: 'Relever les réglages de sécurité de cette machine.',
+  perimeter: 'Commandes PowerShell de lecture. Rien n’est modifié.',
+  results: 'Un constat par réglage.',
+  input: 'none',
+  fields: [],
+  commands: ['Get-NetFirewallProfile | Select-Object Name, Enabled | ConvertTo-Json -Compress'],
 }
 
 describe('connexion au serveur local', () => {
@@ -25,7 +45,7 @@ describe('tableau de bord', () => {
     fakeApi()
     open('#console')
     expect(await screen.findByRole('heading', { name: 'Tableau de bord' })).toBeInTheDocument()
-    expect(await screen.findByText('promethee:latest', { selector: '.systeme-titre' })).toBeInTheDocument()
+    expect(within(await screen.findByRole('group', { name: 'Cerveau' })).getByText('promethee:latest')).toBeInTheDocument()
     expect(screen.getByText('5.1.26100.9818')).toBeInTheDocument()
     expect(screen.getByText('152 commandes autorisées')).toBeInTheDocument()
     expect(screen.getByText('Aucune commande pour l’instant')).toBeInTheDocument()
@@ -44,7 +64,7 @@ describe('tableau de bord', () => {
       },
     })
     open('#console')
-    expect(await screen.findByText('Ollama injoignable', { selector: '.systeme-titre' })).toBeInTheDocument()
+    expect(within(await screen.findByRole('group', { name: 'Cerveau' })).getByText('Ollama injoignable')).toBeInTheDocument()
     expect(screen.getByText('PowerShell indisponible')).toBeInTheDocument()
     expect(screen.getByText('PowerShell est introuvable.')).toBeInTheDocument()
   })
@@ -75,7 +95,7 @@ describe('terminal', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Exécuter cette commande ?' })
     expect(api.calls.some((c) => c.path === '/api/engine/run')).toBe(false)
     expect(within(dialog).getByText('Lecture seule : la commande ne modifie rien.')).toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: 'Exécuter' }))
+    await user.click(await armed(within(dialog).getByRole('button', { name: 'Exécuter' })))
 
     expect(await screen.findByText('jeudi 12 novembre 2026')).toBeInTheDocument()
     expect(screen.getByText('code 0')).toBeInTheDocument()
@@ -108,7 +128,7 @@ describe('terminal', () => {
     expect(within(dialog).getByText('C:\\Users\\essai\\a.txt')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('checkbox'))
     expect(execute).toBeEnabled()
-    await user.click(execute)
+    await user.click(await armed(execute))
     await waitFor(() => expect(api.calls.find((c) => c.path === '/api/engine/run')?.body).toMatchObject({ acknowledge: true, confirmation: 'human' }))
   })
 
@@ -138,6 +158,97 @@ describe('terminal', () => {
     open('#console-terminal')
     expect(await screen.findByText(/Le moteur d’exécution n’est pas disponible/)).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Commande PowerShell' })).toBeDisabled()
+  })
+})
+
+describe('armement de la confirmation', () => {
+  /** Relève chaque appui sur Entrée qui tombe sur un bouton « Exécuter » ou « Lancer », et dit s'il était déjà armé. */
+  const watchConfirm = (): { hits: { armed: boolean; repeat: boolean }[]; stop(): void } => {
+    const hits: { armed: boolean; repeat: boolean }[] = []
+    const note = (e: KeyboardEvent): void => {
+      const target = e.target
+      if (e.key === 'Enter' && target instanceof HTMLButtonElement && /^(Exécuter|Lancer)$/.test(target.textContent?.trim() ?? '')) hits.push({ armed: target.hasAttribute('data-arme'), repeat: e.repeat })
+    }
+    document.addEventListener('keydown', note, true)
+    return { hits, stop: () => document.removeEventListener('keydown', note, true) }
+  }
+
+  it('Entrée maintenue dans le terminal : le dialogue s’ouvre, la répétition ne l’exécute pas, un nouvel appui l’exécute', async () => {
+    const api = fakeApi({
+      'POST /api/engine/preview': preview('Get-Date', verdict('read')),
+      'POST /api/engine/run': () =>
+        ndjson([
+          { type: 'start', execId: 'b'.repeat(16), startedAt: '2026-11-12T10:00:00.000Z' },
+          { type: 'out', stream: 'stdout', text: 'jeudi 12 novembre 2026\n' },
+          { type: 'end', exitCode: 0, durationMs: 420, cancelled: false, timedOut: false, truncated: false },
+        ]),
+    })
+    open('#console-terminal')
+    const input = await screen.findByRole('textbox', { name: 'Commande PowerShell' })
+    await waitFor(() => expect(input).toBeEnabled())
+    const user = userEvent.setup({ delay: 20 })
+    await user.type(input, 'Get-Date')
+    const seen = watchConfirm()
+    // 40 appuis à 20 ms d'écart : la touche reste enfoncée bien au-delà de l'entrée du dialogue.
+    await user.keyboard('{Enter>40/}')
+    seen.stop()
+
+    expect(api.calls.some((c) => c.path === '/api/engine/run')).toBe(false)
+    expect(screen.getByRole('dialog', { name: 'Exécuter cette commande ?' })).toBeInTheDocument()
+    // La répétition a bien atteint le bouton, pendant l'entrée puis une fois armé.
+    expect(seen.hits.some((h) => h.repeat && !h.armed)).toBe(true)
+    expect(seen.hits.some((h) => h.repeat && h.armed)).toBe(true)
+
+    await user.keyboard('{Enter}')
+    expect(await screen.findByText('jeudi 12 novembre 2026')).toBeInTheDocument()
+    expect(api.calls.filter((c) => c.path === '/api/engine/run')).toHaveLength(1)
+  })
+
+  it('une activation à 100 ms ne lance rien, une activation après 240 ms lance', () => {
+    vi.useFakeTimers()
+    try {
+      const onConfirm = vi.fn()
+      render(<ConfirmCommand preview={preview('Get-Date', verdict('read'))} source="terminal" onConfirm={onConfirm} onCancel={() => undefined} />)
+      const execute = screen.getByRole('button', { name: 'Exécuter' })
+      expect(execute).toHaveFocus()
+
+      act(() => vi.advanceTimersByTime(100))
+      expect(fireEvent.keyDown(execute, { key: 'Enter' })).toBe(false)
+      // Seules Entrée et Espace sont retenues : la navigation au clavier reste libre pendant l'entrée.
+      expect(fireEvent.keyDown(execute, { key: 'Tab', shiftKey: true })).toBe(true)
+      fireEvent.click(execute)
+      expect(onConfirm).not.toHaveBeenCalled()
+
+      act(() => vi.advanceTimersByTime(140))
+      expect(execute).toHaveAttribute('data-arme')
+      expect(fireEvent.keyDown(execute, { key: 'Enter', repeat: true })).toBe(false)
+      expect(fireEvent.keyDown(execute, { key: 'Enter' })).toBe(true)
+      fireEvent.click(execute)
+      expect(onConfirm).toHaveBeenCalledOnce()
+      expect(onConfirm).toHaveBeenCalledWith(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('Entrée maintenue sur « Lancer » : le dialogue s’ouvre et l’audit ne part pas', async () => {
+    const api = fakeApi({
+      'GET /api/audits/modules': { modules: [CONFIG_MODULE] },
+      'GET /api/audits/history': { runs: [] },
+      'GET /api/scope': { targets: [] },
+      'POST /api/audits/run': () => ndjson([{ type: 'error', message: 'ne doit pas partir' }]),
+    })
+    open('#console-audit-config')
+    const user = userEvent.setup({ delay: 20 })
+    const launch = await screen.findByRole('button', { name: 'Lancer configuration de la machine' })
+    launch.focus()
+    const seen = watchConfirm()
+    await user.keyboard('{Enter>40/}')
+    seen.stop()
+
+    expect(api.calls.some((c) => c.path === '/api/audits/run')).toBe(false)
+    expect(screen.getByRole('dialog', { name: 'Lancer « Configuration de la machine » ?' })).toBeInTheDocument()
+    expect(seen.hits.some((h) => h.repeat && h.armed)).toBe(true)
   })
 })
 

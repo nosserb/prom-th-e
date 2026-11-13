@@ -5,7 +5,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const PORT = 4399
 
@@ -17,6 +17,13 @@ function watch(page: Page): string[] {
   })
   page.on('pageerror', (err) => problems.push(`exception : ${err.message}`))
   return problems
+}
+
+/** Le bouton qui confirme ne répond qu'une fois armé, à la fin de l'entrée du dialogue (240 ms). */
+async function confirm(dialog: Locator, name: string): Promise<void> {
+  const button = dialog.getByRole('button', { name, exact: true })
+  await expect(button).toHaveAttribute('data-arme', '')
+  await button.click()
 }
 
 async function runInTerminal(page: Page, command: string): Promise<void> {
@@ -44,9 +51,33 @@ test('terminal : une commande de lecture s’exécute après confirmation', asyn
   await runInTerminal(page, 'Get-Date -Format yyyy')
   const dialog = page.getByRole('dialog', { name: 'Exécuter cette commande ?' })
   await expect(dialog).toContainText('Lecture seule')
-  await dialog.getByRole('button', { name: 'Exécuter' }).click()
+  await confirm(dialog, 'Exécuter')
   await expect(page.getByLabel('Sortie de la commande')).toContainText(String(new Date().getFullYear()))
   await expect(page.getByText('code 0')).toBeVisible()
+  expect(problems).toEqual([])
+})
+
+test('terminal : Entrée maintenue ouvre le dialogue sans le traverser, un nouvel appui exécute', async ({ page }) => {
+  const problems = watch(page)
+  await page.goto('/#console-terminal')
+  const input = page.getByRole('textbox', { name: 'Commande PowerShell' })
+  await expect(input).toBeEnabled()
+  await input.fill('Get-Date -Format yyyy')
+  const dialog = page.getByRole('dialog', { name: 'Exécuter cette commande ?' })
+  const execute = dialog.getByRole('button', { name: 'Exécuter', exact: true })
+  // Touche enfoncée puis répétée comme le fait le clavier, pendant l'entrée du dialogue et au-delà.
+  await page.keyboard.down('Enter')
+  await expect(execute).toBeFocused()
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.down('Enter')
+    await page.waitForTimeout(30)
+  }
+  await page.keyboard.up('Enter')
+  await expect(execute).toHaveAttribute('data-arme', '')
+  await expect(dialog).toBeVisible()
+  await expect(page.getByLabel('Sortie de la commande')).toHaveCount(0)
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel('Sortie de la commande')).toContainText(String(new Date().getFullYear()))
   expect(problems).toEqual([])
 })
 
@@ -71,7 +102,7 @@ test('terminal : une écriture exige la confirmation renforcée, puis écrit vra
   await expect(dialog.getByRole('button', { name: 'Exécuter' })).toBeDisabled()
   await expect(dialog).toContainText(name)
   await dialog.getByRole('checkbox').check()
-  await dialog.getByRole('button', { name: 'Exécuter' }).click()
+  await confirm(dialog, 'Exécuter')
   await expect(page.getByLabel('Sortie de la commande')).toContainText('ok')
   expect(fs.readFileSync(path.join(folder, name), 'utf8').trim()).toBe('ok')
   // Supprimer par le terminal est refusé par défaut : c'est le comportement attendu.
@@ -97,13 +128,13 @@ test('audit : ports de cette machine, puis refus d’une cible hors périmètre'
   await page.getByLabel(/Ports à tester/).fill(`${PORT}, 9`)
   await page.getByLabel(/Ports attendus ouverts/).fill(String(PORT))
   await page.getByRole('button', { name: /Lancer ports autorisés/ }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Lancer' }).click()
+  await confirm(page.getByRole('dialog'), 'Lancer')
   await expect(page.getByText('1 port ouvert sur 2 testés, 0 inattendu.')).toBeVisible()
   await expect(page.getByRole('row', { name: new RegExp(`Port ${PORT}`) })).toContainText('ouvert')
 
   await page.getByLabel('Cible').fill('example.org')
   await page.getByRole('button', { name: /Lancer ports autorisés/ }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Lancer' }).click()
+  await confirm(page.getByRole('dialog'), 'Lancer')
   await expect(page.getByText(/n’est pas dans ton périmètre autorisé/)).toBeVisible()
   // Le refus est une réponse 403 du serveur : c'est le comportement voulu, pas une erreur de l'interface.
   expect(problems.filter((p) => !p.includes('403'))).toEqual([])
@@ -139,10 +170,10 @@ test('cerveau : le modèle propose, tu approuves, il conclut', async ({ page, re
   await page.getByRole('button', { name: 'Envoyer' }).click()
   await expect(page.getByText('Commande proposée')).toBeVisible({ timeout: 180_000 })
   await page.getByRole('button', { name: 'Relire et exécuter' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Exécuter' }).click()
+  await confirm(page.getByRole('dialog'), 'Exécuter')
   await expect(page.getByLabel('Sortie de la commande')).toBeVisible({ timeout: 60_000 })
   await expect(page.getByRole('button', { name: 'Envoyer' })).toBeVisible({ timeout: 180_000 })
-  await expect(page.locator('.msg-stats').last()).toContainText('tokens/s')
+  await expect(page.getByText(/tokens · .+ tokens\/s/).last()).toContainText('tokens/s')
 })
 
 for (const width of [390, 820]) {

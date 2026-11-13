@@ -2,7 +2,7 @@
 import { ArrowLeft, Crosshair, Eye, ListChecks, Play, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import type { AuditEvent, AuditRun, AuditSummary, ModuleId, ModuleInfo, ScopeTarget } from '@shared/types.ts'
-import { Callout, Dot, Empty, ErrorBlock, Loading, Modal, Ps, Skeleton } from '@/components/ui.tsx'
+import { Callout, Dot, Empty, ErrorBlock, Loading, Modal, Ps, Skeleton, useArmement } from '@/components/ui.tsx'
 import { ago, dateTime, duration, fr, plural } from '@/lib/format.ts'
 import { href } from '@/lib/router.ts'
 import { api, apiStream, errorMessage } from '@/services/api.ts'
@@ -15,6 +15,16 @@ interface Progress {
   label: string
   done: number
   total: number
+}
+
+/** « Lancer » du dialogue de confirmation, armé : une touche maintenue sur le bouton du formulaire ne lance pas l'audit. */
+function LaunchButton({ onLaunch }: { onLaunch(): void }) {
+  const armement = useArmement(onLaunch)
+  return (
+    <button type="button" className="btn btn-feu" data-autofocus="" {...armement}>
+      <Play size={16} /> Lancer
+    </button>
+  )
 }
 
 export default function AuditModulePage({ module }: { module: ModuleId }) {
@@ -283,9 +293,7 @@ export default function AuditModulePage({ module }: { module: ModuleId }) {
               <button type="button" className="btn btn-trait" onClick={() => setConfirming(false)}>
                 Annuler
               </button>
-              <button type="button" className="btn btn-feu" data-autofocus="" onClick={() => void launch()}>
-                <Play size={16} /> Lancer
-              </button>
+              <LaunchButton onLaunch={() => void launch()} />
             </>
           }
         >

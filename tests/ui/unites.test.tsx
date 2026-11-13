@@ -30,6 +30,7 @@ describe('rendu des réponses du modèle', () => {
     render(<Markdown source={'Voici **trois** ports :\n- `135`\n- `445`\n\n```powershell\nGet-NetTCPConnection -State Listen\n```'} />)
     expect(screen.getByText('trois').tagName).toBe('STRONG')
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    // Contrat écrit : `Ps` garde ses classes k-* (B-plan 1.3), seule classe que les tests lisent.
     expect(screen.getByText('Get-NetTCPConnection').className).toBe('k-cmd')
   })
 
