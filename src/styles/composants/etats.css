@@ -1,0 +1,61 @@
+/*
+ * États d'une zone (B-plan 1.4, ARB V6, MVT 12) : vide, chargement, squelette, occupé.
+ * Rien n'apparaît avant --attente (200 ms) : un chargement court ne clignote pas.
+ */
+/* État vide : une phrase à la place des données, alignée à gauche, et un lien. Aucune illustration. */
+.etat-vide {
+  display: grid;
+  justify-items: start;
+  gap: var(--esp-2);
+  padding-block: var(--esp-4);
+  font: var(--t-interface);
+  color: var(--texte-2);
+}
+
+/* Chargement : la flamme de 36 px qui vacille et son libellé, après --attente. Le délai est l'animation elle-même. */
+.attente {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-3);
+  font: var(--t-interface);
+  color: var(--texte-2);
+  animation: apparait var(--duree-2) linear var(--attente) backwards;
+}
+.attente-flamme {
+  flex: none;
+  inline-size: var(--flamme);
+  block-size: auto;
+}
+
+/* Squelette : un aplat fixe, sans balayage. */
+.squelette {
+  display: block;
+  max-inline-size: 100%;
+  border-radius: var(--r-controle);
+  background: var(--surface-2);
+}
+
+/* Occupé : un bloc de 6 px qui fait le tour d'un carré de 16 px en quatre pas de feu (480 ms). À la place de l'icône d'un
+   bouton, ou au centre d'un bouton sans icône dont le libellé s'efface (data-flottant) : la largeur du bouton ne change pas. */
+.occupe {
+  position: relative;
+  flex: none;
+  inline-size: var(--ico-s);
+  block-size: var(--ico-s);
+  animation: pas calc(var(--pas-feu) * 4) steps(4) infinite;
+}
+.occupe::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 6px;
+  block-size: 6px;
+  background: currentColor;
+}
+/* Bouton sans icône : au centre, par-dessus le libellé effacé. */
+.occupe[data-flottant] {
+  position: absolute;
+  inset-inline-start: calc(50% - var(--ico-s) / 2);
+  inset-block-start: calc(50% - var(--ico-s) / 2);
+}

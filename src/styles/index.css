@@ -30,5 +30,19 @@
 
 @import './composants/texte.css' layer(composants);
 @import './composants/code.css' layer(composants);
+@import './composants/bouton.css' layer(composants);
+@import './composants/champ.css' layer(composants);
+@import './composants/onglets.css' layer(composants);
+@import './composants/registre.css' layer(composants);
+@import './composants/faits.css' layer(composants);
+@import './composants/releve.css' layer(composants);
+@import './composants/niveau-issue.css' layer(composants);
+@import './composants/gravite.css' layer(composants);
+@import './composants/message.css' layer(composants);
+@import './composants/etats.css' layer(composants);
+@import './composants/marque.css' layer(composants);
+@import './composants/calque.css' layer(composants);
+@import './composants/volet.css' layer(composants);
+@import './composants/notification.css' layer(composants);
 
 @import './utilitaires.css' layer(utilitaires);

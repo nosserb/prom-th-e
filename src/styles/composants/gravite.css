@@ -1,0 +1,39 @@
+/*
+ * Gravité d'un constat (ARB 2.1) : cinq pixels de 6 px, n allumés au cran de la gravité, les autres en --trait-2, et le mot.
+ * « Critique » est à 1,04:1 de l'ambre : la jauge et le mot ne se quittent jamais.
+ * Attribut lu : data-gravite (les suffixes des données, comme --sev-*). Variable : --gravite-c.
+ */
+.jauge-gravite {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  font: var(--t-note);
+  font-weight: var(--graisse-moyenne);
+  color: var(--texte);
+  white-space: nowrap;
+}
+.jauge-gravite > svg {
+  display: block;
+  flex: none;
+}
+.jauge-gravite rect {
+  fill: var(--trait-2);
+}
+.jauge-gravite rect[data-allume] {
+  fill: var(--gravite-c);
+}
+.jauge-gravite[data-gravite='info'] {
+  --gravite-c: var(--sev-info);
+}
+.jauge-gravite[data-gravite='low'] {
+  --gravite-c: var(--sev-low);
+}
+.jauge-gravite[data-gravite='medium'] {
+  --gravite-c: var(--sev-medium);
+}
+.jauge-gravite[data-gravite='high'] {
+  --gravite-c: var(--sev-high);
+}
+.jauge-gravite[data-gravite='critical'] {
+  --gravite-c: var(--sev-critical);
+}

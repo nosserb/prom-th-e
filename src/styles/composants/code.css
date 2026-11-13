@@ -1,9 +1,123 @@
 /*
- * Code PowerShell. F2 n'y pose que le commentaire : c'est la seule couleur de la coloration qui change (4,5:1 exigé, ARB critère 13).
- * Couche « composants », au-dessus de l'héritage : la règle remplace `.ps .k-com` de base.css partout. Le reste de la coloration
- * et les blocs de code arrivent ici en F3.
+ * Code PowerShell, sortie, touches (B-plan 1.4, ARB 2.2). Les classes k-* sont le contrat de test de la coloration : elles valent
+ * dans l'ancien rendu (.ps, pages héritées) comme dans le neuf (.code, .bloc-code), avec les mêmes valeurs. Le code s'affiche
+ * toujours sur --creux : chaque couleur y passe 4,5:1 (tests/ui/contraste.test.tsx). Seul le commentaire est en italique.
+ * .code est un <code> : les règles de l'héritage sur l'élément code (fond, contour, couleur) sont remises à plat ici.
  */
-.ps .k-com {
+:is(.ps, .code, .bloc-code) .k-cmd {
+  color: var(--code-commande);
+  font-weight: var(--graisse-forte);
+}
+:is(.ps, .code, .bloc-code) .k-param {
+  color: var(--code-parametre);
+}
+:is(.ps, .code, .bloc-code) .k-str {
+  color: var(--code-chaine);
+}
+:is(.ps, .code, .bloc-code) .k-var {
+  color: var(--code-variable);
+}
+:is(.ps, .code, .bloc-code) .k-num {
+  color: var(--code-nombre);
+}
+:is(.ps, .code, .bloc-code) .k-op {
+  color: var(--code-operateur);
+}
+:is(.ps, .code, .bloc-code) .k-com {
   color: var(--code-commentaire);
   font-style: italic;
+}
+:is(.ps, .code, .bloc-code) .k-mot {
+  color: var(--code-mot);
+}
+:is(.ps, .code, .bloc-code) .k-type {
+  color: var(--code-type);
+}
+
+/* Dans une ligne de texte : le littéral garde la taille du code, sans boîte. */
+.code {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--texte);
+  font: var(--t-code);
+  font-variant-ligatures: none;
+  overflow-wrap: anywhere;
+}
+
+/* En bloc : l'objet à bordure fermée, sur --creux. data-commande : la commande qui va partir, en --t-commande, jamais coupée. */
+.bloc-code {
+  margin: 0;
+  padding: var(--esp-3) var(--esp-4);
+  border: 1px solid var(--trait-2);
+  border-radius: var(--r-controle);
+  background: var(--creux);
+  color: var(--texte);
+  font: var(--t-code);
+  font-variant-ligatures: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.bloc-code[data-commande] {
+  padding: var(--esp-4);
+  font: var(--t-commande);
+  font-variant-ligatures: none;
+}
+/* Un paramètre ou un opérateur ne se coupe pas après son tiret : « -Enabled » reste entier, la ligne passe à l'espace d'avant. */
+:is(.code, .bloc-code) :is(.k-param, .k-op) {
+  white-space: nowrap;
+}
+.bloc-code > code {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+/* Sortie d'une commande : le seul défilement horizontal de la console, au clavier compris (zone focalisable). */
+.sortie-commande {
+  overflow-x: auto;
+  border: 1px solid var(--trait-2);
+  border-radius: var(--r-controle);
+  background: var(--creux);
+}
+.sortie-commande > pre {
+  margin: 0;
+  padding: var(--esp-3) var(--esp-4);
+  color: var(--texte);
+  font: var(--t-code);
+  font-variant-ligatures: none;
+  white-space: pre;
+  tab-size: 4;
+}
+
+/* Touche du clavier. */
+.touche {
+  display: inline-block;
+  padding: 0 var(--esp-1);
+  border: 1px solid var(--trait-fort);
+  border-block-end-width: 2px;
+  border-radius: var(--r-controle);
+  background: var(--surface-2);
+  color: var(--texte);
+  font: var(--t-donnee);
+  white-space: nowrap;
+}
+
+/* « Copier » et « Copié » dans la même case : la plus large fixe la largeur du bouton (MVT 21). */
+.copier-libelle {
+  display: inline-grid;
+}
+.copier-libelle > * {
+  grid-area: 1 / 1;
+}
+.copier-libelle > :last-child,
+.copier-libelle[data-copie] > :first-child {
+  visibility: hidden;
+}
+.copier-libelle[data-copie] > :last-child {
+  visibility: visible;
 }

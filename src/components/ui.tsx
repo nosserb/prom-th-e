@@ -1,11 +1,16 @@
-/** Kit d'interface de la console : fenêtres modales, notifications, états vides, code PowerShell, badges. */
+/**
+ * Kit d'interface d'avant la refonte : ce que les pages héritées importent encore. Les primitives neuves sont dans Button, Field, Tabs,
+ * Register, Table, Status, Message, Code, Text et Overlay. Ce fichier disparaît quand plus aucune page ne l'importe.
+ */
 import { CircleAlert, CircleCheck, Info, LoaderCircle, RefreshCw, ShieldAlert, ShieldCheck, ShieldX, TriangleAlert, X } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import type { RiskLevel, Severity } from '@shared/types.ts'
 import { SEVERITY_COLOR, SEVERITY_LABEL, cx } from '@/lib/format.ts'
 import { tokenize } from '@/lib/psHighlight.ts'
-import { useToastList } from '@/services/stores.tsx'
+import { useToastList, type Toast } from '@/services/stores.tsx'
 import { Flame, Meander } from './brand.tsx'
+import { racineCalques, useCalque } from './Overlay.tsx'
 
 // ------------------------------------------------------------------ Fenêtre modale
 
@@ -19,51 +24,18 @@ interface ModalProps {
   icon?: ReactNode
 }
 
-const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
-
-/** Fenêtre modale accessible : focus piégé, Échap pour fermer, focus rendu à l'élément d'origine. */
+/**
+ * Fenêtre modale des pages héritées, dessin d'avant la refonte. Elle passe par le portail et la pile de calques communs
+ * (useCalque) : focus piégé, Échap, focus rendu, reste de la page inerte. Le nouveau dialogue est Modal dans Overlay.tsx.
+ */
 export function Modal({ title, subtitle, onClose, children, footer, width, icon }: ModalProps) {
+  const voile = useRef<HTMLDivElement>(null)
   const ref = useRef<HTMLDivElement>(null)
   const titleId = useId()
-  const close = useRef(onClose)
-  close.current = onClose
+  useCalque({ racine: voile, panneau: ref, actif: true, onEchap: onClose })
 
-  useEffect(() => {
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const panel = ref.current
-    const first = panel?.querySelector<HTMLElement>('[data-autofocus]') ?? panel?.querySelector<HTMLElement>(FOCUSABLE)
-    first?.focus()
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') {
-        e.stopPropagation()
-        close.current()
-        return
-      }
-      if (e.key !== 'Tab' || !panel) return
-      const items = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)]
-      const head = items[0]
-      const tail = items[items.length - 1]
-      if (!head || !tail) return
-      if (e.shiftKey && document.activeElement === head) {
-        e.preventDefault()
-        tail.focus()
-      } else if (!e.shiftKey && document.activeElement === tail) {
-        e.preventDefault()
-        head.focus()
-      }
-    }
-    document.addEventListener('keydown', onKey, true)
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.removeEventListener('keydown', onKey, true)
-      document.body.style.overflow = overflow
-      previous?.focus()
-    }
-  }, [])
-
-  return (
-    <div className="voile" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+  return createPortal(
+    <div ref={voile} className="voile" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={ref} className="modale" role="dialog" aria-modal="true" aria-labelledby={titleId} style={width ? ({ '--l': `${width}px` } as CSSProperties) : undefined}>
         <div className="modale-tete">
           {icon}
@@ -80,60 +52,64 @@ export function Modal({ title, subtitle, onClose, children, footer, width, icon 
         <div className="modale-corps">{children}</div>
         {footer ? <div className="modale-pied">{footer}</div> : null}
       </div>
+    </div>,
+    racineCalques(),
+  )
+}
+
+// L'armement vit avec les calques. Réexporté ici pour les pages héritées (command.tsx, AuditModule.tsx).
+export { ARMEMENT_MS, useArmement } from './Overlay.tsx'
+
+// ------------------------------------------------------------------ Notifications
+
+/**
+ * Notifications des pages héritées, dessin d'avant la refonte. Elles vivent dans #calques pour rester lisibles et annoncées
+ * quand une fenêtre modale rend la page inerte. Les durées d'avant la refonte (4,5 s, 8 s pour une erreur) sont tenues ici :
+ * la file ne les pose plus, parce que les nouvelles notifications (Overlay.tsx) gardent une erreur jusqu'à sa fermeture.
+ */
+export function Toasts() {
+  const { toasts, dismiss } = useToastList()
+  return createPortal(
+    <div className="toasts" role="status" aria-live="polite" data-notifications="">
+      {toasts.map((t) => (
+        <ToastHerite key={t.id} toast={t} dismiss={dismiss} />
+      ))}
+    </div>,
+    racineCalques(),
+  )
+}
+
+function ToastHerite({ toast: t, dismiss }: { toast: Toast; dismiss(id: number): void }) {
+  useEffect(() => {
+    const timer = window.setTimeout(() => dismiss(t.id), t.tone === 'erreur' ? 8000 : 4500)
+    return () => window.clearTimeout(timer)
+  }, [t.id, t.tone, dismiss])
+  return (
+    <div className={`toast toast-${t.tone}`}>
+      {t.tone === 'ok' ? <CircleCheck /> : t.tone === 'erreur' ? <CircleAlert /> : <Info />}
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <b>{t.title}</b>
+        {t.body ? <span>{t.body}</span> : null}
+      </div>
+      <button type="button" className="btn btn-nu btn-s btn-carre" onClick={() => dismiss(t.id)} aria-label="Fermer la notification">
+        <X size={14} />
+      </button>
     </div>
   )
 }
 
-/** Durée de l'entrée d'une fenêtre modale (animation `modale`, 0,24 s). Le bouton qui confirme ne répond pas avant. */
-export const ARMEMENT_MS = 240
+// ------------------------------------------------------------------ En-tête de page
 
-interface Armement {
-  onClick(): void
-  onKeyDown(e: ReactKeyboardEvent<HTMLElement>): void
-  /** Présent quand le bouton répond. Aucune règle de style ne le lit : le rendu ne change pas. Les tests l'attendent avant de cliquer. */
-  'data-arme'?: ''
-}
-
-/**
- * Armement du bouton qui confirme une action réelle (DEC 9). Une touche maintenue ne traverse pas le dialogue qui vient de s'ouvrir :
- * un appui répété sur Entrée ou Espace est annulé, et toute activation pendant l'entrée du dialogue est ignorée.
- * Un nouvel appui, après l'entrée, confirme normalement, au clavier comme au pointeur.
- */
-export function useArmement(action: () => void): Armement {
-  const [armed, setArmed] = useState(false)
-  useEffect(() => {
-    const timer = window.setTimeout(() => setArmed(true), ARMEMENT_MS)
-    return () => window.clearTimeout(timer)
-  }, [])
-  return {
-    'data-arme': armed ? '' : undefined,
-    onKeyDown: (e) => {
-      if ((e.key === 'Enter' || e.key === ' ') && (e.repeat || !armed)) e.preventDefault()
-    },
-    onClick: () => {
-      if (armed) action()
-    },
-  }
-}
-
-// ------------------------------------------------------------------ Notifications
-
-export function Toasts() {
-  const { toasts, dismiss } = useToastList()
+/** En-tête des pages héritées, avec son surtitre. Le nouvel en-tête, sans surtitre, est PageHead dans Text.tsx. */
+export function PageHead({ kicker, title, children, actions }: { kicker: string; title: string; children?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="toasts" role="status" aria-live="polite">
-      {toasts.map((t) => (
-        <div key={t.id} className={`toast toast-${t.tone}`}>
-          {t.tone === 'ok' ? <CircleCheck /> : t.tone === 'erreur' ? <CircleAlert /> : <Info />}
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <b>{t.title}</b>
-            {t.body ? <span>{t.body}</span> : null}
-          </div>
-          <button type="button" className="btn btn-nu btn-s btn-carre" onClick={() => dismiss(t.id)} aria-label="Fermer la notification">
-            <X size={14} />
-          </button>
-        </div>
-      ))}
+    <div className="page-tete">
+      <div>
+        <p className="surtitre">{kicker}</p>
+        <h1>{title}</h1>
+        {children ? <p className="t2 page-intro">{children}</p> : null}
+      </div>
+      {actions ? <div className="rangee page-actions">{actions}</div> : null}
     </div>
   )
 }

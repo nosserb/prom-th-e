@@ -1,0 +1,60 @@
+/*
+ * Bandes et registres (B-plan 1.4, ARB V3 et 3.2). Dans le flux : ni bordure fermée, ni fond.
+ * Une bande ouvre une partie de page par un filet de tête --trait-2. Un registre range des cellules : filet de tête --trait-2,
+ * filet --trait-2 entre deux cellules d'une rangée, --trait entre deux rangées. Le premier filet de chaque rangée et le dernier
+ * de la colonne sont rognés par le registre (marges de -1 px, overflow: clip) : on ne sait pas en CSS où une rangée commence.
+ * Variable : --registre-colonnes (posée par le composant). Le registre est son propre conteneur (« registre ») :
+ * deux colonnes sous 56 rem, une sous 28 rem.
+ */
+.bandeau {
+  border-block-start: 1px solid var(--trait-2);
+  padding-block: var(--esp-4) var(--esp-5);
+}
+.bandeau-tete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--esp-2) var(--esp-4);
+  margin-block-end: var(--esp-3);
+}
+.bandeau-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3);
+}
+
+/* Toute la largeur de son parent : un conteneur de requêtes n'a pas de largeur propre. */
+.registre {
+  container: registre / inline-size;
+  inline-size: 100%;
+}
+.registre-grille {
+  display: grid;
+  grid-template-columns: repeat(var(--registre-colonnes, 1), minmax(0, 1fr));
+  overflow: clip;
+  border-block-start: 1px solid var(--trait-2);
+}
+@container registre (width < 56rem) {
+  .registre-grille:not([data-colonnes='1']) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container registre (width < 28rem) {
+  .registre-grille:not([data-colonnes='1']) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.cellule {
+  display: grid;
+  align-content: start;
+  gap: var(--esp-2);
+  margin-inline-start: -1px;
+  margin-block-end: -1px;
+  padding: var(--esp-4);
+  border-inline-start: 1px solid var(--trait-2);
+  border-block-end: 1px solid var(--trait);
+  font: var(--t-interface);
+  color: var(--texte);
+}

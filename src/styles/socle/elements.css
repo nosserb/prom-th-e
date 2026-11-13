@@ -5,8 +5,10 @@
  * posés ici aujourd'hui, ils changeraient les pages héritées. L'axe optique de Bricolage est réglé dans utilitaires.css.
  */
 
-/* Anneau de focus d'ARB 2.1 : blanc cassé, 2 px, décalé de 2 px. 14,5:1 au moins sur les cinq fonds. */
-:focus-visible {
+/* Anneau de focus d'ARB 2.1 : blanc cassé, 2 px, décalé de 2 px. 14,5:1 au moins sur les cinq fonds.
+   [data-force~='focus'] : l'atelier montre l'anneau sans le geste. Aucune page ne pose cet attribut. */
+:focus-visible,
+[data-force~='focus'] {
   outline: 2px solid var(--anneau);
   outline-offset: 2px;
 }

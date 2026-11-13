@@ -1,0 +1,156 @@
+/*
+ * Bouton (B-plan 1.4, ARB 2.4 et U3, MVT 1, RESP 4).
+ * Variables du composant : --bouton-h (hauteur selon la taille), --bouton-haut et --bouton-bas (le dégradé du feu, le seul
+ * dégradé de couleur de l'interface). Attributs lus : data-variante, data-taille, data-bloc, data-icone, aria-busy.
+ * data-force (« survol », « actif ») sert à l'atelier : il montre un état sans le geste.
+ * ::before porte le dégradé du feu, ::after la zone d'appui de 44 px au doigt.
+ */
+.bouton {
+  --bouton-h: var(--ctl-m);
+  --bouton-haut: var(--ambre);
+  --bouton-bas: var(--feu);
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--esp-2);
+  min-block-size: var(--bouton-h);
+  padding: 0 var(--esp-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-controle);
+  background: none;
+  color: var(--texte);
+  font: var(--t-interface);
+  font-weight: var(--graisse-moyenne);
+  letter-spacing: normal;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--mvt-survol),
+    border-color var(--mvt-survol),
+    color var(--mvt-survol),
+    translate var(--mvt-survol);
+}
+.bouton svg {
+  inline-size: var(--ico-s);
+  block-size: var(--ico-s);
+  stroke-width: var(--ico-trait);
+}
+.bouton svg > * {
+  vector-effect: non-scaling-stroke;
+}
+
+/* Tailles. */
+.bouton[data-taille='s'] {
+  --bouton-h: var(--ctl-s);
+  gap: var(--esp-1);
+  padding-inline: var(--esp-2);
+  font: var(--t-note);
+  font-weight: var(--graisse-moyenne);
+}
+.bouton[data-taille='l'] {
+  --bouton-h: var(--ctl-l);
+  padding-inline: var(--esp-5);
+}
+.bouton[data-bloc] {
+  display: flex;
+  inline-size: 100%;
+}
+/* Bouton à icône seule : carré de la hauteur du contrôle, dessin de 20 px (16 px en petit). */
+.bouton[data-icone] {
+  min-inline-size: var(--bouton-h);
+  padding: 0;
+}
+.bouton[data-icone] svg {
+  inline-size: var(--ico-m);
+  block-size: var(--ico-m);
+}
+.bouton[data-icone][data-taille='s'] svg {
+  inline-size: var(--ico-s);
+  block-size: var(--ico-s);
+}
+
+/* Variantes. Le feu : encre sur le dégradé ambre vers feu (8,75:1 en haut, 6,35:1 en bas). */
+.bouton[data-variante='feu'] {
+  color: var(--encre);
+}
+.bouton[data-variante='feu']::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(var(--bouton-haut), var(--bouton-bas));
+  transition: opacity var(--duree-2) linear;
+}
+.bouton[data-variante='contour'] {
+  border-color: var(--trait-fort);
+}
+.bouton[data-variante='nu'] {
+  color: var(--texte-2);
+}
+.bouton[data-variante='danger'] {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* Survol : couleur ou fond à 4 %, seulement là où le survol existe (MVT 2, RESP 4.4). */
+@media (hover: hover) {
+  .bouton[data-variante='feu']:is(:hover, [data-force~='survol']):not(:disabled) {
+    --bouton-haut: color-mix(in srgb, var(--ambre) 78%, var(--texte));
+  }
+  .bouton:is([data-variante='contour'], [data-variante='nu']):is(:hover, [data-force~='survol']):not(:disabled) {
+    background-color: color-mix(in srgb, var(--texte) 4%, transparent);
+    color: var(--texte);
+  }
+  .bouton[data-variante='danger']:is(:hover, [data-force~='survol']):not(:disabled) {
+    background-color: color-mix(in srgb, var(--danger) 6%, transparent);
+  }
+}
+
+/* Appui : un pixel vers le bas, immédiat. */
+.bouton:is(:active, [data-force~='actif']):not(:disabled) {
+  translate: 0 1px;
+  transition-duration: 0s;
+}
+
+/* Inactif : la cendre. Le feu s'éteint et se rallume en --duree-2 (MVT 17 : la case cochée allume « Exécuter »). */
+.bouton:is(:disabled, [aria-disabled='true']) {
+  border-color: var(--trait-2);
+  color: var(--texte-3);
+  cursor: not-allowed;
+}
+.bouton[data-variante='nu']:is(:disabled, [aria-disabled='true']) {
+  border-color: transparent;
+}
+.bouton[data-variante='feu']:is(:disabled, [aria-disabled='true'])::before {
+  opacity: 0;
+}
+.bouton[aria-busy='true'] {
+  cursor: progress;
+}
+/* Occupé sans icône : le libellé garde sa place et son nom accessible, l'indicateur se pose par-dessus (etats.css). */
+.bouton-efface {
+  color: transparent;
+}
+
+/* Coin cranté du feu, en amélioration (ARB T11). Ailleurs, le rayon de 2 px reste. */
+@supports (corner-shape: notch) {
+  .bouton[data-variante='feu'],
+  .bouton[data-variante='feu']::before {
+    border-radius: var(--r-flottant);
+    corner-shape: notch;
+  }
+}
+
+/* Zone d'appui de 44 px sans changer le dessin, sur un écran tactile piloté aussi au pointeur fin (RESP 4.2). */
+@media (any-pointer: coarse) and (pointer: fine) {
+  .bouton::after {
+    content: '';
+    position: absolute;
+    inset: min(0px, calc((100% - var(--cible-min)) / 2));
+  }
+}

@@ -37,6 +37,8 @@
   --t-commande: 500 1.25rem / 1.4 var(--f-code);
   --t-code: 400 0.8125rem / 1.55 var(--f-code);
   --t-saisie: 400 0.875rem / 1.55 var(--f-code);
+  /* Saisie d'un champ de texte ordinaire (Geist). Même taille que --t-interface, même passage à 16 px que --t-saisie. */
+  --t-saisie-texte: 400 0.875rem / 1.45 var(--f-texte);
   --t-donnee: 500 0.8125rem / 1.45 var(--f-code);
   --t-etiquette: 500 0.6875rem / 1.2 var(--f-code);
 
@@ -56,5 +58,6 @@
 @media (width < 37.5rem), (pointer: coarse) {
   :root {
     --t-saisie: 400 1rem / 1.55 var(--f-code);
+    --t-saisie-texte: 400 1rem / 1.45 var(--f-texte);
   }
 }

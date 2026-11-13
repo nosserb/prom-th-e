@@ -1,0 +1,31 @@
+/*
+ * Liste de faits (B-plan 1.4) : libellé et valeur. En ligne, le libellé à gauche sur une colonne commune, la valeur à droite.
+ * En pile, le libellé dessus. Une valeur littérale (prop literal, classe .t-donnee) est en mono : ARB V2, mono pour les
+ * littéraux seulement. Attribut lu : data-disposition.
+ */
+.liste-faits {
+  display: grid;
+  gap: var(--esp-2);
+  margin: 0;
+  font: var(--t-interface);
+}
+.liste-faits[data-disposition='ligne'] {
+  grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr);
+  column-gap: var(--esp-5);
+}
+.liste-faits[data-disposition='ligne'] .fait {
+  display: contents;
+}
+.liste-faits[data-disposition='pile'] .fait {
+  display: grid;
+  gap: 2px;
+}
+.fait > dt {
+  color: var(--texte-2);
+}
+.fait > dd {
+  margin: 0;
+  min-inline-size: 0;
+  color: var(--texte);
+  overflow-wrap: anywhere;
+}

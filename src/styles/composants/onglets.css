@@ -1,0 +1,130 @@
+/*
+ * Onglets et segments (B-plan 1.4, ARB T15, MVT 6). Onglet actif : texte en --texte et filet or de 2 px dessous.
+ * Pas d'indicateur glissant, pas de fondu entre panneaux : aux flèches, la réponse est immédiate.
+ * Les onglets passent à la ligne plutôt que de défiler : la sortie d'une commande est le seul défilement horizontal admis.
+ * data-force (« survol ») sert à l'atelier.
+ */
+.onglets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--esp-1);
+  border-block-end: 1px solid var(--trait);
+}
+.onglet {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  min-block-size: calc(var(--ctl-m) + var(--esp-2));
+  padding: 0 var(--esp-3);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--texte-2);
+  font: var(--t-interface);
+  font-weight: var(--graisse-moyenne);
+  cursor: pointer;
+  transition:
+    color var(--mvt-survol),
+    background-color var(--mvt-survol);
+}
+.onglet::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: -1px;
+  block-size: 2px;
+  transition: background-color var(--mvt-survol);
+}
+.onglet[aria-selected='true'] {
+  color: var(--texte);
+}
+.onglet[aria-selected='true']::after {
+  background: var(--or);
+}
+@media (hover: hover) {
+  .onglet:is(:hover, [data-force~='survol']):not([aria-selected='true']) {
+    background-color: color-mix(in srgb, var(--texte) 4%, transparent);
+    color: var(--texte);
+  }
+}
+/* L'anneau reste dans l'onglet : la liste passe à la ligne et deux anneaux voisins ne se chevauchent pas. */
+.onglet:focus-visible {
+  outline-offset: -2px;
+}
+.onglet > svg {
+  inline-size: var(--ico-s);
+  block-size: var(--ico-s);
+  stroke-width: var(--ico-trait);
+}
+.onglet > svg > * {
+  vector-effect: non-scaling-stroke;
+}
+.onglet-panneau {
+  border-radius: 0;
+}
+
+/* Segments : boutons à bascule côte à côte, dans un contour de contrôle. Choisi : fond --surface-2 et filet or dessous. */
+.segmente {
+  display: inline-flex;
+  flex-wrap: wrap;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  border: 1px solid var(--trait-fort);
+  border-radius: var(--r-controle);
+}
+.segmente:has(> select) {
+  display: block;
+  inline-size: auto;
+  border: 0;
+}
+.segment {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  min-block-size: calc(var(--ctl-m) - 2px);
+  padding: 0 var(--esp-3);
+  border: 0;
+  border-inline-start: 1px solid var(--trait-2);
+  border-radius: 0;
+  background: none;
+  color: var(--texte-2);
+  font: var(--t-note);
+  font-weight: var(--graisse-moyenne);
+  cursor: pointer;
+  transition:
+    color var(--mvt-survol),
+    background-color var(--mvt-survol);
+}
+.segment:first-child {
+  border-inline-start: 0;
+}
+.segment::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: 2px;
+  transition: background-color var(--mvt-survol);
+}
+.segment[aria-pressed='true'] {
+  background: var(--surface-2);
+  color: var(--texte);
+}
+.segment[aria-pressed='true']::after {
+  background: var(--or);
+}
+@media (hover: hover) {
+  .segment:is(:hover, [data-force~='survol']):not([aria-pressed='true']) {
+    background-color: color-mix(in srgb, var(--texte) 4%, transparent);
+    color: var(--texte);
+  }
+}
+.segment:focus-visible {
+  outline-offset: -2px;
+}
+.segment-compte {
+  font: var(--t-donnee);
+  color: var(--texte-3);
+}

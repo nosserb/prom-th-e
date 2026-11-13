@@ -6,7 +6,8 @@
  *   56.25rem (900) sous lui : « moyen ».  Barre haute et tiroir dans la console.
  *   75rem (1200)   sous lui : « large ».  Au-delà : « ample ».
  * Règle de hauteur à part : (height < 30rem). Pas de conteneur : 28rem, 44rem, 56rem (conteneurs nommés « page » et « bloc »).
- * Une requête de largeur de fenêtre ne s'écrit que dans les jetons, le socle, les deux ossature.css et composants/modale.css.
+ * Une requête de largeur de fenêtre ne s'écrit que dans les jetons, le socle, les deux ossature.css, et dans les composants qui
+ * changent de forme avec la fenêtre : calque.css (feuille basse) et texte.css (liste repliée). Les autres suivent leur conteneur.
  * lib/seuils.ts reprend 56.25rem, un test compare les deux.
  */
 :root {

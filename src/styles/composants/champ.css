@@ -1,0 +1,287 @@
+/*
+ * Champs (B-plan 1.4, MVT 4 et 5, RESP 3). Le contour d'un contrôle est --trait-fort (3:1 au moins), le fond --creux.
+ * Le texte saisi est --t-saisie-texte (Geist) ou --t-saisie (mono, data-mono), 16 px sous 37,5 rem ou au doigt.
+ * Attributs lus : data-erreur, data-mono, aria-invalid. data-force (« survol ») sert à l'atelier.
+ */
+.champ-bloc {
+  display: grid;
+  align-content: start;
+  gap: var(--esp-1);
+}
+.champ-libelle {
+  font: var(--t-interface);
+  font-weight: var(--graisse-moyenne);
+  color: var(--texte);
+}
+.champ-option {
+  font-weight: var(--graisse-normale);
+  color: var(--texte-3);
+}
+.champ-aide {
+  font: var(--t-note);
+  color: var(--texte-3);
+}
+/* L'erreur apparaît en fondu, sans secousse. */
+.champ-erreur {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--esp-2);
+  font: var(--t-note);
+  color: var(--danger);
+  animation: apparait var(--duree-2) linear;
+}
+.champ-erreur > svg {
+  inline-size: var(--ico-s);
+  block-size: var(--ico-s);
+  margin-block-start: 1px;
+  stroke-width: var(--ico-trait);
+}
+.champ-erreur > svg > * {
+  vector-effect: non-scaling-stroke;
+}
+
+.entree {
+  inline-size: 100%;
+  min-block-size: var(--ctl-m);
+  padding: var(--esp-1) var(--esp-3);
+  border: 1px solid var(--trait-fort);
+  border-radius: var(--r-controle);
+  background: var(--creux);
+  color: var(--texte);
+  font: var(--t-saisie-texte);
+  transition: border-color var(--mvt-survol);
+}
+.entree[data-mono] {
+  font: var(--t-saisie);
+  font-variant-ligatures: none;
+}
+textarea.entree {
+  min-block-size: calc(var(--ctl-m) * 3);
+  padding-block: var(--esp-2);
+  resize: vertical;
+}
+.entree::placeholder {
+  color: var(--texte-3);
+  opacity: 1;
+}
+@media (hover: hover) {
+  .entree:is(:hover, [data-force~='survol']):not(:disabled, :focus) {
+    border-color: var(--texte-3);
+  }
+}
+.entree[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.entree:disabled {
+  border-color: var(--trait-2);
+  color: var(--texte-3);
+  cursor: not-allowed;
+}
+
+/* Liste native : le menu reste celui du système, le chevron est dessiné à côté. */
+.entree-liste {
+  position: relative;
+  display: block;
+}
+.entree-liste > .entree {
+  appearance: none;
+  padding-inline-end: calc(var(--esp-3) + var(--ico-s) + var(--esp-2));
+  cursor: pointer;
+}
+.entree-liste > svg {
+  position: absolute;
+  inset-inline-end: var(--esp-3);
+  inset-block-start: calc(50% - var(--ico-s) / 2);
+  inline-size: var(--ico-s);
+  block-size: var(--ico-s);
+  color: var(--texte-2);
+  stroke-width: var(--ico-trait);
+  pointer-events: none;
+}
+
+.champ-recherche {
+  position: relative;
+  display: block;
+}
+.champ-recherche > .entree {
+  padding-inline-start: calc(var(--esp-3) + var(--ico-s) + var(--esp-2));
+}
+.champ-recherche > svg {
+  position: absolute;
+  inset-inline-start: var(--esp-3);
+  inset-block-start: calc(50% - var(--ico-s) / 2);
+  inline-size: var(--ico-s);
+  block-size: var(--ico-s);
+  color: var(--texte-3);
+  stroke-width: var(--ico-trait);
+  pointer-events: none;
+}
+
+/* Glissière : piste de 4 px en --trait-fort, pouce carré or de 16 px. L'héritage pose appearance: none sur tout input range,
+   piste et pouce sont donc dessinés ici, pour les deux moteurs. */
+.glissiere {
+  appearance: none;
+  inline-size: 100%;
+  block-size: var(--ctl-m);
+  margin: 0;
+  border-radius: 0;
+  background: none;
+  cursor: pointer;
+}
+.glissiere::-webkit-slider-runnable-track {
+  block-size: 4px;
+  border-radius: 0;
+  background: var(--trait-fort);
+}
+.glissiere::-moz-range-track {
+  block-size: 4px;
+  border-radius: 0;
+  background: var(--trait-fort);
+}
+.glissiere::-moz-range-progress {
+  block-size: 4px;
+  background: var(--or);
+}
+.glissiere::-webkit-slider-thumb {
+  appearance: none;
+  inline-size: var(--ico-s);
+  block-size: var(--ico-s);
+  margin-block-start: calc((4px - var(--ico-s)) / 2);
+  border: 0;
+  border-radius: var(--r-controle);
+  background: var(--or);
+}
+.glissiere::-moz-range-thumb {
+  inline-size: var(--ico-s);
+  block-size: var(--ico-s);
+  border: 0;
+  border-radius: var(--r-controle);
+  background: var(--or);
+}
+.glissiere:disabled {
+  cursor: not-allowed;
+}
+.glissiere:disabled::-webkit-slider-thumb {
+  background: var(--texte-3);
+}
+.glissiere:disabled::-moz-range-thumb {
+  background: var(--texte-3);
+}
+
+/* Case à cocher et bascule : l'input reste un input (les parcours le cochent), dessiné par appearance: none. */
+.case,
+.interrupteur {
+  display: flex;
+  gap: var(--esp-3);
+  min-block-size: var(--ctl-m);
+  font: var(--t-interface);
+  color: var(--texte);
+  cursor: pointer;
+}
+.case {
+  align-items: flex-start;
+  padding-block: calc((var(--ctl-m) - 1lh) / 2);
+}
+.interrupteur {
+  align-items: center;
+  justify-content: space-between;
+}
+.case-texte {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+.case-description {
+  font: var(--t-note);
+  color: var(--texte-3);
+}
+
+.case-entree {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-content: center;
+  inline-size: var(--ico-s);
+  block-size: var(--ico-s);
+  margin: calc((1lh - var(--ico-s)) / 2) 0 0;
+  border: 1px solid var(--trait-fort);
+  border-radius: var(--r-controle);
+  background: var(--creux);
+  cursor: pointer;
+}
+.case-entree::before {
+  content: '';
+  inline-size: 9px;
+  block-size: 5px;
+  border: solid var(--encre);
+  border-width: 0 0 2px 2px;
+  rotate: -45deg;
+  translate: 0 -1px;
+  visibility: hidden;
+}
+.case-entree:checked {
+  border-color: var(--or);
+  background: var(--or);
+}
+.case-entree:checked::before {
+  visibility: visible;
+}
+@media (hover: hover) {
+  .case-entree:is(:hover, [data-force~='survol']):not(:disabled, :checked) {
+    border-color: var(--texte-3);
+  }
+}
+.case-entree:disabled {
+  border-color: var(--trait-2);
+  background: var(--surface-2);
+  cursor: not-allowed;
+}
+
+/* Bascule : piste de 36 × 20, pouce carré de 12. Le pouce glisse en --mvt-etat quand le réglage est enregistré. */
+.interrupteur-entree {
+  appearance: none;
+  position: relative;
+  flex: none;
+  inline-size: calc(var(--ico-m) + var(--esp-4));
+  block-size: var(--ico-m);
+  margin: 0;
+  border: 1px solid var(--trait-fort);
+  border-radius: var(--r-controle);
+  background: var(--creux);
+  cursor: pointer;
+  transition:
+    border-color var(--duree-2) linear,
+    background-color var(--duree-2) linear;
+}
+.interrupteur-entree::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
+  inline-size: calc(var(--ico-m) - 8px);
+  block-size: calc(var(--ico-m) - 8px);
+  background: var(--texte-3);
+  transition:
+    translate var(--mvt-etat),
+    background-color var(--duree-2) linear;
+}
+.interrupteur-entree:checked {
+  border-color: var(--or);
+  background: color-mix(in srgb, var(--or) 16%, var(--creux));
+}
+.interrupteur-entree:checked::before {
+  translate: var(--esp-4) 0;
+  background: var(--or);
+}
+@media (hover: hover) {
+  .interrupteur-entree:is(:hover, [data-force~='survol']):not(:disabled, :checked) {
+    border-color: var(--texte-3);
+  }
+}
+.interrupteur-entree:disabled {
+  border-color: var(--trait-2);
+  cursor: not-allowed;
+}
+.interrupteur-entree:disabled::before {
+  background: var(--trait-2);
+}

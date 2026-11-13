@@ -1,0 +1,94 @@
+/*
+ * Niveau et issue (ARB 2.1, T22, T23, décision 9). Deux signaux, deux formes, jamais dans le même élément.
+ * Niveau : icône de 16 px et mot, en --t-note 500, sans boîte ni capitales. Destructrice et Interdite : rouge et 600.
+ * Issue : carré de 8 px (plein, demi, contour) dans une marge de 24 px, et le mot en --texte. « En cours » clignote sur
+ * l'horloge du feu (960 ms, 8 pas). « Refusée » : carré en contour, icône du refus et mot en rouge (ARB T18).
+ * Attributs lus : data-niveau, data-issue. Variable : --issue-c (couleur du carré).
+ */
+.niveau {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-1);
+  font: var(--t-note);
+  font-weight: var(--graisse-moyenne);
+  white-space: nowrap;
+}
+.niveau > svg {
+  inline-size: var(--ico-s);
+  block-size: var(--ico-s);
+  stroke-width: var(--ico-trait);
+}
+.niveau > svg > * {
+  vector-effect: non-scaling-stroke;
+}
+.niveau[data-niveau='read'] {
+  color: var(--niveau-lecture);
+}
+.niveau[data-niveau='sensitive'] {
+  color: var(--niveau-sensible);
+}
+.niveau[data-niveau='destructive'] {
+  color: var(--niveau-destructrice);
+  font-weight: var(--graisse-forte);
+}
+.niveau[data-niveau='forbidden'] {
+  color: var(--niveau-interdite);
+  font-weight: var(--graisse-forte);
+}
+
+.issue {
+  display: inline-flex;
+  align-items: center;
+  font: var(--t-note);
+  font-weight: var(--graisse-moyenne);
+  color: var(--texte);
+  white-space: nowrap;
+}
+.marge-etat {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--esp-5);
+}
+.issue-carre {
+  display: block;
+  overflow: visible;
+}
+.issue-carre > rect {
+  fill: var(--issue-c);
+}
+.issue-carre > rect[data-trait] {
+  fill: none;
+  stroke: var(--issue-c);
+  stroke-width: 1;
+}
+.issue[data-issue='en-cours'],
+.issue[data-issue='a-toi'] {
+  --issue-c: var(--ton-attention-plein);
+}
+.issue[data-issue='reussie'] {
+  --issue-c: var(--ton-sur-plein);
+}
+.issue[data-issue='echec'],
+.issue[data-issue='refusee'] {
+  --issue-c: var(--ton-danger-plein);
+}
+.issue[data-issue='neutre'] {
+  --issue-c: var(--ton-eteint-plein);
+}
+.issue[data-issue='en-cours'] .issue-carre {
+  animation: clignote calc(var(--pas-feu) * 8) infinite;
+}
+.issue[data-issue='refusee'] {
+  color: var(--ton-danger-texte);
+}
+.issue-icone {
+  inline-size: var(--ico-s);
+  block-size: var(--ico-s);
+  margin-inline-end: var(--esp-1);
+  stroke-width: var(--ico-trait);
+}
+.issue-icone > * {
+  vector-effect: non-scaling-stroke;
+}

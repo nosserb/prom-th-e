@@ -1,0 +1,156 @@
+/*
+ * Calque : la fenêtre modale (B-plan 1.4, ARB T14 et 3.3, MVT 7 et 8, RESP 5.5).
+ * Variables : --calque-l (largeur, selon data-taille), --calque-colonne (bord gauche de la colonne de contenu, que l'ossature
+ * de la console posera sur :root en F4 pour ancrer la confirmation au bas de sa colonne, 0 sinon).
+ * Attributs lus : data-placement, data-etat (usePresence), data-taille. Une requête de largeur de fenêtre est permise ici
+ * (echelles.css) : sous 37,5 rem, la fenêtre devient une feuille ancrée en bas, ou en haut si elle contient un champ de texte.
+ */
+.calque-voile {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-calque);
+  display: grid;
+  place-items: center;
+  padding: var(--esp-4);
+  background: var(--voile);
+  animation: apparait var(--duree-2) linear;
+}
+.calque-voile[data-placement='bas'] {
+  place-items: end center;
+  padding-inline-start: calc(var(--calque-colonne, 0px) + var(--esp-4));
+  padding-block-end: var(--esp-5);
+}
+/* Sortie : le voile emporte le panneau. Dès son début, plus rien ne répond (inert est posé par le composant). */
+.calque-voile[data-etat='sortie'] {
+  pointer-events: none;
+  animation: sort var(--mvt-sortie) forwards;
+}
+
+.calque {
+  --calque-l: 35rem;
+  display: flex;
+  flex-direction: column;
+  inline-size: min(100%, var(--calque-l));
+  max-block-size: min(88dvh, 53.75rem);
+  overflow: hidden;
+  border: 1px solid var(--trait-2);
+  border-radius: var(--r-flottant);
+  background: var(--surface-1);
+  box-shadow: var(--elev-flottant);
+  animation: entre var(--mvt-entree) backwards;
+}
+.calque[data-taille='s'] {
+  --calque-l: 25rem;
+}
+.calque[data-taille='l'] {
+  --calque-l: 42.5rem;
+}
+.calque[data-taille='xl'] {
+  --calque-l: 55rem;
+}
+/* Le panneau ne prend le focus que s'il n'a aucun élément focalisable : l'anneau reste alors dans son bord. */
+.calque:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Linteau : la frise de 12 px au bord haut, réservée au dialogue d'exécution (ARB 2.6 et V5). */
+.calque-linteau {
+  display: block;
+  flex: none;
+  inline-size: 100%;
+  block-size: 12px;
+}
+
+.calque-tete {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--esp-3);
+  padding: var(--esp-5) var(--esp-4) var(--esp-3) var(--esp-5);
+}
+.calque-titres {
+  flex: 1;
+  min-inline-size: 0;
+  padding-block-start: var(--esp-1);
+}
+.calque-titre {
+  color: var(--texte);
+}
+/* La question d'une confirmation : --t-interface en 600. La commande qui suit reste le plus grand texte (critère 23). */
+.calque-question {
+  font: var(--t-interface);
+  font-weight: var(--graisse-forte);
+  letter-spacing: normal;
+  color: var(--texte);
+}
+.calque-sous-titre {
+  margin-block-start: var(--esp-1);
+  font: var(--t-note);
+  color: var(--texte-2);
+}
+.calque-fermer {
+  flex: none;
+  margin-block-start: calc(var(--esp-2) * -1);
+}
+
+.calque-corps {
+  display: grid;
+  gap: var(--esp-4);
+  padding: var(--esp-2) var(--esp-5) var(--esp-5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font: var(--t-interface);
+  color: var(--texte);
+}
+.calque-pile {
+  display: grid;
+  gap: var(--esp-4);
+}
+/* L'action d'abord, « Annuler » ensuite, dans l'ordre du DOM et sans inversion (ARB 3.3, RESP 5.5). */
+.calque-pied {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3);
+  padding: var(--esp-4) var(--esp-5);
+  border-block-start: 1px solid var(--trait);
+}
+
+@media (width < 37.5rem) {
+  .calque-voile,
+  .calque-voile[data-placement='bas'] {
+    place-items: end stretch;
+    padding: var(--esp-7) 0 0;
+  }
+  /* Un champ de texte : la feuille s'ancre en haut, sinon le clavier la recouvre. */
+  .calque-voile:has(textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit'])) {
+    place-items: start stretch;
+    padding: 0 0 var(--esp-7);
+  }
+  .calque {
+    inline-size: 100%;
+    max-block-size: calc(100dvh - var(--esp-7));
+    border-inline: 0;
+    border-block-end: 0;
+    border-radius: var(--r-flottant) var(--r-flottant) 0 0;
+  }
+  .calque-voile:has(textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit'])) .calque {
+    border-block: 0 solid var(--trait-2);
+    border-block-end-width: 1px;
+    border-radius: 0 0 var(--r-flottant) var(--r-flottant);
+  }
+  .calque-tete {
+    padding-inline-start: var(--esp-4);
+  }
+  .calque-corps {
+    padding-inline: var(--esp-4);
+  }
+  /* Boutons empilés de 48 px, pleine largeur. */
+  .calque-pied {
+    flex-direction: column;
+    align-items: stretch;
+    padding: var(--esp-3) var(--esp-4) max(var(--esp-4), env(safe-area-inset-bottom));
+  }
+  .calque-pied > [data-variante] {
+    min-block-size: var(--ctl-l);
+  }
+}

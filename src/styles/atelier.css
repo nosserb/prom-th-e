@@ -206,4 +206,145 @@
     border-radius: var(--r-flottant);
     box-shadow: var(--elev-flottant);
   }
+
+  /* F3 : primitives. Les composants viennent avec leurs feuilles, l'atelier ne fait que les poser. */
+  .atelier-force {
+    display: contents;
+  }
+  .atelier-points {
+    display: grid;
+    gap: var(--esp-3);
+    max-inline-size: 72ch;
+    padding-inline-start: var(--esp-5);
+  }
+  .atelier-points > li > pre {
+    margin-block-start: var(--esp-2);
+  }
+  .atelier-grille {
+    display: grid;
+    gap: var(--esp-3) var(--esp-4);
+    align-items: center;
+    justify-items: start;
+    overflow-x: auto;
+    padding: var(--esp-1);
+  }
+  .atelier-grille-ligne {
+    display: contents;
+  }
+  .atelier-grille-case {
+    display: flex;
+    align-items: center;
+  }
+  .atelier-rangee {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--esp-3);
+  }
+  .atelier-pile {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: var(--esp-3);
+  }
+  .atelier-colonnes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: var(--esp-5);
+    align-items: start;
+  }
+  .atelier-etroit {
+    display: grid;
+    gap: var(--esp-3);
+    max-inline-size: 28rem;
+  }
+  .atelier-mesure-texte {
+    max-inline-size: 68ch;
+  }
+  .atelier-cadres {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--esp-6);
+    align-items: start;
+  }
+  .atelier-cadre-40,
+  .atelier-cadre-24 {
+    display: grid;
+    gap: var(--esp-2);
+    padding: var(--esp-3);
+    outline: 1px dashed var(--trait-2);
+  }
+  .atelier-cadre-40 {
+    inline-size: min(100%, 40rem);
+  }
+  .atelier-cadre-24 {
+    inline-size: min(100%, 24rem);
+  }
+  .atelier-ligne-etat {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--esp-4);
+  }
+  .atelier-scenes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
+    gap: var(--esp-5);
+  }
+  .atelier-scene {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: var(--esp-2);
+    padding: var(--esp-6) var(--esp-4);
+    background: var(--voile);
+    outline: 1px solid var(--trait);
+  }
+  .atelier-scene-notifications {
+    justify-items: end;
+  }
+  .atelier-scene-notifications > * {
+    inline-size: min(100%, 23.75rem);
+  }
+  .atelier-tactile {
+    --ctl-s: 2.75rem;
+    --ctl-m: 2.75rem;
+    --ctl-l: 3rem;
+    --ligne-min: 2.75rem;
+    --t-saisie: 400 1rem / 1.55 var(--f-code);
+    --t-saisie-texte: 400 1rem / 1.45 var(--f-texte);
+  }
+  .atelier-motifs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--esp-6);
+  }
+  .atelier-motifs figure {
+    display: grid;
+    justify-items: start;
+    gap: var(--esp-2);
+  }
+  .atelier-motif-large {
+    flex-basis: 100%;
+  }
+  .atelier-motif-flamme {
+    inline-size: var(--flamme);
+    block-size: auto;
+  }
+  .atelier-motif-frise {
+    display: block;
+    inline-size: 20rem;
+    block-size: 12px;
+  }
+  .atelier-motif-logo {
+    display: block;
+    inline-size: 330px;
+    block-size: auto;
+  }
+  .atelier-liste-repli {
+    display: grid;
+    gap: var(--esp-1);
+    padding-inline-start: var(--esp-5);
+  }
 }

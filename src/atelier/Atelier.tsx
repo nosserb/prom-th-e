@@ -1,11 +1,12 @@
 /**
  * Atelier : page interne, servie en développement seulement (#atelier). Elle montre les jetons tels que la page les calcule :
  * chaque couleur est lue dans le navigateur au moment de l'affichage, chaque contraste est calculé sur ces valeurs.
- * F2 : couleurs et contrastes, styles de texte, échelles. Les primitives et les motifs viennent en F3.
+ * F2 : couleurs et contrastes, styles de texte, échelles. F3 : primitives, motifs, tailles au doigt (Primitives.tsx).
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Flame } from '@/components/brand.tsx'
 import { analyserCouleur, contraste, hexa, superposer, type Rgba } from '@/lib/contraste.ts'
+import Primitives from './Primitives.tsx'
 import '@/styles/atelier.css'
 
 interface Teinte {
@@ -456,13 +457,14 @@ export default function Atelier() {
         <p className="t-etiquette atelier-emploi">Page interne, en développement seulement</p>
         <h1 className="t-titre-2">Atelier des jetons</h1>
         <p className="t-interface atelier-emploi">
-          Étape F2 : couleurs, styles de texte, échelles. Axe optique à la racine : {m?.brut.get('--opsz') ?? '?'}.
+          Étape F3 : couleurs, styles de texte, échelles, puis chaque primitive dans chaque état. Axe optique à la racine : {m?.brut.get('--opsz') ?? '?'}.
         </p>
       </header>
       <span ref={sonde} className="atelier-sonde" aria-hidden="true" />
       {m ? <Couleurs m={m} /> : null}
       <Textes m={m} exemples={exemple} />
       {m ? <Echelles m={m} /> : null}
+      <Primitives />
     </main>
   )
 }

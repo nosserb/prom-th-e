@@ -170,6 +170,29 @@ export function Meander({ className, opacity = 0.6 }: { className?: string; opac
   )
 }
 
+const MEANDER_KEY = MEANDER.map((row) => row.slice(0, 8))
+const keyCells = (from: number, to: number): string =>
+  cellsPath(MEANDER_KEY.flatMap((row, y) => Array.from({ length: (to - from) * 8 }, (_, i) => [from * 8 + i, y] as const).filter(([x]) => row[x % 8] === '#')))
+
+/**
+ * Jauge d'un audit en cours : la frise rognée à `total` clés, `done` allumées. Elle avance d'une clé entière, sans transition
+ * (MVT 12), et « 3 sur 9 » s'écrit à côté. 12 px de haut : une cellule de 2 px.
+ */
+export function MeanderGauge({ done, total, label = 'Vérifications faites' }: { done: number; total: number; label?: string }) {
+  const n = Math.max(0, Math.min(done, total))
+  return (
+    <div className="jauge-meandre" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={total} aria-valuenow={n} aria-valuetext={`${n} sur ${total}`}>
+      <svg viewBox={`0 0 ${total * 8} 6`} width={total * 16} height={12} shapeRendering="crispEdges" aria-hidden="true">
+        <path className="jauge-meandre-faite" d={keyCells(0, n)} />
+        <path className="jauge-meandre-reste" d={keyCells(n, total)} />
+      </svg>
+      <span className="num" aria-hidden="true">
+        {n} sur {total}
+      </span>
+    </div>
+  )
+}
+
 /** Braises qui montent de la flamme (canvas, en pause hors écran). */
 export function Embers({ anchor }: { anchor: RefObject<SVGSVGElement | null> }) {
   const ref = useRef<HTMLCanvasElement>(null)

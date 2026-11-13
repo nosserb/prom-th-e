@@ -70,3 +70,77 @@
   letter-spacing: var(--suivi-capitales);
   text-transform: uppercase;
 }
+
+/* Rubrique : en-tête de colonne ou de cellule. Avec .t-etiquette, la seule chaîne en capitales (ARB T7). */
+.rubrique {
+  color: var(--texte-2);
+}
+
+/* Ordinal grec : minuscule, mono 500 de 13 px, or (ARB 2.6). La lettre est cachée au lecteur d'écran, qui lit le nom. */
+.ordinal {
+  font: var(--t-donnee);
+  color: var(--or);
+}
+
+/* En-tête d'une page de la console : 72 px au plus, aucun surtitre (ARB T6 et T34). */
+.tete-page {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--esp-2) var(--esp-5);
+  padding-block: var(--esp-5) var(--esp-4);
+}
+.tete-page-titres {
+  min-inline-size: 0;
+}
+.tete-page-titres > h1 {
+  color: var(--texte);
+}
+.tete-page-titres > h1:focus-visible {
+  outline-offset: 4px;
+}
+.tete-page-phrase {
+  max-inline-size: 68ch;
+  margin-block-start: var(--esp-1);
+  font: var(--t-interface);
+  color: var(--texte-2);
+}
+.tete-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3);
+}
+
+/* Liste repliée : tout reste dans le DOM. Repliée en étroit seulement, sauf data-partout. */
+.repli-bouton {
+  display: none;
+  min-block-size: var(--ctl-m);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--or);
+  font: var(--t-interface);
+  font-weight: var(--graisse-moyenne);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.repli[data-partout]:not([data-ouvert]) [data-replie] {
+  display: none;
+}
+.repli[data-partout] .repli-bouton {
+  display: inline-flex;
+  align-items: center;
+}
+@media (width < 37.5rem) {
+  .repli:not([data-ouvert]) [data-replie] {
+    display: none;
+  }
+  .repli-bouton {
+    display: inline-flex;
+    align-items: center;
+  }
+}

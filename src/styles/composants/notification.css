@@ -1,0 +1,62 @@
+/*
+ * Notifications (B-plan 1.4, MVT 9). Pile ancrée en bas, la plus ancienne en haut : son retrait ne déplace rien.
+ * Filet gauche de 2 px au ton, comme un message, sur la surface de ce qui flotte. Entrée en --mvt-entree-s, sortie en --duree-1.
+ * Attributs lus : data-ton, data-etat (usePresence).
+ */
+.notifications {
+  position: fixed;
+  inset-inline-end: var(--esp-4);
+  inset-block-end: var(--esp-4);
+  z-index: var(--z-notification);
+  display: grid;
+  inline-size: min(23.75rem, 100% - var(--esp-6));
+}
+.notifications-pile {
+  display: grid;
+  gap: var(--esp-2);
+}
+.notifications-pile:not(:empty) + .notifications-pile:not(:empty) {
+  margin-block-start: var(--esp-2);
+}
+
+.notification {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--esp-3);
+  padding: var(--esp-3) var(--esp-2) var(--esp-3) var(--esp-4);
+  border: 1px solid var(--trait-2);
+  border-inline-start: 2px solid var(--ton-trait, var(--trait-2));
+  border-radius: var(--r-flottant);
+  background: var(--surface-1);
+  box-shadow: var(--elev-flottant);
+  animation: entre var(--mvt-entree-s) backwards;
+}
+.notification[data-etat='sortie'] {
+  pointer-events: none;
+  animation: sort var(--duree-1) linear forwards;
+}
+.notification-icone {
+  flex: none;
+  inline-size: var(--ico-m);
+  block-size: var(--ico-m);
+  margin-block-start: 2px;
+  color: var(--ton-texte, var(--texte-2));
+  stroke-width: var(--ico-trait);
+}
+.notification-icone > * {
+  vector-effect: non-scaling-stroke;
+}
+.notification-texte {
+  flex: 1;
+  min-inline-size: 0;
+  padding-block-start: 2px;
+}
+.notification-titre {
+  font: var(--t-interface);
+  font-weight: var(--graisse-moyenne);
+  color: var(--texte);
+}
+.notification-corps {
+  font: var(--t-note);
+  color: var(--texte-2);
+}

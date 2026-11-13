@@ -152,10 +152,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const push = useCallback(
     (tone: ToastTone, title: string, body?: string) => {
       const id = nextId.current++
+      // Quatre au plus. La durée d'affichage appartient au composant qui les montre (ui.tsx pour l'héritage, Overlay.tsx ensuite).
       setToasts((list) => [...list.slice(-3), { id, tone, title, ...(body ? { body } : {}) }])
-      setTimeout(() => dismiss(id), tone === 'erreur' ? 8000 : 4500)
     },
-    [dismiss],
+    [],
   )
   const list = useMemo(() => ({ toasts, dismiss }), [toasts, dismiss])
   return (

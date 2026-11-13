@@ -1,0 +1,123 @@
+/*
+ * Relevé : le tableau de la console (B-plan 1.4, RESP 5.4, ARB T33). Un seul DOM aux rôles écrits, aucun défilement horizontal.
+ * Lignes de --ligne-min au moins (36 px, 44 au doigt), en-têtes en étiquette sur un filet --trait-2, lignes séparées par --trait.
+ * Le relevé est son propre conteneur (« releve »). data-empile="44" : blocs sous 44 rem. data-empile="28" : colonnes de
+ * priorité 2 masquées entre 28 et 44 rem, blocs sous 28 rem. En blocs, chaque cellule écrit sa rubrique (data-rubrique),
+ * en texte de remplacement vide pour le lecteur d'écran, qui a déjà l'en-tête.
+ * Attributs lus : data-empile, data-priorite, data-align, data-rubrique, data-choisie.
+ */
+/* Toute la largeur de son parent : un conteneur de requêtes n'a pas de largeur propre, il s'effondrerait dans une pile alignée au début. */
+.releve-zone {
+  container: releve / inline-size;
+  inline-size: 100%;
+}
+.releve {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font: var(--t-interface);
+  color: var(--texte);
+}
+.releve-legende {
+  padding-block-end: var(--esp-3);
+  caption-side: top;
+  text-align: start;
+  font: var(--t-note);
+  color: var(--texte-2);
+}
+.releve th {
+  padding: var(--esp-2) var(--esp-3);
+  border-block-end: 1px solid var(--trait-2);
+  color: var(--texte-2);
+  text-align: start;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+.releve td {
+  block-size: var(--ligne-min);
+  padding: var(--esp-2) var(--esp-3);
+  border-block-end: 1px solid var(--trait);
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.releve :is(th, td)[data-align='fin'] {
+  text-align: end;
+}
+/* Ligne choisie : fond --surface-2 et filet or de 2 px à gauche (ARB T15). */
+.releve tr[data-choisie] {
+  background: var(--surface-2);
+}
+.releve tr[data-choisie] > td:first-child {
+  padding-inline-start: calc(var(--esp-3) - 2px);
+  border-inline-start: 2px solid var(--or);
+}
+
+@container releve (width < 44rem) {
+  .releve[data-empile='28'] [data-priorite='2'] {
+    display: none;
+  }
+  .releve[data-empile='44'],
+  .releve[data-empile='44'] :is(caption, tbody, tr, td) {
+    display: block;
+  }
+  .releve[data-empile='44'] thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .releve[data-empile='44'] tr {
+    display: grid;
+    gap: var(--esp-1);
+    padding-block: var(--esp-3);
+    border-block-end: 1px solid var(--trait);
+  }
+  .releve[data-empile='44'] td {
+    display: grid;
+    grid-template-columns: minmax(6rem, 30%) minmax(0, 1fr);
+    gap: var(--esp-3);
+    block-size: auto;
+    padding: 0;
+    border: 0;
+    text-align: start;
+  }
+  .releve[data-empile='44'] td::before {
+    content: attr(data-rubrique) / '';
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+}
+
+@container releve (width < 28rem) {
+  .releve[data-empile='28'],
+  .releve[data-empile='28'] :is(caption, tbody, tr) {
+    display: block;
+  }
+  .releve[data-empile='28'] thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .releve[data-empile='28'] tr {
+    display: grid;
+    gap: var(--esp-1);
+    padding-block: var(--esp-3);
+    border-block-end: 1px solid var(--trait);
+  }
+  .releve[data-empile='28'] td[data-priorite] {
+    display: grid;
+    grid-template-columns: minmax(6rem, 30%) minmax(0, 1fr);
+    gap: var(--esp-3);
+    block-size: auto;
+    padding: 0;
+    border: 0;
+    text-align: start;
+  }
+  .releve[data-empile='28'] td::before {
+    content: attr(data-rubrique) / '';
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+}

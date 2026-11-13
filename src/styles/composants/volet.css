@@ -1,0 +1,99 @@
+/*
+ * Volet : tiroir, « Sections », exemples, conversations (B-plan 1.4, MVT 10). Toujours monté. Fermé : visibility: hidden
+ * (après sa sortie) et inert, posé par le composant. Ouvert : glissement en --mvt-entree, sortie en --mvt-sortie.
+ * L'ombre n'existe que volet ouvert : fermé, rien ne déborde de la fenêtre (critère 34).
+ * Attributs lus : data-ouvert (sur .volet-calque), data-cote, data-cache.
+ */
+.volet-calque {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-tiroir);
+  visibility: hidden;
+  transition: visibility 0s linear var(--duree-2);
+}
+.volet-calque[data-ouvert] {
+  visibility: visible;
+  transition: none;
+}
+
+.volet-voile {
+  position: absolute;
+  inset: 0;
+  background: var(--voile);
+  opacity: 0;
+  transition: opacity var(--duree-2) linear;
+}
+.volet-calque[data-ouvert] .volet-voile {
+  opacity: 1;
+}
+
+.volet {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  border: 0 solid var(--trait-2);
+  border-radius: 0;
+  background: var(--surface-1);
+  transition: translate var(--mvt-sortie);
+}
+.volet[data-cote='gauche'] {
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: min(20rem, 100% - var(--esp-7));
+  border-inline-end-width: 1px;
+  translate: -100% 0;
+}
+.volet[data-cote='droite'] {
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: min(22.5rem, 100% - var(--esp-7));
+  border-inline-start-width: 1px;
+  translate: 100% 0;
+}
+.volet[data-cote='bas'] {
+  inset-inline: 0;
+  inset-block-end: 0;
+  max-block-size: calc(100dvh - var(--esp-7));
+  border-block-start-width: 1px;
+  border-radius: var(--r-flottant) var(--r-flottant) 0 0;
+  translate: 0 100%;
+}
+.volet-calque[data-ouvert] .volet {
+  translate: 0 0;
+  box-shadow: var(--elev-flottant);
+  transition: translate var(--mvt-entree);
+}
+.volet:focus-visible {
+  outline-offset: -2px;
+}
+
+.volet-tete {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  min-block-size: var(--barre-h);
+  padding: var(--esp-2) var(--esp-2) var(--esp-2) var(--esp-4);
+  border-block-end: 1px solid var(--trait);
+}
+.volet-tete > h2 {
+  flex: 1;
+  min-inline-size: 0;
+  color: var(--texte);
+}
+/* Titre caché : il reste lu, la croix reste à sa place. */
+.volet-tete[data-cache] {
+  justify-content: flex-end;
+  border-block-end: 0;
+}
+.volet-fermer {
+  flex: none;
+}
+.volet-corps {
+  flex: 1;
+  min-block-size: 0;
+  padding: var(--esp-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font: var(--t-interface);
+  color: var(--texte);
+}

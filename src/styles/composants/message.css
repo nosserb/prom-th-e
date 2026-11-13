@@ -1,0 +1,48 @@
+/*
+ * Message (ARB 2.1 et T21, MVT 16) : filet gauche de 2 px au ton, icône au ton, texte en --texte, aucun fond au repos.
+ * Une note sans gravité garde un filet --trait-2. data-frais : la marque d'arrivée, le ton à 16 % qui retombe en 400 ms
+ * (absente sous prefers-reduced-motion). Attributs lus : data-ton, data-frais.
+ */
+.message {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--esp-3);
+  padding: var(--esp-2) var(--esp-3) var(--esp-2) var(--esp-4);
+  border-inline-start: 2px solid var(--ton-trait, var(--trait-2));
+  font: var(--t-interface);
+  color: var(--texte);
+}
+.message[data-frais] {
+  animation: retombe var(--duree-4) linear;
+}
+.message-icone {
+  flex: none;
+  inline-size: var(--ico-s);
+  block-size: var(--ico-s);
+  margin-block-start: calc((1lh - var(--ico-s)) / 2);
+  color: var(--ton-texte, var(--texte-2));
+  stroke-width: var(--ico-trait);
+}
+/* Icône propre au message (le refus) : enveloppée dans un span qui porte la taille et la couleur. */
+.message-icone > svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  stroke-width: var(--ico-trait);
+}
+.message-icone :is(path, circle, rect, line, polyline, polygon) {
+  vector-effect: non-scaling-stroke;
+}
+.message-texte {
+  display: grid;
+  flex: 1;
+  gap: var(--esp-1);
+  min-inline-size: 0;
+}
+.message-titre {
+  font-weight: var(--graisse-forte);
+}
+.message-action {
+  flex: none;
+  align-self: center;
+}
