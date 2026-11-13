@@ -1,0 +1,72 @@
+/*
+ * Les styles de texte d'ARB 2.2, un par classe. Le raccourci `font` remet à zéro les variantes (chiffres, ligatures) : elles
+ * sont donc écrites après lui. Les titres posent --opsz, qu'utilitaires.css lit sur l'élément et ses enfants.
+ * Graisses d'appoint : 500 pour une action ou un mot d'état, 600 pour l'emphase. Aucun italique.
+ */
+.t-affiche {
+  font: var(--t-affiche);
+  letter-spacing: var(--suivi-serre);
+  --opsz: var(--opsz-affiche);
+  text-wrap: balance;
+}
+.t-titre-1 {
+  font: var(--t-titre-1);
+  letter-spacing: var(--suivi-serre);
+  --opsz: var(--opsz-titre-1);
+  text-wrap: balance;
+}
+.t-titre-2 {
+  font: var(--t-titre-2);
+  letter-spacing: var(--suivi-titre);
+  --opsz: var(--opsz-titre-2);
+  text-wrap: balance;
+}
+.t-titre-3 {
+  font: var(--t-titre-3);
+  letter-spacing: var(--suivi-titre);
+  --opsz: var(--opsz-titre-3);
+}
+.t-chapeau {
+  font: var(--t-chapeau);
+  text-wrap: pretty;
+}
+.t-corps {
+  font: var(--t-corps);
+  text-wrap: pretty;
+}
+.t-interface {
+  font: var(--t-interface);
+}
+.t-note {
+  font: var(--t-note);
+}
+.t-chiffre {
+  font: var(--t-chiffre);
+  font-variant-numeric: tabular-nums;
+}
+.t-chiffre-s {
+  font: var(--t-chiffre-s);
+  font-variant-numeric: tabular-nums;
+}
+.t-commande {
+  font: var(--t-commande);
+  font-variant-ligatures: none;
+}
+.t-code {
+  font: var(--t-code);
+  font-variant-ligatures: none;
+}
+.t-saisie {
+  font: var(--t-saisie);
+  font-variant-ligatures: none;
+}
+.t-donnee {
+  font: var(--t-donnee);
+  font-variant-numeric: tabular-nums;
+  font-variant-ligatures: none;
+}
+.t-etiquette {
+  font: var(--t-etiquette);
+  letter-spacing: var(--suivi-capitales);
+  text-transform: uppercase;
+}

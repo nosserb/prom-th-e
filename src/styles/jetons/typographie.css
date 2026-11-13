@@ -1,0 +1,60 @@
+/*
+ * Jetons, couche 2 : la typographie (ARB 2.2). Trois graisses : 400, 500, 600. Tailles en rem. Aucun italique hors commentaires de code.
+ * Chaque --t-* est un raccourci `font`. Un raccourci ne porte ni l'approche ni l'axe optique : on emploie la classe .t-* de
+ * composants/texte.css, qui ajoute --suivi-* et pose --opsz. Bricolage est chargé avec son axe optique (opsz.css), réglé à la main :
+ * utilitaires.css lit --opsz sur chaque élément.
+ */
+:root {
+  --f-titre: 'Bricolage Grotesque Variable', 'Segoe UI', system-ui, sans-serif;
+  --f-texte: 'Geist Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --f-code: 'JetBrains Mono Variable', 'Cascadia Mono', Consolas, ui-monospace, monospace;
+
+  --graisse-normale: 400;
+  --graisse-moyenne: 500;
+  --graisse-forte: 600;
+
+  --suivi-serre: -0.02em;
+  --suivi-titre: -0.01em;
+  --suivi-capitales: 0.08em;
+
+  /* Axe optique de Bricolage, lu par utilitaires.css sur chaque élément. 14 : texte sans classe .t-*. */
+  --opsz: 14;
+  --opsz-affiche: 96;
+  --opsz-titre-1: 60;
+  --opsz-titre-2: 24;
+  --opsz-titre-3: 18;
+
+  --t-affiche: 500 clamp(2rem, 1.25rem + 3.33vw, 3rem) / 1.05 var(--f-titre);
+  --t-titre-1: 500 clamp(1.75rem, 3vw, 2.5rem) / 1.1 var(--f-titre);
+  --t-titre-2: 600 1.5rem / 1.2 var(--f-titre);
+  --t-titre-3: 600 1.125rem / 1.3 var(--f-titre);
+  --t-chapeau: 400 clamp(1rem, 0.925rem + 0.4vw, 1.125rem) / 1.55 var(--f-texte);
+  --t-corps: 400 1rem / 1.6 var(--f-texte);
+  --t-interface: 400 0.875rem / 1.45 var(--f-texte);
+  --t-note: 400 0.8125rem / 1.45 var(--f-texte);
+  --t-chiffre: 600 1.5rem / 1.1 var(--f-texte);
+  --t-chiffre-s: 600 1.125rem / 1.2 var(--f-texte);
+  --t-commande: 500 1.25rem / 1.4 var(--f-code);
+  --t-code: 400 0.8125rem / 1.55 var(--f-code);
+  --t-saisie: 400 0.875rem / 1.55 var(--f-code);
+  --t-donnee: 500 0.8125rem / 1.45 var(--f-code);
+  --t-etiquette: 500 0.6875rem / 1.2 var(--f-code);
+
+  /* Exception tranchée par l'orchestrateur (B-decisions 12, point 6) : le mono de 12 px de la démo de la TUI, dans son cadre
+     seulement (presentation/tui.css). Il n'entre pas dans le compte des tailles. */
+  --t-code-tui: 400 0.75rem / 1.55 var(--f-code);
+}
+
+/* Étroit : titre de page à 20 px, commande à confirmer à 16 px (elle passe aussi à 16 px au-delà de deux lignes, réglé par le composant). */
+@media (width < 37.5rem) {
+  :root {
+    --t-titre-2: 600 1.25rem / 1.2 var(--f-titre);
+    --t-commande: 500 1rem / 1.4 var(--f-code);
+  }
+}
+/* Saisie à 16 px sous 600 px ou au doigt : un champ plus petit fait zoomer Safari sur iOS. */
+@media (width < 37.5rem), (pointer: coarse) {
+  :root {
+    --t-saisie: 400 1rem / 1.55 var(--f-code);
+  }
+}

@@ -1,12 +1,34 @@
 /*
  * Feuille d'entrée, importée par main.tsx après les polices.
  * L'ordre des couches est fixé ici, une seule fois : une couche placée plus loin l'emporte, quel que soit l'ordre de chargement des fichiers.
+ *   reset        sous l'héritage : la remise à zéro ne doit écraser aucune règle héritée (`p { margin: 0 }` contre `.hero p`).
+ *   heritage     les trois feuilles d'avant la refonte, et alias.css avant elles.
+ *   jetons       après l'héritage : les noms communs (--trait, --trait-2, --texte-3, --danger, --sev-*) prennent la valeur d'ARB partout.
+ *   socle        l'anneau de focus, la sélection, les @keyframes. Il l'emporte sur l'héritage.
+ *   composants, pages, utilitaires (dont l'axe optique de Bricolage, posé sur chaque élément).
  * Les feuilles de la console et de la présentation entreront dans la couche « pages », importées par Shell.tsx et Landing.tsx
  * avec leur première règle : une entrée vide coûterait une requête de plus à la présentation.
  */
-@layer jetons, heritage, socle, composants, pages, utilitaires;
+@layer reset, heritage, jetons, socle, composants, pages, utilitaires;
 
-/* Héritage : les trois feuilles d'avant la refonte, déplacées sans changement et gelées. Elles disparaissent page par page. */
+@import './socle/reset.css' layer(reset);
+
+/* Héritage, déplacé sans changement et gelé. Il disparaît page par page. alias.css d'abord : à valeur égale, base.css l'emporte. */
+@import './jetons/alias.css' layer(heritage);
 @import './heritage/base.css' layer(heritage);
 @import './heritage/console.css' layer(heritage);
 @import './heritage/landing.css' layer(heritage);
+
+@import './jetons/primitives.css' layer(jetons);
+@import './jetons/semantiques.css' layer(jetons);
+@import './jetons/echelles.css' layer(jetons);
+@import './jetons/typographie.css' layer(jetons);
+@import './jetons/mouvement.css' layer(jetons);
+
+@import './socle/elements.css' layer(socle);
+@import './socle/mouvement.css' layer(socle);
+
+@import './composants/texte.css' layer(composants);
+@import './composants/code.css' layer(composants);
+
+@import './utilitaires.css' layer(utilitaires);

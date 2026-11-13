@@ -1,0 +1,99 @@
+/*
+ * Jetons, couche 2 : les sémantiques. Les noms d'ARB 2.1, tels quels. C'est ce que les composants lisent.
+ * La couche « jetons » est placée après « heritage » : les noms communs aux deux (--trait, --trait-2, --texte-3, --danger, --sev-*)
+ * prennent ici leur valeur d'ARB partout, pages héritées comprises. Les autres noms communs gardent la même valeur.
+ */
+:root {
+  /* Fonds, du plus creux au plus haut. */
+  --creux: var(--p-pierre-0);
+  --fond: var(--marque-noir);
+  --surface-1: var(--marque-noir-2);
+  --surface-2: var(--p-pierre-2);
+  --surface-3: var(--p-pierre-3);
+
+  /* Traits. Seul --trait-fort sert de contour à un contrôle (3:1 au moins). */
+  --trait: var(--p-pierre-4);
+  --trait-2: var(--p-pierre-5);
+  --trait-fort: var(--p-pierre-6);
+
+  /* Textes. --texte-3 est la « cendre » : aides, exemples, inactif. */
+  --texte: var(--marque-blanc);
+  --texte-2: var(--p-pierre-8);
+  --texte-3: var(--p-pierre-7);
+
+  --or: var(--marque-or);
+  /* Motif seulement (frise), jamais du texte. */
+  --bronze: var(--p-bronze);
+  --ambre: var(--marque-ambre);
+  --feu: var(--marque-feu);
+  /* Texte posé sur un aplat d'ambre, de feu ou de rouge. */
+  --encre: var(--p-encre);
+  --patine: var(--p-patine);
+  --danger: var(--p-rouge);
+  --anneau: var(--marque-blanc);
+  --voile: color-mix(in srgb, var(--p-pierre-0) 72%, transparent);
+
+  /* Tons : sur (patine), attention (ambre), danger (rouge), éteint (cendre). L'or n'est pas un ton. Aucun rôle « fond ». */
+  --ton-sur-texte: var(--patine);
+  --ton-sur-trait: var(--patine);
+  --ton-sur-plein: var(--patine);
+  --ton-attention-texte: var(--ambre);
+  --ton-attention-trait: var(--ambre);
+  --ton-attention-plein: var(--ambre);
+  --ton-danger-texte: var(--danger);
+  --ton-danger-trait: var(--danger);
+  --ton-danger-plein: var(--danger);
+  --ton-eteint-texte: var(--texte-3);
+  --ton-eteint-trait: var(--texte-3);
+  --ton-eteint-plein: var(--texte-3);
+
+  /* Niveau d'une commande : la couleur ne vient jamais sans l'icône et le mot. */
+  --niveau-lecture: var(--patine);
+  --niveau-sensible: var(--ambre);
+  --niveau-destructrice: var(--danger);
+  --niveau-interdite: var(--danger);
+
+  /* Gravité des constats. Les suffixes sont ceux des données (Severity) : lib/format.ts les lit par var(--sev-<gravité>).
+     « Critique » est à 1,04:1 de l'ambre : jamais sans sa jauge et son mot. */
+  --sev-info: var(--p-gravite-1);
+  --sev-low: var(--p-gravite-2);
+  --sev-medium: var(--p-gravite-3);
+  --sev-high: var(--p-gravite-4);
+  --sev-critical: var(--p-gravite-5);
+
+  --serie-1: var(--p-serie-1);
+  --serie-2: var(--p-serie-2);
+
+  /* Coloration PowerShell. */
+  --code-commande: var(--p-code-commande);
+  --code-parametre: var(--p-code-parametre);
+  --code-chaine: var(--p-code-chaine);
+  --code-variable: var(--p-code-variable);
+  --code-nombre: var(--p-code-nombre);
+  --code-operateur: var(--p-code-operateur);
+  --code-commentaire: var(--p-code-commentaire);
+  --code-mot: var(--p-code-mot);
+  --code-type: var(--p-code-type);
+}
+
+/* La seule règle qui pose un ton : un composant lit --ton-texte, --ton-trait et --ton-plein, jamais une couleur. */
+[data-ton='sur'] {
+  --ton-texte: var(--ton-sur-texte);
+  --ton-trait: var(--ton-sur-trait);
+  --ton-plein: var(--ton-sur-plein);
+}
+[data-ton='attention'] {
+  --ton-texte: var(--ton-attention-texte);
+  --ton-trait: var(--ton-attention-trait);
+  --ton-plein: var(--ton-attention-plein);
+}
+[data-ton='danger'] {
+  --ton-texte: var(--ton-danger-texte);
+  --ton-trait: var(--ton-danger-trait);
+  --ton-plein: var(--ton-danger-plein);
+}
+[data-ton='eteint'] {
+  --ton-texte: var(--ton-eteint-texte);
+  --ton-trait: var(--ton-eteint-trait);
+  --ton-plein: var(--ton-eteint-plein);
+}

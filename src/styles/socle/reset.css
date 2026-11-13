@@ -1,0 +1,53 @@
+/*
+ * Socle bas : la remise à zéro. Couche « reset », placée sous « heritage » : posée au-dessus, `p { margin: 0 }` écraserait
+ * `.hero p` de l'héritage quelle que soit sa spécificité. Le contenu est celui de l'héritage, rien de plus : il prend le relais
+ * quand base.css part. Aucune typographie ici.
+ */
+:root {
+  color-scheme: dark;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  background: var(--fond);
+  -webkit-text-size-adjust: 100%;
+}
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--fond);
+  color: var(--texte);
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
+  margin: 0;
+}
+a {
+  color: inherit;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+svg {
+  flex: none;
+}

@@ -1,4 +1,4 @@
-import '@fontsource-variable/bricolage-grotesque/index.css'
+import '@fontsource-variable/bricolage-grotesque/opsz.css'
 import '@fontsource-variable/geist/index.css'
 import '@fontsource-variable/jetbrains-mono/index.css'
 import './styles/index.css'

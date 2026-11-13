@@ -1,0 +1,9 @@
+/*
+ * Code PowerShell. F2 n'y pose que le commentaire : c'est la seule couleur de la coloration qui change (4,5:1 exigé, ARB critère 13).
+ * Couche « composants », au-dessus de l'héritage : la règle remplace `.ps .k-com` de base.css partout. Le reste de la coloration
+ * et les blocs de code arrivent ici en F3.
+ */
+.ps .k-com {
+  color: var(--code-commentaire);
+  font-style: italic;
+}

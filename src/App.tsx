@@ -6,9 +6,12 @@ import { ConnectionProvider, ToastProvider } from '@/services/stores.tsx'
 
 const Landing = lazy(() => import('@/landing/Landing.tsx'))
 const ConsoleShell = lazy(() => import('@/console/Shell.tsx'))
+// Atelier des jetons : en développement seulement. En construction, la condition vaut false et le module n'est pas émis.
+const Atelier = import.meta.env.DEV ? lazy(() => import('@/atelier/Atelier.tsx')) : null
 
 export default function App() {
   const hash = useHash()
+  const atelier = Atelier !== null && hash === '#atelier'
   const route = parseRoute(hash)
   const inConsole = route.page !== 'landing'
 
@@ -27,7 +30,7 @@ export default function App() {
             </div>
           }
         >
-          {route.page === 'landing' ? <Landing anchor={route.anchor} /> : <ConsoleShell route={route} />}
+          {atelier && Atelier ? <Atelier /> : route.page === 'landing' ? <Landing anchor={route.anchor} /> : <ConsoleShell route={route} />}
         </Suspense>
         <Toasts />
       </ToastProvider>

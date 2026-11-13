@@ -1,0 +1,27 @@
+/*
+ * Utilitaires, couche la plus haute. Valeurs identiques à l'héritage pour .sr et .num.
+ * .pile et .rangee attendent F3 : leurs écarts d'aujourd'hui (14 et 10 px) sont hors de l'échelle, et posés dans la couche
+ * la plus haute ils écraseraient les écarts que les pages héritées leur donnent.
+ */
+
+/* Axe optique de Bricolage. Le fichier chargé (opsz.css) vaut 96 par défaut, et tout raccourci font remet l'axe à zéro, quelle que
+   soit sa couche : la règle est donc posée sur chaque élément, dans la couche la plus haute. Elle lit --opsz, hérité : 14 à la racine
+   (le dessin du fichier sans axe d'avant la refonte), et une classe .t-* le change pour elle et ses enfants. La garde interdit
+   font-variation-settings ailleurs : pour un autre axe, on pose --opsz. */
+*,
+::before,
+::after {
+  font-variation-settings: 'opsz' var(--opsz);
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}

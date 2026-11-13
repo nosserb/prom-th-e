@@ -1,0 +1,18 @@
+/*
+ * Socle : les règles d'élément qui valent partout, pages héritées comprises. Couche « socle », au-dessus de « heritage » :
+ * ce qui est écrit ici l'emporte sur elle quelle que soit sa spécificité. Donc aucune typographie, aucune marge, aucun
+ * dessin de composant sur une balise. Le code, kbd et la barre de défilement arrivent en F3 avec composants/code.css :
+ * posés ici aujourd'hui, ils changeraient les pages héritées. L'axe optique de Bricolage est réglé dans utilitaires.css.
+ */
+
+/* Anneau de focus d'ARB 2.1 : blanc cassé, 2 px, décalé de 2 px. 14,5:1 au moins sur les cinq fonds. */
+:focus-visible {
+  outline: 2px solid var(--anneau);
+  outline-offset: 2px;
+}
+
+/* Sélection opaque, texte principal : 9,4:1 sur toute surface, y compris un aplat d'ambre (B-decisions 12 : 4,5:1 au moins). */
+::selection {
+  background: color-mix(in srgb, var(--ambre) 32%, var(--fond));
+  color: var(--texte);
+}

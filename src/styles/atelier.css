@@ -1,0 +1,209 @@
+/*
+ * Atelier (#atelier, développement seulement). Importé par Atelier.tsx, donc chargé avec lui. Couche « pages ».
+ * Rien ici n'est un composant : la page montre les jetons, elle n'en invente pas.
+ */
+@layer pages {
+  .atelier {
+    max-inline-size: var(--page-max);
+    margin-inline: auto;
+    padding: var(--esp-6) var(--esp-gouttiere) var(--esp-9);
+    color: var(--texte);
+  }
+  .atelier-tete {
+    display: grid;
+    gap: var(--esp-2);
+    padding-block-end: var(--esp-5);
+    border-block-end: 1px solid var(--trait-2);
+  }
+  .atelier-emploi {
+    color: var(--texte-2);
+  }
+  .atelier-partie {
+    display: grid;
+    gap: var(--esp-5);
+    margin-block-start: var(--esp-8);
+  }
+  .atelier-chapeau {
+    max-inline-size: 68ch;
+    color: var(--texte-2);
+  }
+  .atelier-sous-titre {
+    margin-block-start: var(--esp-4);
+  }
+  .atelier-sonde {
+    position: absolute;
+    display: block;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .atelier-nuancier {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: var(--esp-4);
+    padding: 0;
+    list-style: none;
+  }
+  .atelier-nuancier li {
+    display: grid;
+    gap: var(--esp-1);
+  }
+  .atelier-pastille {
+    display: block;
+    block-size: var(--esp-8);
+    border: 1px solid var(--trait-2);
+  }
+
+  .atelier-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    caption-side: top;
+  }
+  .atelier-table caption {
+    padding-block-end: var(--esp-3);
+    text-align: start;
+  }
+  .atelier-table th,
+  .atelier-table td {
+    padding: var(--esp-2) var(--esp-3);
+    border-block-end: 1px solid var(--trait);
+    text-align: start;
+    vertical-align: middle;
+  }
+  .atelier-table thead th {
+    color: var(--texte-2);
+    border-block-end-color: var(--trait-2);
+  }
+  .atelier-table tbody th {
+    font-weight: 400;
+  }
+  .atelier-table tbody th > span {
+    display: block;
+  }
+  .atelier-case {
+    min-inline-size: 6rem;
+  }
+  .atelier-verdict {
+    color: var(--texte-2);
+  }
+  .atelier-echec {
+    color: var(--danger);
+    font-weight: 600;
+  }
+  .atelier-voile {
+    position: relative;
+    background: var(--fond);
+  }
+  .atelier-voile-calque {
+    position: absolute;
+    inset: 0;
+    background: var(--voile);
+  }
+  .atelier-selection {
+    background: color-mix(in srgb, var(--ambre) 32%, var(--fond));
+    color: var(--texte);
+  }
+  .atelier-barre {
+    display: block;
+    inline-size: 6rem;
+    block-size: var(--esp-3);
+  }
+
+  .atelier-tons {
+    display: grid;
+    gap: var(--esp-3);
+    padding: 0;
+    list-style: none;
+  }
+  .atelier-ton {
+    display: flex;
+    align-items: center;
+    gap: var(--esp-3);
+    padding-inline-start: var(--esp-3);
+    border-inline-start: 2px solid var(--ton-trait);
+    color: var(--ton-texte);
+  }
+  .atelier-carre {
+    flex: none;
+    inline-size: var(--esp-2);
+    block-size: var(--esp-2);
+    background: var(--ton-plein);
+  }
+
+  .atelier-styles {
+    display: grid;
+    padding: 0;
+    list-style: none;
+  }
+  .atelier-styles > li {
+    display: grid;
+    gap: var(--esp-2);
+    padding-block: var(--esp-4);
+    border-block-end: 1px solid var(--trait);
+  }
+  .atelier-style-tete {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--esp-1) var(--esp-4);
+    align-items: baseline;
+  }
+  .atelier-styles p {
+    max-inline-size: 68ch;
+  }
+
+  .atelier-liste {
+    display: grid;
+    padding: 0;
+    list-style: none;
+  }
+  .atelier-mesure {
+    display: grid;
+    grid-template-columns: 16rem 14rem 1fr;
+    gap: var(--esp-4);
+    align-items: center;
+    min-block-size: var(--ligne-min);
+    padding-block: var(--esp-1);
+    border-block-end: 1px solid var(--trait);
+  }
+  .atelier-trace {
+    display: flex;
+    align-items: center;
+    min-inline-size: 0;
+    overflow: hidden;
+  }
+  .atelier-regle {
+    display: block;
+    block-size: var(--esp-2);
+    background: var(--or);
+  }
+  .atelier-controle {
+    display: block;
+    inline-size: 8rem;
+    border: 1px solid var(--trait-fort);
+    border-radius: var(--r-controle);
+  }
+  .atelier-icone {
+    display: block;
+    border: 1px solid var(--texte-2);
+  }
+  .atelier-flamme {
+    inline-size: var(--flamme);
+    block-size: auto;
+  }
+  .atelier-rayon {
+    display: block;
+    inline-size: 4rem;
+    block-size: var(--esp-7);
+    border: 1px solid var(--trait-fort);
+  }
+  .atelier-flottant {
+    display: block;
+    inline-size: 12rem;
+    block-size: var(--esp-8);
+    margin-block: var(--esp-4) var(--esp-7);
+    background: var(--surface-1);
+    border: 1px solid var(--trait-2);
+    border-radius: var(--r-flottant);
+    box-shadow: var(--elev-flottant);
+  }
+}

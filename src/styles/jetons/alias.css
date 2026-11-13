@@ -1,0 +1,30 @@
+/*
+ * Transition : les anciens noms sans équivalent, avec leur valeur d'avant la refonte, pour les feuilles héritées seulement.
+ * Importé dans la couche « heritage », avant base.css : tant que base.css est là, son :root l'emporte à valeur égale.
+ * Ce fichier part avec la dernière page héritée. Aucun fichier neuf ne lit ces noms.
+ * Les anciens noms qui ont un équivalent (--trait, --trait-2, --texte-3, --danger, --sev-*…) prennent la valeur d'ARB dans semantiques.css.
+ */
+:root {
+  --noir: var(--marque-noir);
+  --noir-2: var(--marque-noir-2);
+  --blanc: var(--marque-blanc);
+  --panneau: var(--noir-2);
+  --panneau-2: var(--p-ancien-panneau-2);
+  --panneau-3: var(--p-ancien-panneau-3);
+  --trait-or: color-mix(in srgb, var(--marque-or) 38%, transparent);
+  --ok: var(--p-ancien-ok);
+  --alerte: var(--p-ancien-alerte);
+  --r-s: 8px;
+  --r-m: 12px;
+  --r-l: 16px;
+  --degrade-feu: linear-gradient(180deg, var(--p-ancien-feu-clair) 0%, var(--marque-ambre) 46%, var(--marque-feu) 100%);
+  --degrade-or: linear-gradient(100deg, var(--p-ancien-or-clair) 0%, var(--marque-or) 48%, var(--p-ancien-or-sombre) 100%);
+  --ombre:
+    inset 0 1px 0 color-mix(in srgb, var(--p-ancien-reflet) 3.5%, transparent),
+    0 24px 48px -28px color-mix(in srgb, var(--p-ombre) 85%, transparent);
+  --lueur:
+    0 0 0 1px color-mix(in srgb, var(--marque-ambre) 28%, transparent),
+    0 14px 44px -14px color-mix(in srgb, var(--p-ancien-lueur) 42%, transparent);
+  --vite: 0.16s cubic-bezier(0.2, 0.7, 0.2, 1);
+  --doux: 0.32s cubic-bezier(0.2, 0.7, 0.2, 1);
+}

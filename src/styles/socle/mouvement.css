@@ -1,0 +1,62 @@
+/*
+ * Socle : les six @keyframes communs (B-mouvement 3) et le coupe-circuit du mouvement réduit.
+ * Seul fichier où !important est permis. Les noms ne croisent aucun nom de l'héritage.
+ */
+@keyframes apparait {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes entre {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+@keyframes sort {
+  to {
+    opacity: 0;
+  }
+}
+/* Un fond qui se calme, sans déplacement : le ton à 16 % retombe vers le fond de l'élément (--duree-4). Absent sous reduce. */
+@keyframes retombe {
+  from {
+    background-color: color-mix(in srgb, var(--ton-plein) 16%, transparent);
+  }
+}
+/* Sur l'horloge du feu : huit pas de feu par période, la moitié allumée. */
+@keyframes clignote {
+  0% {
+    opacity: 1;
+    animation-timing-function: steps(1, end);
+  }
+  50% {
+    opacity: 0.35;
+    animation-timing-function: steps(1, end);
+  }
+  100% {
+    opacity: 1;
+  }
+}
+/* Un tour en quatre pas : s'emploie avec steps(4) et calc(var(--pas-feu) * 4). */
+@keyframes pas {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* Coupe-circuit, le même que celui de l'héritage. Tant que base.css est chargé, son !important l'emporte sur celui-ci
+   (pour une déclaration importante, la couche la plus basse gagne) : la variante des indicateurs d'attente, écrite après
+   lui en F3, ne vaudra qu'une fois base.css parti, ou passera par l'API Web Animations. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

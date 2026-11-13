@@ -178,6 +178,12 @@ const RULES: Record<string, Rule> = {
     return [...owners].filter(([, files]) => files.size > 1).map(([name, files]) => `.${name} : ${[...files].join(', ')}`)
   },
 
+  // L'axe optique de Bricolage passe par --opsz : un raccourci font remet font-variation-settings à zéro, une seule règle le repose.
+  'font-variation-settings seulement dans utilitaires.css': (sheets) =>
+    sheets
+      .filter((s) => s.file !== 'utilitaires.css')
+      .flatMap((s) => parse(s.css).declarations.filter((d) => d.prop === 'font-variation-settings').map((d) => at(s, d.line, `${d.prop}: ${d.value}`))),
+
   'pas de requête de largeur de fenêtre dans console/ et presentation/, hors ossature.css': (sheets) =>
     sheets
       .filter((s) => isLayout(s.file))
@@ -245,6 +251,13 @@ const FAULTY: Record<keyof typeof RULES, { sheets: Sheet[]; expected: string[] }
       { file: 'presentation/tete.css', css: '.tete > .bouton:hover { color: var(--feu) }\n.tete .marque { gap: var(--esp-2) }\n.tete :is(.marque, .lien) { gap: 0 }' },
     ],
     expected: ['.bouton : composants/bouton.css, composants/onglets.css, presentation/tete.css'],
+  },
+  'font-variation-settings seulement dans utilitaires.css': {
+    sheets: [
+      { file: 'utilitaires.css', css: "*,\n::before {\n  font-variation-settings: 'opsz' var(--opsz);\n}" },
+      { file: 'presentation/hero.css', css: ".hero h1 {\n  font: var(--t-affiche);\n  font-variation-settings: 'opsz' 96;\n}" },
+    ],
+    expected: ["presentation/hero.css:3 : font-variation-settings: 'opsz' 96"],
   },
   'pas de requête de largeur de fenêtre dans console/ et presentation/, hors ossature.css': {
     sheets: [

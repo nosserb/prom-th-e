@@ -1,0 +1,34 @@
+/*
+ * Jetons, couche 2 : le mouvement (B-mouvement 3, sans changement). Les @keyframes communs et le coupe-circuit sont dans
+ * socle/mouvement.css. Une sortie prend l'échelon sous son entrée. Fondus d'opacité et de couleur linéaires.
+ * Les pixels avancent en steps() sur --pas-feu. Déplacement d'entrée : 8 px au plus (--esp-2), sauf le tiroir.
+ * lib/mouvement.ts reprend --pas-feu et --allumage en millisecondes : toute séquence en JS est un multiple de --pas-feu.
+ */
+:root {
+  /* Réponse : survol, appui, couleur d'un contrôle. */
+  --duree-1: 80ms;
+  /* État : bascule, petit calque, et la sortie d'un grand calque. */
+  --duree-2: 160ms;
+  /* Grand calque : dialogue, tiroir. */
+  --duree-3: 240ms;
+  /* Retombée d'une arrivée qui demande l'attention. Plafond de l'interface. */
+  --duree-4: 400ms;
+
+  --courbe-entree: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --courbe-sortie: cubic-bezier(0.4, 0, 1, 1);
+  --courbe-standard: cubic-bezier(0.3, 0, 0.2, 1);
+
+  /* Horloge des pixels : flamme, braises, indicateur (× 4), clignotement (× 8). */
+  --pas-feu: 120ms;
+  /* Délai avant tout indicateur de chargement. */
+  --attente: 200ms;
+  /* Allumage du hero, 30 pas de feu (B-decisions 12). Au-delà de 5 s après la première image, plus rien ne bouge seul dans le hero :
+     la limite vit dans lib/mouvement.ts. Reprise au survol du logo, jamais au focus. */
+  --allumage: 3600ms;
+
+  --mvt-survol: var(--duree-1) linear;
+  --mvt-etat: var(--duree-2) var(--courbe-standard);
+  --mvt-entree: var(--duree-3) var(--courbe-entree);
+  --mvt-entree-s: var(--duree-2) var(--courbe-entree);
+  --mvt-sortie: var(--duree-2) var(--courbe-sortie);
+}

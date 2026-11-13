@@ -1,0 +1,65 @@
+/*
+ * Jetons, couche 1 : les primitifs.
+ * Les seules valeurs de couleur du projet (la garde le vérifie). Aucun composant ne lit --p-* : il passe par semantiques.css.
+ * Les six --marque-* sont les couleurs de l'identité (prompt.md). Valeurs d'ARB 2.1, contrastes dans l'atelier (#atelier).
+ */
+:root {
+  --marque-noir: #0a0908;
+  --marque-noir-2: #12100e;
+  --marque-or: #d99a21;
+  --marque-ambre: #ff9900;
+  --marque-feu: #ff6500;
+  --marque-blanc: #f5f0e8;
+
+  /* Pierre : fonds, traits et textes secondaires, du plus sombre au plus clair. Le fond et la surface 1 sont les noirs de la marque. */
+  --p-pierre-0: #070605;
+  --p-pierre-2: #1a1612;
+  --p-pierre-3: #241e18;
+  --p-pierre-4: #2a231c;
+  --p-pierre-5: #4a3d2c;
+  --p-pierre-6: #7a6a59;
+  --p-pierre-7: #968b7d;
+  --p-pierre-8: #b8ac9c;
+
+  --p-bronze: #9a6b1c;
+  --p-encre: #1d0f00;
+  --p-patine: #55a489;
+  --p-rouge: #ec5156;
+  /* Ombre portée : le noir pur ne sert qu'à elle. */
+  --p-ombre: #000000;
+
+  /* Gravité des constats, cinq crans du moins grave au plus grave. */
+  --p-gravite-1: #7b604e;
+  --p-gravite-2: #b76a3d;
+  --p-gravite-3: #d9743a;
+  --p-gravite-4: #f18546;
+  --p-gravite-5: #ff9c5a;
+
+  /* Séries des graphiques, inchangées. */
+  --p-serie-1: #c98500;
+  --p-serie-2: #d03b3b;
+
+  /* Coloration PowerShell, reprise de l'héritage (base.css, .ps .k-*), sauf le commentaire. */
+  --p-code-commande: #ffc56b;
+  --p-code-parametre: #c9b48f;
+  --p-code-chaine: #9fd6a8;
+  --p-code-variable: #f0a987;
+  --p-code-nombre: #e9c46a;
+  --p-code-operateur: #8c8073;
+  /* Commentaire : l'héritage (#6f665b) faisait 3,59:1 sur creux. Ardoise froide, 4,60:1 au moins sur les cinq fonds, en italique :
+     sa teinte le sépare de la cendre et de l'opérateur, qui ont presque la même clarté. */
+  --p-code-commentaire: #728aa1;
+  --p-code-mot: #ff9d5c;
+  --p-code-type: #d9b36a;
+
+  /* Valeurs d'avant la refonte sans équivalent, lues seulement par alias.css. Elles partent avec la dernière page héritée. */
+  --p-ancien-panneau-2: #181410;
+  --p-ancien-panneau-3: #201a14;
+  --p-ancien-ok: #58b97a;
+  --p-ancien-alerte: #f2c230;
+  --p-ancien-feu-clair: #ffb340;
+  --p-ancien-or-clair: #f3d27a;
+  --p-ancien-or-sombre: #b87a12;
+  --p-ancien-lueur: #ff6e00;
+  --p-ancien-reflet: #ffffff;
+}

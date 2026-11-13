@@ -1,0 +1,79 @@
+/*
+ * Jetons, couche 2 : les échelles (ARB 2.3 et 2.4, RESP 2 et 4).
+ *
+ * Seuils de fenêtre, en rem pour suivre la taille de texte du navigateur, écrits de l'étroit vers le large :
+ *   37.5rem (600)  sous lui : « étroit ». Cibles de 44 px, titre de page à 20 px.
+ *   56.25rem (900) sous lui : « moyen ».  Barre haute et tiroir dans la console.
+ *   75rem (1200)   sous lui : « large ».  Au-delà : « ample ».
+ * Règle de hauteur à part : (height < 30rem). Pas de conteneur : 28rem, 44rem, 56rem (conteneurs nommés « page » et « bloc »).
+ * Une requête de largeur de fenêtre ne s'écrit que dans les jetons, le socle, les deux ossature.css et composants/modale.css.
+ * lib/seuils.ts reprend 56.25rem, un test compare les deux.
+ */
+:root {
+  --esp-1: 0.25rem;
+  --esp-2: 0.5rem;
+  --esp-3: 0.75rem;
+  --esp-4: 1rem;
+  --esp-5: 1.5rem;
+  --esp-6: 2rem;
+  --esp-7: 3rem;
+  --esp-8: 4rem;
+  --esp-9: 6rem;
+  --esp-10: 8rem;
+  --esp-section: clamp(3rem, 1.5rem + 7.5vw, 8rem);
+  /* Marge latérale : celle de la console ici, la présentation la redéfinit dans son ossature. */
+  --esp-gouttiere: clamp(1rem, 3vw, 2rem);
+  --esp-gouttiere-presentation: clamp(0.75rem, 4vw, 2.5rem);
+  --esp-colonnes: 1.5rem;
+
+  --page-max: 85rem;
+  --page-max-presentation: 73.75rem;
+  --lat-l: 14.5rem;
+  --barre-h: 3.5rem;
+  --barre-h-presentation: 3.5rem;
+
+  /* Contrôles en min-block-size, jamais en block-size : le zoom du texte seul ne coupe rien. */
+  --ctl-s: 1.75rem;
+  --ctl-m: 2rem;
+  --ctl-l: 2.75rem;
+  --ligne-min: 2.25rem;
+  --cible-min: 2.75rem;
+  --ico-s: 1rem;
+  --ico-m: 1.25rem;
+  --ico-trait: 1.5px;
+  /* Flamme : 36 px partout hors du logo, indicateur de chargement compris (B-decisions 12, point 2). En px : dessin en pixels entiers. */
+  --flamme: 36px;
+
+  --r-0: 0;
+  --r-controle: 2px;
+  --r-flottant: 4px;
+  /* La seule ombre : un calque flottant ouvert, avec un contour --trait-2. Aucune ombre une fois fermé. */
+  --elev-flottant: 0 24px 64px -16px color-mix(in srgb, var(--p-ombre) 80%, transparent);
+
+  /* Empilement : un calque ouvert passe au-dessus de tout le reste, la notification au-dessus du calque. */
+  --z-collant: 10;
+  --z-barre: 20;
+  --z-tiroir: 30;
+  --z-calque: 40;
+  --z-notification: 50;
+}
+
+/* Étroit ou au doigt : une seule règle remappe les contrôles (RESP 4.1). Aucun composant n'est touché. */
+@media (width < 37.5rem), (pointer: coarse) {
+  :root {
+    --ctl-s: 2.75rem;
+    --ctl-m: 2.75rem;
+    --ctl-l: 3rem;
+    --ligne-min: 2.75rem;
+  }
+}
+@media (width < 37.5rem) {
+  :root {
+    --esp-colonnes: 1rem;
+  }
+}
+@media (width >= 56.25rem) {
+  :root {
+    --barre-h-presentation: 4rem;
+  }
+}
