@@ -1,20 +1,24 @@
 /**
- * Primitives de F3 (B-plan 1.4 et 1.5) : calques en portail, présence, confirmation armée, onglets, champs, signaux d'état,
- * notifications. Les sélecteurs passent par les rôles et les noms, sauf là où la forme est le contrat (portail, data-etat).
+ * Primitives de F3 et F4 (B-plan 1.4 et 1.5) : calques en portail, présence, confirmation armée, confirmation d'une commande,
+ * onglets, champs, signaux d'état, messages, notifications. Les sélecteurs passent par les rôles et les noms, sauf là où la
+ * forme est le contrat (portail, data-etat).
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect, useState, type ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Ps } from '@/components/Code.tsx'
+import { Meander } from '@/components/brand.tsx'
 import { Button } from '@/components/Button.tsx'
-import { Checkbox, Field, Input, Switch } from '@/components/Field.tsx'
+import { AIDE_CASE, aConfirmer, CommandConfirm, PHRASE_DU_NIVEAU, type PreviewAConfirmer } from '@/components/CommandConfirm.tsx'
+import { Checkbox, Field, Input, Range, Switch } from '@/components/Field.tsx'
+import { Empty, Skeleton } from '@/components/Message.tsx'
 import { ConfirmDialog, Modal, SECOURS_SORTIE_MS, texteDuCompte, Toasts, Volet, usePresence } from '@/components/Overlay.tsx'
 import { Issue, Level } from '@/components/Status.tsx'
 import { Segmented, TabPanel, Tabs } from '@/components/Tabs.tsx'
 import { Repli } from '@/components/Text.tsx'
 import { Modal as ModalHeritee, Toasts as ToastsHeritees } from '@/components/ui.tsx'
-import { issueDeLaFin, issueDuJournal, ISSUE_DE_LA_PROPOSITION, niveauDuRisque, TON_DE_L_ISSUE } from '@/lib/tons.ts'
+import { issueDeLaFin, issueDeLaProposition, issueDuJournal, ISSUE_DE_LA_PROPOSITION, MOT_DE_L_ISSUE, niveauDuRisque, TON_DE_L_ISSUE } from '@/lib/tons.ts'
 import { ToastProvider, useToast } from '@/services/stores.tsx'
 
 afterEach(() => {
@@ -302,6 +306,21 @@ describe('usePresence', () => {
     }
   })
 
+  it('rouvert pendant sa sortie : « ouvert » tout de suite, l’entrée ne se rejoue pas (MVT 6)', () => {
+    const proto = Element.prototype as unknown as { getAnimations?: () => Animation[] }
+    proto.getAnimations = () => []
+    try {
+      const { rerender } = render(<Presence open />)
+      finAnimation(screen.getByTestId('presence'))
+      rerender(<Presence open={false} />)
+      expect(screen.getByTestId('presence')).toHaveAttribute('data-etat', 'sortie')
+      rerender(<Presence open />)
+      expect(screen.getByTestId('presence')).toHaveAttribute('data-etat', 'ouvert')
+    } finally {
+      delete proto.getAnimations
+    }
+  })
+
   it('Modal à open={false} se démonte et rend le focus dès le début de la sortie', async () => {
     const user = userEvent.setup()
     function Bascule() {
@@ -502,7 +521,7 @@ describe('ConfirmDialog', () => {
         </p>
       </ConfirmDialog>,
     )
-    const execution = screen.getByRole('dialog', { name: 'Exécuter cette commande ?' })
+    const execution = screen.getByRole('alertdialog', { name: 'Exécuter cette commande ?' })
     expect(execution).toHaveAccessibleDescription(/^Get-Date\s*Lecture\s*Lecture seule : la commande ne modifie rien\.$/)
     // Rien avant la commande : pas de sous-titre, et les boutons ne font pas partie de la description.
     expect(execution.querySelector('.calque-sous-titre')).toBeNull()
@@ -513,7 +532,7 @@ describe('ConfirmDialog', () => {
         <p>Le rapport du 12 novembre quitte la liste des rapports. Ses constats restent dans le journal.</p>
       </ConfirmDialog>,
     )
-    expect(screen.getByRole('dialog', { name: 'Supprimer ce rapport ?' })).toHaveAccessibleDescription(
+    expect(screen.getByRole('alertdialog', { name: 'Supprimer ce rapport ?' })).toHaveAccessibleDescription(
       'Le rapport du 12 novembre quitte la liste des rapports. Ses constats restent dans le journal.',
     )
   })
@@ -546,14 +565,149 @@ describe('ConfirmDialog', () => {
     expect(onConfirm).not.toHaveBeenCalled()
   })
 
+  it('alertdialog sans croix (UX C8). Pendant busy (UX C6) : Échap, le voile et « Annuler » ne ferment plus', async () => {
+    const user = userEvent.setup()
+    const onCancel = vi.fn()
+    const dialogue = (busy: boolean) => (
+      <ConfirmDialog title="Supprimer ce rapport ?" tone="danger" confirmLabel="Supprimer" confirmIcon={<span />} busy={busy} onConfirm={rien} onCancel={onCancel}>
+        <p>Le rapport du 12 novembre</p>
+      </ConfirmDialog>
+    )
+    const { rerender } = render(dialogue(true))
+    const fenetre = screen.getByRole('alertdialog', { name: 'Supprimer ce rapport ?' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(within(fenetre).queryByRole('button', { name: 'Fermer' })).toBeNull()
+    expect(within(fenetre).getByRole('button', { name: 'Supprimer' })).toHaveAttribute('aria-busy', 'true')
+    const annuler = within(fenetre).getByRole('button', { name: 'Annuler' })
+    expect(annuler).toBeDisabled()
+
+    await user.keyboard('{Escape}')
+    const voile = fenetre.parentElement
+    if (!voile) throw new Error('voile introuvable')
+    fireEvent.mouseDown(voile)
+    fireEvent.click(annuler)
+    expect(onCancel).not.toHaveBeenCalled()
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+
+    // L'action finie, tout ferme de nouveau.
+    rerender(dialogue(false))
+    expect(screen.getByRole('button', { name: 'Annuler' })).toBeEnabled()
+    await user.keyboard('{Escape}')
+    expect(onCancel).toHaveBeenCalledOnce()
+  })
+
   it('l’action d’abord, « Annuler » ensuite, dans l’ordre du DOM', () => {
     render(
       <ConfirmDialog title="Exécuter ?" confirmLabel="Exécuter" onConfirm={rien} onCancel={rien}>
         <p>Get-Date</p>
       </ConfirmDialog>,
     )
-    const noms = within(screen.getByRole('dialog')).getAllByRole('button').map((b) => b.textContent)
+    const noms = within(screen.getByRole('alertdialog')).getAllByRole('button').map((b) => b.textContent)
     expect(noms.slice(-2)).toEqual(['Exécuter', 'Annuler'])
+  })
+})
+
+const echappe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** Une prévisualisation telle que le serveur la renvoie pour une commande qu'il laisse passer. */
+function apercu(command: string, level: 'read' | 'sensitive', verdict: Partial<PreviewAConfirmer['verdict']> = {}): PreviewAConfirmer {
+  const nom = command.split(' ')[0] ?? command
+  return {
+    ticket: 'jeton',
+    expiresAt: null,
+    command,
+    cwd: String.raw`C:\Users\toi`,
+    verdict: { level, reasons: [], network: [], writes: [], commands: [{ name: nom, resolved: null, kind: 'Cmdlet', source: null, level, note: '' }], ...verdict },
+  }
+}
+const LECTURE = apercu('Get-Date', 'read')
+const ECRITURE = String.raw`Get-NetFirewallProfile | Export-Csv C:\Users\toi\Documents\pare-feu.csv`
+const SENSIBLE = apercu(ECRITURE, 'sensitive', { writes: [String.raw`C:\Users\toi\Documents\pare-feu.csv`] })
+
+describe('CommandConfirm', () => {
+  it('focus à l’ouverture (ARB U7) : « Exécuter » pour une lecture tapée par toi et elle seule, « Annuler » pour celle du modèle, la case pour une commande sensible', () => {
+    const cas = [
+      [LECTURE, 'toi', () => screen.getByRole('button', { name: 'Exécuter' })],
+      [LECTURE, 'modele', () => screen.getByRole('button', { name: 'Annuler' })],
+      [SENSIBLE, 'toi', () => screen.getByRole('checkbox', { name: CASE_SENSIBLE })],
+      [SENSIBLE, 'modele', () => screen.getByRole('checkbox', { name: CASE_SENSIBLE })],
+    ] as const
+    for (const [preview, origine, attendu] of cas) {
+      const vue = render(<CommandConfirm preview={preview} origine={origine} onConfirm={rien} onCancel={rien} />)
+      expect(attendu()).toHaveFocus()
+      vue.unmount()
+    }
+  })
+
+  it('alertdialog sans croix ni sous-titre. Lu à l’ouverture : la question, la commande, la ligne du niveau, et rien d’autre (UX C3, QA F3 §6)', () => {
+    let vue = render(<CommandConfirm preview={LECTURE} origine="toi" onConfirm={rien} onCancel={rien} />)
+    let fenetre = screen.getByRole('alertdialog', { name: 'Exécuter cette commande ?' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(within(fenetre).queryByRole('button', { name: 'Fermer' })).toBeNull()
+    expect(fenetre.querySelector('.calque-sous-titre')).toBeNull()
+    // Le mot une fois, puis la phrase qui ne le répète pas : jamais « Lecture Lecture ».
+    expect(fenetre).toHaveAccessibleDescription(new RegExp(`^Get-Date\\s*Lecture\\s*${echappe(PHRASE_DU_NIVEAU.read)}$`))
+    expect(within(fenetre).queryByText(/Proposée par le modèle/)).toBeNull()
+    vue.unmount()
+
+    vue = render(<CommandConfirm preview={SENSIBLE} origine="modele" explication="Pour garder l’état des trois profils." onConfirm={rien} onCancel={rien} />)
+    fenetre = screen.getByRole('alertdialog', { name: 'Exécuter cette commande ?' })
+    expect(fenetre).toHaveAccessibleDescription(new RegExp(`^${echappe(ECRITURE)}\\s*Sensible\\s*${echappe(PHRASE_DU_NIVEAU.sensitive)}$`))
+    // La case n'est pas dans la description : son libellé et son aide sont lus une fois, quand elle prend le focus.
+    const accord = screen.getByRole('checkbox', { name: CASE_SENSIBLE })
+    expect(accord).toHaveAccessibleDescription(AIDE_CASE)
+    // L'ordre : la commande, le niveau, la note du modèle, l'explication, la case, puis les boutons.
+    const ordre = [
+      fenetre.querySelector('pre[data-commande]'),
+      within(fenetre).getByText('Sensible'),
+      within(fenetre).getByText('Proposée par le modèle. Rien ne s’exécute sans ton accord.'),
+      within(fenetre).getByText('Pour garder l’état des trois profils.'),
+      accord,
+      within(fenetre).getByRole('button', { name: 'Exécuter' }),
+      within(fenetre).getByRole('button', { name: 'Annuler' }),
+    ]
+    for (let i = 1; i < ordre.length; i += 1) {
+      const [a, b] = [ordre[i - 1], ordre[i]]
+      if (!a || !b) throw new Error(`élément ${i} introuvable`)
+      expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+    expect(within(fenetre).getByText(String.raw`C:\Users\toi\Documents\pare-feu.csv`)).toBeInTheDocument()
+    vue.unmount()
+  })
+
+  it('commande sensible : « Exécuter » éteint tant que la case est vide, l’accord part avec la case, elle repart vide à la réouverture', () => {
+    vi.useFakeTimers()
+    const onConfirm = vi.fn()
+    const dialogue = (open: boolean) => <CommandConfirm preview={SENSIBLE} origine="toi" open={open} onConfirm={onConfirm} onCancel={rien} />
+    const { rerender } = render(dialogue(true))
+    premiereImage()
+    act(() => vi.advanceTimersByTime(300))
+    const executer = screen.getByRole('button', { name: 'Exécuter' })
+    expect(executer).toBeDisabled()
+    fireEvent.click(screen.getByRole('checkbox', { name: CASE_SENSIBLE }))
+    expect(executer).toBeEnabled()
+    fireEvent.click(executer)
+    expect(onConfirm).toHaveBeenCalledExactlyOnceWith(true)
+
+    rerender(dialogue(false))
+    rerender(dialogue(true))
+    expect(screen.getByRole('checkbox', { name: CASE_SENSIBLE })).not.toBeChecked()
+    expect(screen.getByRole('button', { name: 'Exécuter' })).toBeDisabled()
+  })
+
+  it('pendant l’exécution (busy) : la fenêtre reste, « Annuler » est inactif, l’indicateur est sur « Exécuter »', async () => {
+    const user = userEvent.setup()
+    const onCancel = vi.fn()
+    render(<CommandConfirm preview={LECTURE} origine="toi" busy onConfirm={rien} onCancel={onCancel} />)
+    await user.keyboard('{Escape}')
+    expect(onCancel).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Annuler' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Exécuter' })).toHaveAttribute('aria-busy', 'true')
+  })
+
+  it('un refus n’a rien à confirmer : il ne passe pas par ici', () => {
+    expect(aConfirmer(LECTURE)).toBe(true)
+    expect(aConfirmer({ ...LECTURE, ticket: null, verdict: { ...LECTURE.verdict, level: 'denied' } })).toBe(false)
   })
 })
 
@@ -636,6 +790,22 @@ describe('onglets et segments', () => {
     await user.click(within(groupe).getByRole('button', { name: 'Refus 2' }))
     expect(onChange).toHaveBeenCalledWith('refus')
   })
+
+  it('un panneau n’est un arrêt de tabulation que s’il n’a rien de focalisable (UX C15)', () => {
+    const { container, rerender } = render(
+      <TabPanel tabs="journal" id="texte" active>
+        <p>Rien à focaliser.</p>
+      </TabPanel>,
+    )
+    const panneau = container.querySelector('[role="tabpanel"]')
+    expect(panneau).toHaveAttribute('tabindex', '0')
+    rerender(
+      <TabPanel tabs="journal" id="texte" active>
+        <a href="#journal">Voir le journal</a>
+      </TabPanel>,
+    )
+    expect(panneau).not.toHaveAttribute('tabindex')
+  })
 })
 
 describe('champs', () => {
@@ -662,6 +832,16 @@ describe('champs', () => {
     expect(champ).toHaveAccessibleDescription('Chemin complet.')
   })
 
+  it('Range : la valeur est lue en mots (aria-valuetext) et affichée à côté, une seule fois pour le lecteur d’écran', () => {
+    render(
+      <Field label="Détail des réponses">
+        <Range min={1} max={5} value={3} valueText="3 sur 5" onChange={rien} />
+      </Field>,
+    )
+    expect(screen.getByRole('slider', { name: 'Détail des réponses' })).toHaveAttribute('aria-valuetext', '3 sur 5')
+    expect(screen.getByText('3 sur 5')).toHaveAttribute('aria-hidden', 'true')
+  })
+
   it('Switch reste une case à cocher, nommée et décrite', async () => {
     const user = userEvent.setup()
     function Bascule() {
@@ -682,7 +862,7 @@ describe('signaux d’état', () => {
     render(
       <p>
         <Level level="destructive" />
-        <Issue kind="refusee">Refusée</Issue>
+        <Issue kind="refusee" />
       </p>,
     )
     const niveau = screen.getByText('Destructrice').closest('[data-niveau]')
@@ -699,9 +879,9 @@ describe('signaux d’état', () => {
     expect(niveauDuRisque('denied')).toBeNull()
     expect(niveauDuRisque('sensitive')).toBe('sensitive')
     expect(issueDeLaFin({ exitCode: 0, cancelled: false, timedOut: false })).toEqual({ kind: 'reussie', mot: 'code 0' })
-    expect(issueDeLaFin({ exitCode: 1, cancelled: false, timedOut: false })).toEqual({ kind: 'echec', mot: 'échec, code 1' })
-    expect(issueDeLaFin({ exitCode: null, cancelled: true, timedOut: false })).toEqual({ kind: 'neutre', mot: 'annulée' })
-    expect(issueDeLaFin({ exitCode: null, cancelled: false, timedOut: true })).toEqual({ kind: 'echec', mot: 'délai dépassé' })
+    expect(issueDeLaFin({ exitCode: 1, cancelled: false, timedOut: false })).toEqual({ kind: 'echec', mot: 'Échec, code 1' })
+    expect(issueDeLaFin({ exitCode: null, cancelled: true, timedOut: false })).toEqual({ kind: 'neutre', mot: 'Annulée' })
+    expect(issueDeLaFin({ exitCode: null, cancelled: false, timedOut: true })).toEqual({ kind: 'echec', mot: 'Délai dépassé' })
   })
 
   it('deux refus (UX C9) : la politique reste « Refusée » en rouge, ton refus d’une proposition est « Écartée par toi », neutre', () => {
@@ -710,16 +890,17 @@ describe('signaux d’état', () => {
     const toi = issueDuJournal({ kind: 'ai', outcome: 'refused' })
     expect(politique).toEqual({ kind: 'refusee', mot: 'Refusée' })
     expect(toi).toEqual({ kind: 'neutre', mot: 'Écartée par toi' })
+    if (!politique || !toi) throw new Error('une entrée refusée a toujours une issue')
     expect(TON_DE_L_ISSUE[politique.kind]).toBe('danger')
     expect(TON_DE_L_ISSUE[toi.kind]).toBe('eteint')
     // Le reste du journal de l'IA ne bouge pas.
     expect(issueDuJournal({ kind: 'ai', outcome: 'ok' })).toEqual({ kind: 'reussie', mot: 'Réussie' })
-    expect(issueDuJournal({ kind: 'command', outcome: 'error' })).toEqual({ kind: 'echec', mot: 'échec' })
+    expect(issueDuJournal({ kind: 'command', outcome: 'error' })).toEqual({ kind: 'echec', mot: 'Échec' })
 
     render(
       <p>
-        <Issue kind={politique.kind}>{politique.mot}</Issue>
-        <Issue kind={toi.kind}>{toi.mot}</Issue>
+        <Issue {...politique} />
+        <Issue {...toi} />
       </p>,
     )
     const rouge = screen.getByText('Refusée').closest('[data-issue]')
@@ -744,9 +925,23 @@ describe('signaux d’état', () => {
       refused: { kind: 'refusee', mot: 'Refusée' },
       denied: { kind: 'neutre', mot: 'Écartée par toi' },
       running: { kind: 'en-cours', mot: 'En cours' },
-      failed: { kind: 'echec', mot: 'échec' },
+      failed: { kind: 'echec', mot: 'Échec' },
       expired: { kind: 'neutre', mot: 'Expirée' },
     })
+  })
+
+  it('les mots des issues (CD, partie 4) : une capitale, « info » n’est pas une issue, « done » sans résultat est « Réussie »', () => {
+    expect(Object.values(MOT_DE_L_ISSUE)).toEqual(['En cours', 'À confirmer', 'Réussie', 'Échec', 'Refusée', 'Annulée'])
+    expect(issueDuJournal({ kind: 'settings', outcome: 'info' })).toBeNull()
+    expect(issueDuJournal({ kind: 'command', outcome: 'cancelled' })).toEqual({ kind: 'neutre', mot: 'Annulée' })
+    expect(issueDeLaProposition({ status: 'done' })).toEqual({ kind: 'reussie', mot: 'Réussie' })
+    expect(issueDeLaProposition({ status: 'done', result: { exitCode: 2, cancelled: false, timedOut: false, durationMs: 40, truncated: false, output: '' } })).toEqual({
+      kind: 'echec',
+      mot: 'Échec, code 2',
+    })
+    expect(issueDeLaProposition({ status: 'denied' })).toEqual({ kind: 'neutre', mot: 'Écartée par toi' })
+    const { container } = render(<Issue kind="reussie" detail="1,2 s" />)
+    expect(container).toHaveTextContent(/^Réussie, 1,2 s$/)
   })
 
   it('Repli garde chaque élément dans le DOM', () => {
@@ -768,6 +963,46 @@ describe('signaux d’état', () => {
     expect(bloc?.textContent).toBe(commande)
     expect(bloc?.querySelectorAll('wbr')).toHaveLength(3)
     expect(bloc?.querySelector('.k-cmd')?.textContent).toBe('Get-ChildItem')
+    // Chaque segment du chemin est entier dans son span (RESP R10) : la ligne se coupe après une barre, jamais dans un nom.
+    expect([...(bloc?.querySelectorAll('.chemin') ?? [])].map((s) => s.textContent)).toEqual(['C:\\', 'Users\\', 'toi\\', 'Documents'])
+    // Les espaces restent hors des segments : la ligne peut toujours se couper à l'espace d'avant le chemin.
+    expect(bloc?.querySelector('.chemin')?.previousSibling?.textContent).toBe(' ')
+  })
+})
+
+describe('messages et frise', () => {
+  it('Empty : son action est un vrai bouton, ou un lien', () => {
+    const onClick = vi.fn()
+    const vue = render(<Empty action={{ label: 'Lancer un premier audit', onClick }}>Aucun audit pour l’instant.</Empty>)
+    fireEvent.click(screen.getByRole('button', { name: 'Lancer un premier audit' }))
+    expect(onClick).toHaveBeenCalledOnce()
+    vue.unmount()
+    render(<Empty action={{ label: 'Déclarer une cible', href: '#cibles' }}>Aucune cible déclarée.</Empty>)
+    expect(screen.getByRole('link', { name: 'Déclarer une cible' })).toHaveAttribute('href', '#cibles')
+  })
+
+  it('Skeleton : la largeur du littéral attendu, en signes, caché aux lecteurs d’écran', () => {
+    const { container } = render(<Skeleton signs={14} />)
+    const barre = container.querySelector<HTMLElement>('.squelette')
+    expect(barre?.style.inlineSize).toBe('14ch')
+    expect(barre).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('Meander : des clés entières, centrées à une cellule près, la marge de gauche en cellules entières (Visual F5)', () => {
+    // Sans mesure (jsdom) : l'ancienne frise, répétée depuis la gauche.
+    const vue = render(<Meander />)
+    expect(vue.container.querySelector('svg')).toHaveAttribute('viewBox', '0 0 479 6')
+    vue.unmount()
+    // 300 × 18 px : des cellules de 3 px, 100 cellules. 12 clés de 8 (95 avec la dernière sans sa colonne vide), 5 de reste.
+    const boite = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ width: 300, height: 18 } as DOMRect)
+    try {
+      const { container } = render(<Meander />)
+      const svg = container.querySelector('svg')
+      expect(svg).toHaveAttribute('viewBox', '0 0 100 6')
+      expect(svg?.querySelector('path')).toHaveAttribute('transform', 'translate(2 0)')
+    } finally {
+      boite.mockRestore()
+    }
   })
 })
 
@@ -888,6 +1123,36 @@ describe('notifications', () => {
     expect(pile).not.toHaveAttribute('data-replie')
     expect(document.querySelector('.notifications-compte')).toBeNull()
     expect(within(screen.getByRole('alert')).getAllByText(/^Ollama/)).toHaveLength(2)
+  })
+
+  it('fermer une notification au clavier : le focus passe à la suivante, puis revient d’où il venait (UX C12)', async () => {
+    const user = userEvent.setup()
+    render(
+      <ToastProvider>
+        <button type="button">Avant</button>
+        <Pousse
+          items={[
+            ['erreur', 'E1'],
+            ['erreur', 'E2'],
+          ]}
+        />
+        <Toasts />
+      </ToastProvider>,
+    )
+    const avant = screen.getByRole('button', { name: 'Avant' })
+    await user.click(avant)
+    // #calques précède la page dans le DOM : la pile est derrière « Avant » dans l'ordre de tabulation.
+    await user.tab({ shift: true })
+    await user.tab({ shift: true })
+    const croix = () => within(screen.getByRole('alert')).getAllByRole('button', { name: 'Fermer la notification' })
+    expect(croix()[0]).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(screen.queryByText('E1')).toBeNull()
+    expect(croix()).toHaveLength(1)
+    expect(croix()[0]).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(screen.queryByText('E2')).toBeNull()
+    expect(avant).toHaveFocus()
   })
 
   it('N1 : le texte du compte', () => {

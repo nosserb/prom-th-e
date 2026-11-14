@@ -45,9 +45,11 @@
   }
 }
 
-/* Coupe-circuit, le même que celui de l'héritage. Tant que base.css est chargé, son !important l'emporte sur celui-ci
-   (pour une déclaration importante, la couche la plus basse gagne) : la variante des indicateurs d'attente, écrite après
-   lui en F3, ne vaudra qu'une fois base.css parti, ou passera par l'API Web Animations. */
+/* Coupe-circuit du mouvement réduit, le seul (F4-1 : celui de l'héritage est parti). Il vaut aussi pour les feuilles de
+   l'héritage : une déclaration importante l'emporte sur toutes les déclarations normales, quelle que soit leur couche.
+   Un indicateur d'attente reste vivant (Motion §3) : le carré d'occupé ne tourne plus, sa case pleine reste en place et
+   l'indicateur entier passe de 1 à 0,35 toutes les 600 ms (clignote sur dix pas de feu). Sa règle est plus précise que
+   celle de *, dans la même couche : elle l'emporte. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -55,5 +57,8 @@
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+  }
+  .occupe {
+    animation: clignote calc(var(--pas-feu) * 10) infinite !important;
   }
 }

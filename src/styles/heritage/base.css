@@ -971,18 +971,7 @@ select.saisie {
     transform: translateY(24px);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-  }
-}
+/* Le coupe-circuit du mouvement réduit est dans socle/mouvement.css (F4-1). */
 
 /* En-tête de carte : le titre garde sa largeur, les actions passent dessous quand la place manque. */
 .carte-tete {

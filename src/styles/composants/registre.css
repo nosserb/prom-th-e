@@ -36,6 +36,10 @@
   overflow: clip;
   border-block-start: 1px solid var(--trait-2);
 }
+/* Un registre qui ouvre une bande : le filet de la bande ouvre la partie, celui du registre se range dessous (Visual F8). */
+.bandeau .registre-grille {
+  border-block-start-color: var(--trait);
+}
 @container registre (width < 56rem) {
   .registre-grille:not([data-colonnes='1']) {
     grid-template-columns: repeat(2, minmax(0, 1fr));

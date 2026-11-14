@@ -25,11 +25,6 @@
     gap: var(--esp-5);
     margin-block-start: var(--esp-8);
   }
-  /* Les tableaux des contrastes défilent dans leur cadre, au clavier compris (zone focalisable et nommée). */
-  .atelier-defile {
-    overflow-x: auto;
-    border-radius: 0;
-  }
   .atelier-chapeau {
     max-inline-size: 68ch;
     color: var(--texte-2);
@@ -61,34 +56,15 @@
     border: 1px solid var(--trait-2);
   }
 
-  .atelier-table {
-    inline-size: 100%;
-    border-collapse: collapse;
-    caption-side: top;
+  /* Les tableaux des contrastes sont des relevés (Table) : ils s'empilent sous 44 rem au lieu de défiler. */
+  .atelier-jeton {
+    display: grid;
   }
-  .atelier-table caption {
-    padding-block-end: var(--esp-3);
-    text-align: start;
-  }
-  .atelier-table th,
-  .atelier-table td {
-    padding: var(--esp-2) var(--esp-3);
-    border-block-end: 1px solid var(--trait);
-    text-align: start;
-    vertical-align: middle;
-  }
-  .atelier-table thead th {
-    color: var(--texte-2);
-    border-block-end-color: var(--trait-2);
-  }
-  .atelier-table tbody th {
-    font-weight: 400;
-  }
-  .atelier-table tbody th > span {
-    display: block;
-  }
+  /* Une case peinte dans une cellule : le nombre dans sa teinte, sur son fond. */
   .atelier-case {
+    display: block;
     min-inline-size: 6rem;
+    padding: var(--esp-1) var(--esp-2);
   }
   .atelier-verdict {
     color: var(--texte-2);
@@ -213,6 +189,15 @@
     block-size: var(--esp-7);
     border: 1px solid var(--trait-fort);
   }
+  .atelier-rayon[data-rayon='--r-0'] {
+    border-radius: var(--r-0);
+  }
+  .atelier-rayon[data-rayon='--r-controle'] {
+    border-radius: var(--r-controle);
+  }
+  .atelier-rayon[data-rayon='--r-flottant'] {
+    border-radius: var(--r-flottant);
+  }
   .atelier-flottant {
     display: block;
     inline-size: 12rem;
@@ -237,8 +222,11 @@
   .atelier-points > li > pre {
     margin-block-start: var(--esp-2);
   }
+  /* Grille d'états : --colonnes vient du composant (le nombre d'états). Une ligne par variante, une colonne par état. */
   .atelier-grille {
+    position: relative;
     display: grid;
+    grid-template-columns: minmax(7rem, auto) repeat(var(--colonnes), minmax(max-content, 1fr));
     gap: var(--esp-3) var(--esp-4);
     align-items: center;
     justify-items: start;
@@ -251,6 +239,62 @@
   .atelier-grille-case {
     display: flex;
     align-items: center;
+  }
+  /* Le nom de l'état dans la case : seulement en étroit, où les en-têtes de colonne sont cachés à la vue. */
+  .atelier-grille-etat {
+    display: none;
+  }
+  /* « (aucun sur cet appareil) » : seulement là où rien ne survole (CD, décision 10). */
+  .atelier-sans-survol {
+    display: none;
+  }
+  @media (hover: none) {
+    .atelier-sans-survol {
+      display: inline;
+    }
+  }
+  /*
+   * Sous 37,5 rem (RESP R11) : une ligne par état, son nom à gauche, l'échantillon à droite, et la variante au-dessus du
+   * groupe. Plus de défilement de côté. Les en-têtes de colonne restent lus (hors de la vue), la case garde son rôle :
+   * elle passe sur toute la largeur et aligne ses deux parties sur la grille (subgrid).
+   */
+  @media (width < 37.5rem) {
+    .atelier-grille {
+      grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+      gap: var(--esp-2) var(--esp-4);
+      overflow-x: visible;
+    }
+    .atelier-grille-tete > * {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .atelier-grille-nom {
+      grid-column: 1 / -1;
+      justify-self: stretch;
+      padding-block-start: var(--esp-3);
+      border-block-start: 1px solid var(--trait);
+    }
+    .atelier-grille-case {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+      align-items: center;
+      justify-items: start;
+    }
+    .atelier-grille-etat {
+      display: block;
+    }
+  }
+  /* La pièce flottante des notifications, posée dans la page : la vraie est fixée au bord de la fenêtre. */
+  .atelier-piece {
+    border: 1px solid var(--trait-2);
+    border-radius: var(--r-flottant);
+    background: var(--surface-1);
+    box-shadow: var(--elev-flottant);
   }
   .atelier-rangee {
     display: flex;

@@ -1,57 +1,67 @@
 /**
- * Messages et états (B-plan 1.4, ARB 2.1, MVT 12 et 16). Un message : filet gauche de 2 px au ton, icône au ton, texte en
- * --texte, aucun fond au repos. Seule une arrivée fraîche (`fresh`) pose `retombe` : le ton à 16 % qui revient au fond en 400 ms.
+ * Messages et états (B-plan 1.4, ARB 2.1, MVT 12 et 16, CD décisions 13, 15 et 25).
+ * Un message s'écrit comme une ligne du journal : filet de tête, marge de 24 px avec une marque du système (carré d'issue,
+ * bouclier du refus, ou icône d'un niveau), un mot de tête en 500 suivi d'un point, puis la phrase. Aucune icône ronde.
+ * Une note n'est pas un message : une phrase en --t-note --texte-2 (classe phrase-note), sans marque ni composant.
+ * Seule une arrivée fraîche (fresh) pose retombe : le ton à 16 % qui revient au fond en 400 ms.
  */
-import { CircleAlert, CircleCheck, Info, RefreshCw, TriangleAlert } from 'lucide-react'
-import { useMemo, useState, type ComponentPropsWithoutRef, type ReactNode } from 'react'
-import type { Ton } from '@/lib/tons.ts'
+import { RefreshCw } from 'lucide-react'
+import { useState, type ComponentPropsWithoutRef, type ReactNode } from 'react'
+import type { CatalogLevel } from '@shared/types.ts'
+import { TON_DE_L_ISSUE, TON_DU_NIVEAU, type IssueKind } from '@/lib/tons.ts'
 import { cx } from '@/lib/format.ts'
 import { Flame } from './brand.tsx'
-import { Button } from './Button.tsx'
+import { Button, ButtonLink } from './Button.tsx'
+import { MarqueIssue, NIVEAUX } from './Status.tsx'
 
 export { Busy } from './Button.tsx'
 
-const ICONES = { sur: CircleCheck, attention: TriangleAlert, danger: CircleAlert, eteint: Info, note: Info } as const
+/**
+ * La marque et le mot de tête. Une issue : son carré (ou le bouclier), et un mot que la page écrit (« Conforme »). Un niveau :
+ * son icône, et son mot à lui (« Sensible »), dans sa couleur. Le point qui suit le mot est posé par le composant.
+ */
+export type TeteDuMessage = { issue: IssueKind; word: string; level?: undefined } | { level: CatalogLevel; issue?: undefined; word?: undefined }
 
-interface MessageProps extends Omit<ComponentPropsWithoutRef<'div'>, 'title'> {
-  tone?: Ton | 'note'
-  title?: ReactNode
-  action?: ReactNode
-  /** Arrivée qui demande l'attention (refus, erreur) : `retombe` une fois. Jamais à la relecture ni au rafraîchissement. */
-  fresh?: boolean
-  /** Icône propre au message, à la place de celle du ton : le refus a la sienne, la même partout (ARB 15). */
-  icon?: ReactNode
-  children?: ReactNode
-}
+type MessageProps = Omit<ComponentPropsWithoutRef<'div'>, 'title' | 'children'> &
+  TeteDuMessage & {
+    /** La phrase, sur la ligne du mot quand elle tient. */
+    children: ReactNode
+    action?: ReactNode
+    /** Arrivée qui demande l'attention (refus, erreur) : retombe une fois. Jamais à la relecture ni au rafraîchissement. */
+    fresh?: boolean
+  }
 
-export function Message({ tone = 'note', title, action, fresh = false, icon, children, className, ...rest }: MessageProps) {
+export function Message({ issue, level, word, action, fresh = false, children, className, ...rest }: MessageProps) {
   const [frais, setFrais] = useState(fresh)
-  const Icone = ICONES[tone]
+  const niveau = level ? NIVEAUX[level] : null
   return (
     <div
       className={cx('message', className)}
-      data-ton={tone === 'note' ? undefined : tone}
+      data-ton={issue ? TON_DE_L_ISSUE[issue] : level ? TON_DU_NIVEAU[level] : undefined}
+      data-niveau={level}
       data-frais={frais ? '' : undefined}
       onAnimationEnd={(e) => {
         if (e.target === e.currentTarget) setFrais(false)
       }}
       {...rest}
     >
-      {icon ? <span className="message-icone">{icon}</span> : <Icone className="message-icone" aria-hidden="true" />}
-      <div className="message-texte">
-        {title ? <p className="message-titre">{title}</p> : null}
-        {children}
-      </div>
+      <span className="message-marge" aria-hidden="true">
+        {niveau ? <niveau.Icone className="message-icone" /> : issue ? <MarqueIssue kind={issue} /> : null}
+      </span>
+      <p className="message-texte">
+        <span className="message-mot">{niveau ? niveau.mot : word}.</span> {children}
+      </p>
       {action ? <div className="message-action">{action}</div> : null}
     </div>
   )
 }
 
-/** Erreur d'un chargement, avec « Réessayer » quand c'est possible. */
+/** Erreur d'un chargement, avec « Réessayer » quand c'est possible. Le mot de tête est celui de l'issue : « Échec. » */
 export function ErrorBlock({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <Message
-      tone="danger"
+      issue="echec"
+      word="Échec"
       role="alert"
       action={
         onRetry ? (
@@ -61,38 +71,53 @@ export function ErrorBlock({ message, onRetry }: { message: string; onRetry?: ()
         ) : null
       }
     >
-      <p>{message}</p>
+      {message}
     </Message>
   )
 }
 
-/** État vide : une phrase alignée à gauche à la place des données, et un lien (ARB V6). Aucune illustration. */
-export function Empty({ children, action }: { children: ReactNode; action?: ReactNode }) {
+/** L'action d'un état vide : un vrai bouton, ou un lien qui en a l'air, avec sa zone d'appui de 44 px au doigt (QA M2, RESP R9). */
+export type ActionDuVide = { label: string; icon?: ReactNode } & ({ href: string; onClick?: undefined } | { onClick(): void; href?: undefined })
+
+/** État vide : une phrase alignée à gauche à la place des données, et son action (ARB V6). Aucune illustration. */
+export function Empty({ children, action }: { children: ReactNode; action?: ActionDuVide }) {
   return (
     <div className="etat-vide">
       <p>{children}</p>
-      {action}
+      {action ? (
+        action.href !== undefined ? (
+          <ButtonLink href={action.href} icon={action.icon}>
+            {action.label}
+          </ButtonLink>
+        ) : (
+          <Button icon={action.icon} onClick={action.onClick}>
+            {action.label}
+          </Button>
+        )
+      ) : null}
     </div>
   )
 }
 
-const VERBES = ['Réflexion', 'Analyse', 'Décryptage', 'Forge', 'Attise les braises', 'Allume le feu', 'Énumération', 'Investigation']
-
 /**
- * Chargement d'une zone : rien pendant --attente (200 ms), puis la flamme de 36 px qui vacille et son libellé.
- * Le délai est une animation CSS (`animation-delay` et `backwards`) : aucune minuterie.
+ * Chargement d'une zone : rien pendant --attente (200 ms), puis la flamme de 36 px qui vacille et ce qui se passe, par un nom
+ * (CD, décision 25) : « Analyse », « Réflexion du modèle », « Énumération des ports ». Aucun verbe tiré au hasard.
+ * Le délai est une animation CSS (animation-delay et backwards) : aucune minuterie.
  */
-export function Loading({ label }: { label?: string }) {
-  const verbe = useMemo(() => VERBES[Math.floor(Math.random() * VERBES.length)] ?? 'Analyse', [])
+export function Loading({ label }: { label: string }) {
   return (
     <span className="attente" role="status">
       <Flame animated className="attente-flamme" />
-      {label ?? `${verbe}…`}
+      {label}
     </span>
   )
 }
 
-/** Squelette : un aplat fixe à la place d'une donnée qui arrive. */
-export function Skeleton({ height = '1rem', width = '100%' }: { height?: number | string; width?: number | string }) {
-  return <span className="squelette" style={{ blockSize: height, inlineSize: width }} aria-hidden="true" />
+/**
+ * Squelette d'une valeur (CD, décision 15) : une barre --surface-2 de la largeur du littéral attendu, en signes de la police de
+ * la valeur (8 pour une heure, 15 pour une adresse IPv4), après --attente. La zone dessine sa structure autour : filets et
+ * rubriques écrites. Une zone qui n'a pas de structure n'a pas de squelette : Loading.
+ */
+export function Skeleton({ signs }: { signs: number }) {
+  return <span className="squelette" style={{ inlineSize: `${signs}ch` }} aria-hidden="true" />
 }

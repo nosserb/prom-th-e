@@ -2,7 +2,7 @@
  * États d'une zone (B-plan 1.4, ARB V6, MVT 12) : vide, chargement, squelette, occupé.
  * Rien n'apparaît avant --attente (200 ms) : un chargement court ne clignote pas.
  */
-/* État vide : une phrase à la place des données, alignée à gauche, et un lien. Aucune illustration. */
+/* État vide : une phrase à la place des données, alignée à gauche, et son action, un bouton ou un lien en bouton. Aucune illustration. */
 .etat-vide {
   display: grid;
   justify-items: start;
@@ -27,19 +27,23 @@
   block-size: auto;
 }
 
-/* Squelette : un aplat fixe, sans balayage. */
+/* Squelette d'une valeur (CD, décision 15) : une barre --surface-2 de la largeur du littéral attendu (largeur posée en ch par le
+   composant), fixe, sans balayage, dans la structure écrite de sa zone. Elle apparaît après --attente, comme la flamme (MVT 4). */
 .squelette {
-  display: block;
+  display: inline-block;
   max-inline-size: 100%;
+  block-size: 1em;
+  vertical-align: middle;
   border-radius: var(--r-controle);
   background: var(--surface-2);
+  animation: apparait var(--duree-2) linear var(--attente) backwards;
 }
 
 /* Occupé (CD, décision 11) : à la place de l'icône d'un bouton, un carré de 8 cellules (16 px) en 2 × 2 cases de 3 cellules
    séparées de 2 : une pleine en currentColor, trois à 35 %. Le carré tourne d'un quart toutes les 120 ms (pas, 480 ms,
    steps(4)) : la case pleine avance, les trois autres restent en place. La largeur du bouton ne change pas.
-   Sous mouvement réduit, la variante (la case pleine en place, l'indicateur de 1 à 0,35 toutes les 600 ms) attend F4 :
-   le coupe-circuit de l'héritage l'emporte tant que base.css est chargé. */
+   Sous mouvement réduit, la case pleine reste en place et l'indicateur passe de 1 à 0,35 toutes les 600 ms : la variante
+   est dans socle/mouvement.css, avec le coupe-circuit qu'elle doit battre. */
 .occupe {
   --occupe-pale: color-mix(in srgb, currentColor 35%, transparent);
   position: relative;

@@ -1,12 +1,15 @@
 /*
- * Notifications (B-plan 1.4, MVT 9). Pile ancrée en bas, la plus ancienne loin du bord : son retrait ne déplace rien.
- * Les erreurs (seconde pile du DOM) restent contre le bord : un succès qui part ne les fait pas sauter.
- * Sous 37,5 rem, la pile passe en haut de la fenêtre.
+ * Notifications (B-plan 1.4, MVT 9, CD décision 14). Une seule pièce flottante (--surface-1, contour --trait-2, --r-flottant,
+ * --elev-flottant), qui n'existe que si elle porte une ligne. Elle empile des lignes de --rangee séparées par un filet --trait :
+ * la marque de l'issue dans la marge de 24 px, le titre en 500, l'objet en --t-donnee --texte-2 coupé par une ellipse, la croix.
+ * Une seconde ligne en --texte-2, seulement pour une erreur qui doit s'expliquer. C'est la queue du journal qui remonte.
+ * Ancrée en bas, la plus ancienne loin du bord : son retrait ne déplace rien. Les erreurs (seconde pile du DOM) restent contre le
+ * bord : un succès qui part ne les fait pas sauter. Sous 37,5 rem, la pièce passe en haut de la fenêtre et tout se retourne.
  * Rien ne recouvre une fenêtre modale (B-decisions 13 et 14, N1) : tant qu'elle est ouverte, la pile se replie en une ligne de
  * compte (data-replie), en haut de la fenêtre, et le calque lui laisse sa hauteur (--reserve-notifications, lu par calque.css).
  * Les notifications restent dans le DOM, hors de la vue : une erreur qui arrive est annoncée, et toutes reviennent à la fermeture.
- * Filet gauche de 2 px au ton, comme un message, sur la surface de ce qui flotte. Entrée en --mvt-entree-s, sortie en --duree-1.
- * Attributs lus : data-ton, data-etat (usePresence).
+ * Mouvement : la pièce entre quand elle reçoit sa première ligne et sort avec la dernière, en --duree-1. Une ligne qui s'ajoute
+ * apparaît en fondu, dans la pièce. Attributs lus : data-etat (usePresence), data-replie.
  */
 .notifications {
   position: fixed;
@@ -16,35 +19,49 @@
   display: flex;
   flex-direction: column;
   inline-size: min(23.75rem, 100% - var(--esp-6));
+  border-radius: var(--r-flottant);
+}
+.notifications:has(.notification) {
+  border: 1px solid var(--trait-2);
+  background: var(--surface-1);
+  box-shadow: var(--elev-flottant);
+  animation: entre var(--mvt-entree-s) backwards;
+}
+/* Toutes ses lignes s'en vont : la pièce part avec elles. */
+.notifications:has(.notification):not(:has(.notification:not([data-etat='sortie']))) {
+  pointer-events: none;
+  animation: sort var(--duree-1) linear forwards;
 }
 .notifications-pile {
   display: flex;
   flex-direction: column;
-  gap: var(--esp-2);
 }
 .notifications-pile:not(:empty) + .notifications-pile:not(:empty) {
-  margin-block-start: var(--esp-2);
+  border-block-start: 1px solid var(--trait);
 }
 
 /* En haut (sous 37,5 rem) : tout se retourne, le bord est en haut. Les erreurs contre lui, la plus ancienne de chaque pile au
-   plus loin. */
+   plus loin. Le filet passe donc sous la ligne qui vient après dans le DOM. 100vw : la pièce reste dans l'écran même si la page
+   déborde (RESP R4). */
 @media (width < 37.5rem) {
   .notifications {
     inset-block: var(--esp-4) auto;
     flex-direction: column-reverse;
+    max-inline-size: calc(100vw - var(--esp-6));
   }
   .notifications-pile {
     flex-direction: column-reverse;
   }
   .notifications-pile:not(:empty) + .notifications-pile:not(:empty) {
-    margin-block: 0 var(--esp-2);
+    border-block-start: 0;
+    border-block-end: 1px solid var(--trait);
   }
 }
 
-/* Repliée (une fenêtre modale est ouverte) : une ligne en haut de la fenêtre, à toute largeur. La hauteur réservée est celle de
-   la ligne et de ses deux marges : le calque commence sous elle, il ne passe jamais dessous. */
+/* Repliée (une fenêtre modale est ouverte) : la pièce ne porte que la ligne de compte, en haut de la fenêtre. La hauteur réservée
+   est celle de la ligne, de son contour et de deux marges : le calque commence sous elle, il ne passe jamais dessous. */
 :root:has(.notifications[data-replie]) {
-  --reserve-notifications: calc(var(--rangee) + var(--esp-2) * 2);
+  --reserve-notifications: calc(var(--rangee) + 2px + var(--esp-2) * 2);
 }
 .notifications[data-replie] {
   inset-block: var(--esp-2) auto;
@@ -62,68 +79,74 @@
   white-space: nowrap;
 }
 .notifications-compte {
-  display: flex;
+  display: grid;
+  grid-template-columns: var(--esp-5) minmax(0, 1fr);
   align-items: center;
-  gap: var(--esp-3);
   block-size: var(--rangee);
-  padding: 0 var(--esp-4);
-  border: 1px solid var(--trait-2);
-  border-inline-start: 2px solid var(--ton-trait, var(--trait-2));
-  border-radius: var(--r-flottant);
-  background: var(--surface-1);
-  box-shadow: var(--elev-flottant);
+  margin: 0;
+  padding-inline: var(--esp-1) var(--esp-4);
   font: var(--t-interface);
   font-weight: var(--graisse-moyenne);
   color: var(--texte);
 }
-.notifications-compte > .notification-icone {
-  margin-block-start: 0;
-}
 .notifications-compte-texte {
-  min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .notification {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--esp-3);
-  padding: var(--esp-3) var(--esp-2) var(--esp-3) var(--esp-4);
-  border: 1px solid var(--trait-2);
-  border-inline-start: 2px solid var(--ton-trait, var(--trait-2));
-  border-radius: var(--r-flottant);
-  background: var(--surface-1);
-  box-shadow: var(--elev-flottant);
-  animation: entre var(--mvt-entree-s) backwards;
+  display: grid;
+  grid-template-columns: var(--esp-5) minmax(0, 1fr) auto;
+  /* La ligne fait --rangee. La seconde ligne d'une erreur s'ajoute dessous sans l'étirer. */
+  grid-template-rows: minmax(var(--rangee), auto);
+  align-items: center;
+  padding-inline-start: var(--esp-1);
+  animation: apparait var(--mvt-entree-s) backwards;
+}
+.notification + .notification {
+  border-block-start: 1px solid var(--trait);
+}
+@media (width < 37.5rem) {
+  .notification + .notification {
+    border-block-start: 0;
+    border-block-end: 1px solid var(--trait);
+  }
 }
 .notification[data-etat='sortie'] {
   pointer-events: none;
   animation: sort var(--duree-1) linear forwards;
 }
-.notification-icone {
-  flex: none;
-  inline-size: var(--ico-m);
-  block-size: var(--ico-m);
-  margin-block-start: 2px;
-  color: var(--ton-texte, var(--texte-2));
-  stroke-width: var(--ico-trait);
-}
-.notification-icone > * {
-  vector-effect: non-scaling-stroke;
-}
 .notification-texte {
+  display: flex;
+  align-items: baseline;
+  gap: var(--esp-2);
+  min-inline-size: 0;
+  margin: 0;
+  font: var(--t-interface);
+  color: var(--texte);
+  white-space: nowrap;
+}
+.notification-mot {
+  flex: none;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: var(--graisse-moyenne);
+}
+.notification-objet {
   flex: 1;
   min-inline-size: 0;
-  padding-block-start: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: var(--t-donnee);
+  color: var(--texte-2);
 }
-.notification-titre {
-  font: var(--t-interface);
-  font-weight: var(--graisse-moyenne);
-  color: var(--texte);
-}
+/* La seconde ligne d'une erreur, sous le titre, jusqu'au bord. */
 .notification-corps {
+  grid-column: 2 / -1;
+  margin: 0;
+  padding: 0 var(--esp-3) var(--esp-2) 0;
   font: var(--t-note);
   color: var(--texte-2);
 }

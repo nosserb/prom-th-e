@@ -5,6 +5,8 @@
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Flame } from '@/components/brand.tsx'
+import { Ps } from '@/components/Code.tsx'
+import { Table, type Colonne } from '@/components/Table.tsx'
 import { analyserCouleur, contraste, hexa, superposer, type Rgba } from '@/lib/contraste.ts'
 import Primitives from './Primitives.tsx'
 import '@/styles/atelier.css'
@@ -46,7 +48,17 @@ const GRAVITE = [
 ]
 const APLATS = ['--ambre', '--feu', '--danger', '--or']
 // Jeton et classe de la coloration (lib/psHighlight.ts) : l'échantillon porte la vraie classe, il montre ce que la page peint.
-const CODE: [string, string][] = [['--code-commande', 'cmd'], ['--code-parametre', 'param'], ['--code-chaine', 'str'], ['--code-variable', 'var'], ['--code-nombre', 'num'], ['--code-operateur', 'op'], ['--code-commentaire', 'com'], ['--code-mot', 'mot'], ['--code-type', 'type']]
+const CODE: [string, string, string][] = [
+  ['--code-commande', 'cmd', 'Get-Date'],
+  ['--code-parametre', 'param', '-Format'],
+  ['--code-chaine', 'str', "'o'"],
+  ['--code-variable', 'var', '$total'],
+  ['--code-nombre', 'num', '1024'],
+  ['--code-operateur', 'op', '|'],
+  ['--code-commentaire', 'com', '# Ports ouverts'],
+  ['--code-mot', 'mot', 'foreach'],
+  ['--code-type', 'type', '[int]'],
+]
 const SERIES = ['--serie-1', '--serie-2']
 const TONS = [
   { ton: 'sur', mot: 'Lecture', niveau: '--niveau-lecture' },
@@ -124,8 +136,8 @@ function lire(sonde: HTMLElement, exemples: Map<string, HTMLElement>): Lecture {
 }
 
 function Verdict({ ok }: { ok: boolean | null }) {
-  if (ok === null) return <td className="atelier-verdict">décoratif</td>
-  return <td className={ok ? 'atelier-verdict' : 'atelier-verdict atelier-echec'}>{ok ? 'ok' : 'ECHEC'}</td>
+  if (ok === null) return <span className="atelier-verdict">décoratif</span>
+  return <span className={ok ? 'atelier-verdict' : 'atelier-verdict atelier-echec'}>{ok ? 'ok' : 'ECHEC'}</span>
 }
 
 function Partie({ id, titre, children }: { id: string; titre: string; children: ReactNode }) {
@@ -137,57 +149,73 @@ function Partie({ id, titre, children }: { id: string; titre: string; children: 
   )
 }
 
-/** Un tableau large défile dans son cadre, pas la page (RESP R3). La zone se prend au clavier et porte le nom du tableau. */
-function Defile({ nom, children }: { nom: string; children: ReactNode }) {
+/** Un tableau de l'atelier : le relevé de la console (Table), titré au-dessus. Il s'empile en blocs sous 44 rem de conteneur. */
+function Releve<T>({ titre, colonnes, lignes, cle }: { titre: string; colonnes: Colonne<T>[]; lignes: T[]; cle(l: T): string }) {
   return (
-    <div className="atelier-defile" role="region" aria-label={nom} tabIndex={0}>
-      {children}
-    </div>
+    <>
+      <h3 className="t-titre-3 atelier-sous-titre">{titre}</h3>
+      <Table caption={titre} columns={colonnes} rows={lignes} rowKey={cle} stack="44" />
+    </>
   )
+}
+
+/** Le nom d'un jeton et son emploi, l'un sous l'autre. */
+function Jeton({ jeton, emploi }: { jeton: string; emploi?: string }) {
+  return (
+    <span className="atelier-jeton">
+      <span className="t-donnee">{jeton}</span>
+      {emploi ? <span className="atelier-emploi t-note">{emploi}</span> : null}
+    </span>
+  )
+}
+
+/** Une case peinte : le nombre écrit dans la teinte, sur le fond. Les couleurs sont des jetons, lus par var(). */
+function Case({ fond, teinte, children }: { fond: string; teinte?: string; children: ReactNode }) {
+  return (
+    <span className="atelier-case t-donnee" style={{ background: `var(${fond})`, color: teinte ? `var(${teinte})` : undefined }}>
+      {children}
+    </span>
+  )
+}
+
+interface LigneSurFonds {
+  t: Teinte & { seuil?: number }
+  valeur: string
+  rapports: number[]
+  mini: number
+  ok: boolean | null
 }
 
 /** Une ligne par teinte, une case par fond : le nombre est écrit dans la teinte, sur le fond. */
 function TableSurFonds({ titre, teintes, seuil, c }: { titre: string; teintes: (Teinte & { seuil?: number })[]; seuil: number | null; c: Map<string, Rgba> }) {
-  return (
-    <Defile nom={titre}>
-    <table className="atelier-table">
-      <caption className="t-titre-3">{titre}</caption>
-      <thead className="t-etiquette">
-        <tr>
-          <th scope="col">Jeton</th>
-          <th scope="col">Valeur</th>
-          {FONDS.map((f) => <th key={f.jeton} scope="col">{f.jeton.slice(2)}</th>)}
-          <th scope="col">Mini</th>
-          <th scope="col">Verdict</th>
-        </tr>
-      </thead>
-      <tbody>
-        {teintes.map((t) => {
-          const teinte = c.get(t.jeton)
-          const rapports = FONDS.map((f) => {
-            const fond = c.get(f.jeton)
-            return teinte && fond ? contraste(teinte, fond) : 0
-          })
-          const mini = Math.min(...rapports)
-          const s = t.seuil ?? seuil
-          return (
-            <tr key={t.jeton}>
-              <th scope="row"><span className="t-donnee">{t.jeton}</span><span className="atelier-emploi t-note">{t.emploi}</span></th>
-              <td className="t-donnee">{teinte ? hexa(teinte) : '?'}</td>
-              {FONDS.map((f, i) => (
-                <td key={f.jeton} className="atelier-case t-donnee" style={{ background: `var(${f.jeton})`, color: `var(${t.jeton})` }}>
-                  {deux.format(rapports[i] ?? 0)}
-                </td>
-              ))}
-              <td className="t-donnee">{deux.format(mini)}</td>
-              <Verdict ok={s === null ? null : mini >= s} />
-            </tr>
-          )
-        })}
-      </tbody>
-    </table>
-    </Defile>
-  )
+  const lignes: LigneSurFonds[] = teintes.map((t) => {
+    const teinte = c.get(t.jeton)
+    const rapports = FONDS.map((f) => {
+      const fond = c.get(f.jeton)
+      return teinte && fond ? contraste(teinte, fond) : 0
+    })
+    const mini = Math.min(...rapports)
+    const s = t.seuil ?? seuil
+    return { t, valeur: teinte ? hexa(teinte) : '?', rapports, mini, ok: s === null ? null : mini >= s }
+  })
+  const colonnes: Colonne<LigneSurFonds>[] = [
+    { key: 'jeton', label: 'Jeton', render: (l) => <Jeton jeton={l.t.jeton} emploi={l.t.emploi} /> },
+    { key: 'valeur', label: 'Valeur', render: (l) => <span className="t-donnee">{l.valeur}</span> },
+    ...FONDS.map(
+      (f, i): Colonne<LigneSurFonds> => ({
+        key: f.jeton,
+        label: f.jeton.slice(2),
+        render: (l) => (
+          <Case fond={f.jeton} teinte={l.t.jeton}>
+            {deux.format(l.rapports[i] ?? 0)}
+          </Case>
+        ),
+      }),
+    ),
+    { key: 'mini', label: 'Mini', render: (l) => <span className="t-donnee">{deux.format(l.mini)}</span> },
+    { key: 'verdict', label: 'Verdict', render: (l) => <Verdict ok={l.ok} /> },
+  ]
+  return <Releve titre={titre} colonnes={colonnes} lignes={lignes} cle={(l) => l.t.jeton} />
 }
 
 function Couleurs({ m }: { m: Lecture }) {
@@ -222,129 +250,106 @@ function Couleurs({ m }: { m: Lecture }) {
       <TableSurFonds titre="Traits, seuil 3 pour le contour d’un contrôle" teintes={TRAITS} seuil={null} c={c} />
       <TableSurFonds titre="Anneau de focus, seuil 3" teintes={[{ jeton: '--anneau', emploi: '2 px, décalé de 2 px' }]} seuil={3} c={c} />
 
-      <Defile nom="Gravité : segment et nombre">
-      <table className="atelier-table">
-        <caption className="t-titre-3">Gravité : segment sur surface 1 (seuil 3), nombre dans le segment (seuil 4,5)</caption>
-        <thead className="t-etiquette">
-          <tr>
-            <th scope="col">Cran</th>
-            <th scope="col">Valeur</th>
-            <th scope="col">Sur surface 1</th>
-            <th scope="col">Sur surface 2</th>
-            <th scope="col">Nombre</th>
-            <th scope="col">Écart avec le précédent</th>
-            <th scope="col">Verdict</th>
-          </tr>
-        </thead>
-        <tbody>
-          {GRAVITE.map((g, i) => {
-            const s1 = ratio(g.jeton, '--surface-1')
-            const nombre = ratio(g.nombre, g.jeton)
-            const precedent = GRAVITE[i - 1]
-            return (
-              <tr key={g.jeton}>
-                <th scope="row"><span className="t-donnee">{g.jeton}</span><span className="atelier-emploi t-note">{g.nom}</span></th>
-                <td className="t-donnee">{c.get(g.jeton) ? hexa(c.get(g.jeton)!) : '?'}</td>
-                <td className="t-donnee">{deux.format(s1)}</td>
-                <td className="t-donnee">{deux.format(ratio(g.jeton, '--surface-2'))}</td>
-                <td className="atelier-case t-donnee" style={{ background: `var(${g.jeton})`, color: `var(${g.nombre})` }}>{deux.format(nombre)}</td>
-                <td className="t-donnee">{precedent ? deux.format(ratio(g.jeton, precedent.jeton)) : ''}</td>
-                <Verdict ok={s1 >= 3 && nombre >= 4.5} />
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-      </Defile>
+      <Releve
+        titre="Gravité : segment sur surface 1 (seuil 3), nombre dans le segment (seuil 4,5)"
+        lignes={GRAVITE.map((g, i) => ({ g, precedent: GRAVITE[i - 1] }))}
+        cle={(l) => l.g.jeton}
+        colonnes={[
+          { key: 'cran', label: 'Cran', render: (l) => <Jeton jeton={l.g.jeton} emploi={l.g.nom} /> },
+          { key: 'valeur', label: 'Valeur', render: (l) => <span className="t-donnee">{c.get(l.g.jeton) ? hexa(c.get(l.g.jeton)!) : '?'}</span> },
+          { key: 's1', label: 'Sur surface 1', render: (l) => <span className="t-donnee">{deux.format(ratio(l.g.jeton, '--surface-1'))}</span> },
+          { key: 's2', label: 'Sur surface 2', render: (l) => <span className="t-donnee">{deux.format(ratio(l.g.jeton, '--surface-2'))}</span> },
+          {
+            key: 'nombre',
+            label: 'Nombre',
+            render: (l) => (
+              <Case fond={l.g.jeton} teinte={l.g.nombre}>
+                {deux.format(ratio(l.g.nombre, l.g.jeton))}
+              </Case>
+            ),
+          },
+          { key: 'ecart', label: 'Écart avec le précédent', render: (l) => <span className="t-donnee">{l.precedent ? deux.format(ratio(l.g.jeton, l.precedent.jeton)) : ''}</span> },
+          { key: 'verdict', label: 'Verdict', render: (l) => <Verdict ok={ratio(l.g.jeton, '--surface-1') >= 3 && ratio(l.g.nombre, l.g.jeton) >= 4.5} /> },
+        ]}
+      />
 
-      <Defile nom="Aplats, voile, sélection, séries">
-      <table className="atelier-table">
-        <caption className="t-titre-3">Aplats, voile, sélection, séries</caption>
-        <thead className="t-etiquette">
-          <tr>
-            <th scope="col">Cas</th>
-            <th scope="col">Échantillon</th>
-            <th scope="col">Rapport</th>
-            <th scope="col">Exigé</th>
-            <th scope="col">Verdict</th>
-          </tr>
-        </thead>
-        <tbody>
-          {APLATS.map((a) => {
+      <Releve
+        titre="Aplats, voile, sélection, séries"
+        cle={(l) => l.cas}
+        lignes={[
+          ...APLATS.map((a) => {
             const r = ratio('--encre', a)
-            return (
-              <tr key={a}>
-                <th scope="row" className="t-donnee">--encre sur {a}</th>
-                <td className="atelier-case t-donnee" style={{ background: `var(${a})`, color: 'var(--encre)' }}>Exécuter</td>
-                <td className="t-donnee">{deux.format(r)}</td>
-                <td className="t-donnee">4,5 au moins</td>
-                <Verdict ok={r >= 4.5} />
-              </tr>
-            )
-          })}
-          <tr>
-            <th scope="row" className="t-donnee">--texte à travers --voile</th>
-            <td className="atelier-case t-donnee atelier-voile">
-              <span className="atelier-voile-texte">Texte sous le dialogue</span>
-              <span className="atelier-voile-calque" aria-hidden="true" />
-            </td>
-            <td className="t-donnee">{deux.format(voileRapport)}</td>
-            <td className="t-donnee">moins de 3</td>
-            <Verdict ok={voileRapport < 3} />
-          </tr>
-          <tr>
-            <th scope="row" className="t-donnee">::selection</th>
-            <td className="atelier-case t-donnee atelier-selection">{m.selection ? hexa(m.selection) : '?'}</td>
-            <td className="t-donnee">{deux.format(selection)}</td>
-            <td className="t-donnee">4,5 au moins</td>
-            <Verdict ok={selection >= 4.5} />
-          </tr>
-          {SERIES.map((s) => {
-            const r = ratio(s, '--surface-1')
-            return (
-              <tr key={s}>
-                <th scope="row" className="t-donnee">{s} sur --surface-1</th>
-                <td className="atelier-case" style={{ background: 'var(--surface-1)' }}><span className="atelier-barre" style={{ background: `var(${s})` }} /></td>
-                <td className="t-donnee">{deux.format(r)}</td>
-                <td className="t-donnee">3 au moins</td>
-                <Verdict ok={r >= 3} />
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-      </Defile>
+            return {
+              cas: `--encre sur ${a}`,
+              echantillon: (
+                <Case fond={a} teinte="--encre">
+                  Exécuter
+                </Case>
+              ),
+              rapport: r,
+              exige: '4,5 au moins',
+              ok: r >= 4.5,
+            }
+          }),
+          {
+            cas: '--texte à travers --voile',
+            echantillon: (
+              <span className="atelier-case t-donnee atelier-voile">
+                <span className="atelier-voile-texte">Texte sous le dialogue</span>
+                <span className="atelier-voile-calque" aria-hidden="true" />
+              </span>
+            ),
+            rapport: voileRapport,
+            exige: 'moins de 3',
+            ok: voileRapport < 3,
+          },
+          {
+            cas: '::selection',
+            echantillon: <span className="atelier-case t-donnee atelier-selection">{m.selection ? hexa(m.selection) : '?'}</span>,
+            rapport: selection,
+            exige: '4,5 au moins',
+            ok: selection >= 4.5,
+          },
+          ...SERIES.map((sr) => {
+            const r = ratio(sr, '--surface-1')
+            return {
+              cas: `${sr} sur --surface-1`,
+              echantillon: (
+                <Case fond="--surface-1">
+                  <span className="atelier-barre" style={{ background: `var(${sr})` }} />
+                </Case>
+              ),
+              rapport: r,
+              exige: '3 au moins',
+              ok: r >= 3,
+            }
+          }),
+        ]}
+        colonnes={[
+          { key: 'cas', label: 'Cas', render: (l) => <span className="t-donnee">{l.cas}</span> },
+          { key: 'echantillon', label: 'Échantillon', render: (l) => l.echantillon },
+          { key: 'rapport', label: 'Rapport', render: (l) => <span className="t-donnee">{deux.format(l.rapport)}</span> },
+          { key: 'exige', label: 'Exigé', render: (l) => <span className="t-donnee">{l.exige}</span> },
+          { key: 'verdict', label: 'Verdict', render: (l) => <Verdict ok={l.ok} /> },
+        ]}
+      />
 
-      <Defile nom="Coloration PowerShell sur le fond creux">
-      <table className="atelier-table">
-        <caption className="t-titre-3">Coloration PowerShell sur le fond creux, seuil 4,5 (valeurs de l’héritage, sauf le commentaire)</caption>
-        <thead className="t-etiquette">
-          <tr>
-            <th scope="col">Jeton</th>
-            <th scope="col">Échantillon</th>
-            <th scope="col">Rapport</th>
-            <th scope="col">Verdict</th>
-          </tr>
-        </thead>
-        <tbody>
-          {CODE.map(([j, classe]) => {
-            const r = ratio(j, '--creux')
-            return (
-              <tr key={j}>
-                <th scope="row" className="t-donnee">{j}</th>
-                <td className="atelier-case" style={{ background: 'var(--creux)' }}>
-                  <span className="ps">
-                    <span className={`k-${classe}`}>Get-Date -Format o</span>
-                  </span>
-                </td>
-                <td className="t-donnee">{deux.format(r)}</td>
-                <Verdict ok={r >= 4.5} />
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-      </Defile>
+      <Releve
+        titre="Coloration PowerShell sur le fond creux, seuil 4,5 (valeurs de l’héritage, sauf le commentaire)"
+        lignes={CODE}
+        cle={([j]) => j}
+        colonnes={[
+          { key: 'jeton', label: 'Jeton', render: ([j]) => <span className="t-donnee">{j}</span> },
+          {
+            key: 'echantillon',
+            label: 'Échantillon',
+            // Un exemple de chaque sorte, coloré par Ps comme dans un bloc : la classe k-* que les tests lisent.
+            render: ([, , exemple]) => <Ps as="bloc" code={exemple} />,
+          },
+          { key: 'rapport', label: 'Rapport', render: ([j]) => <span className="t-donnee">{deux.format(ratio(j, '--creux'))}</span> },
+          { key: 'verdict', label: 'Verdict', render: ([j]) => <Verdict ok={ratio(j, '--creux') >= 4.5} /> },
+        ]}
+      />
 
       <h3 className="t-titre-3 atelier-sous-titre">Tons et niveaux</h3>
       <ul className="atelier-tons">
@@ -429,7 +434,7 @@ function Echelles({ m }: { m: Lecture }) {
       <h3 className="t-titre-3 atelier-sous-titre">Rayons et élévation</h3>
       <ul className="atelier-liste">
         {RAYONS.map((j) => (
-          <Ligne key={j} jeton={j} valeur={l(j)}><span className="atelier-rayon" style={{ borderRadius: `var(${j})` }} /></Ligne>
+          <Ligne key={j} jeton={j} valeur={l(j)}><span className="atelier-rayon" data-rayon={j} /></Ligne>
         ))}
         <Ligne jeton="--elev-flottant" valeur={m.brut.get('--elev-flottant') ?? ''}><span className="atelier-flottant" /></Ligne>
       </ul>
@@ -474,8 +479,8 @@ export default function Atelier() {
   return (
     <main className="atelier t-interface">
       <header className="atelier-tete">
-        <p className="t-etiquette atelier-emploi">Page interne, en développement seulement</p>
         <h1 className="t-titre-2">Atelier des jetons</h1>
+        <p className="phrase-note">Page interne, servie en développement seulement.</p>
         <p className="t-interface atelier-emploi">
           Étape F3 : couleurs, styles de texte, échelles, puis chaque primitive dans chaque état. Axe optique à la racine : {m?.brut.get('--opsz') ?? '?'}.
         </p>

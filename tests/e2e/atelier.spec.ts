@@ -1,8 +1,10 @@
 /**
  * Parcours de l'atelier des jetons (corrections avant le gel, C-arbitrage-atelier.md partie 2) : ce que jsdom ne sait pas mesurer.
  * Point 8 : `Segmented` se replie selon la place disponible, sans osciller. Point 6 : aucune notification ne recouvre les boutons
- * d'une confirmation. Point 7 : à 320 × 256 (zoom 400 %), les deux boutons restent atteignables.
- * Serveur de développement à part (4398, sans API) : les dialogues de l'atelier ne lancent rien.
+ * d'une confirmation. Point 7 : à 320 × 256 (zoom 400 %), les deux boutons restent atteignables. F4 (QA, recette F3) : l'armement
+ * de la confirmation d'une commande dans un vrai navigateur, et l'atelier sans débordement à 320 px.
+ * Serveur de développement à part (4398, sans API) : les dialogues de l'atelier ne lancent rien. Une confirmation y ferme le
+ * dialogue, c'est tout.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
@@ -112,7 +114,7 @@ async function libre(bouton: Locator): Promise<{ touche: boolean; chevauche: str
   return bouton.evaluate((el) => {
     const r = el.getBoundingClientRect()
     const ici = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
-    const chevauche = [...document.querySelectorAll('.notifications:not([data-replie]) .notification, .notifications-compte')]
+    const chevauche = [...document.querySelectorAll('.notifications:not([data-replie]) .notification, .notifications .notifications-compte')]
       .filter((n) => {
         const b = n.getBoundingClientRect()
         return b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top
@@ -135,9 +137,9 @@ for (const [width, height] of [
     for (const nom of ['Notification d’erreur', 'Notification de succès', 'Notification d’information']) await page.getByRole('button', { name: nom }).click()
     await expect(page.locator('[data-notifications] .notification')).toHaveCount(3)
 
-    for (const scene of ['Confirmation ancrée en bas', 'Confirmation sensible']) {
+    for (const scene of ['Lecture tapée par toi', 'Lecture proposée par le modèle', 'Confirmation sensible']) {
       await page.getByRole('button', { name: scene }).click()
-      const dialog = page.getByRole('dialog', { name: 'Exécuter cette commande ?' })
+      const dialog = page.getByRole('alertdialog', { name: 'Exécuter cette commande ?' })
       await expect(dialog).toBeVisible()
       await expect(page.locator('.calque-voile')).toHaveAttribute('data-etat', 'ouvert')
       if (scene === 'Confirmation sensible') await dialog.getByRole('checkbox').check()
@@ -197,18 +199,18 @@ for (const [width, height] of [
       const erreurs = page.locator('.notifications [role="alert"] .notification')
       await expect(erreurs).toHaveCount(n)
 
-      await page.getByRole('button', { name: 'Confirmation ancrée en bas' }).click()
-      const dialog = page.getByRole('dialog', { name: 'Exécuter cette commande ?' })
+      await page.getByRole('button', { name: 'Lecture tapée par toi' }).click()
+      const dialog = page.getByRole('alertdialog', { name: 'Exécuter cette commande ?' })
       await expect(page.locator('.calque-voile')).toHaveAttribute('data-etat', 'ouvert')
       await expect(dialog.getByRole('button', { name: 'Exécuter', exact: true })).toBeFocused()
       // La pile repliée tient en une ligne, qui dit combien d'erreurs attendent.
-      await expect(page.locator('.notifications-compte')).toHaveText(`${n} erreurs en attente`)
-      await expect(page.locator('.notifications-compte')).toBeInViewport({ ratio: 1 })
+      await expect(page.locator('.notifications .notifications-compte')).toHaveText(`${n} erreurs en attente`)
+      await expect(page.locator('.notifications .notifications-compte')).toBeInViewport({ ratio: 1 })
 
       const cibles: [string, Locator][] = [
         ['titre', dialog.getByRole('heading', { name: 'Exécuter cette commande ?' })],
         ['commande', dialog.locator('pre[data-commande]')],
-        ['niveau et phrase', dialog.locator('p:has(> .niveau)')],
+        ['niveau et phrase', dialog.locator('.confirmation-niveau')],
         ['Exécuter', dialog.getByRole('button', { name: 'Exécuter', exact: true })],
         ['Annuler', dialog.getByRole('button', { name: 'Annuler', exact: true })],
       ]
@@ -230,7 +232,7 @@ for (const [width, height] of [
       // À la fermeture, les n erreurs reviennent, visibles, chacune avec sa croix.
       await page.keyboard.press('Escape')
       await expect(dialog).toBeHidden()
-      await expect(page.locator('.notifications-compte')).toHaveCount(0)
+      await expect(page.locator('.notifications .notifications-compte')).toHaveCount(0)
       await expect(erreurs).toHaveCount(n)
       for (let i = 0; i < n; i++) await expect(erreurs.nth(i).getByRole('button', { name: 'Fermer la notification' })).toBeVisible()
       expect(problems).toEqual([])
@@ -243,9 +245,9 @@ test('hauteur sous 30 rem : à 320 × 256, les deux boutons d’une confirmation
   await page.setViewportSize({ width: 320, height: 256 })
   await ouvrirAtelier(page)
 
-  for (const scene of ['Confirmation ancrée en bas', 'Confirmation sensible']) {
+  for (const scene of ['Lecture tapée par toi', 'Confirmation sensible']) {
     await page.getByRole('button', { name: scene }).click()
-    const dialog = page.getByRole('dialog', { name: 'Exécuter cette commande ?' })
+    const dialog = page.getByRole('alertdialog', { name: 'Exécuter cette commande ?' })
     await expect(dialog).toBeVisible()
     await expect(page.locator('.calque-voile')).toHaveAttribute('data-etat', 'ouvert')
     // Un seul défilement, celui du panneau, à la hauteur de la fenêtre. Pas de linteau.
@@ -279,5 +281,129 @@ test('hauteur sous 30 rem : à 320 × 256, les deux boutons d’une confirmation
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
   }
+  expect(problems).toEqual([])
+})
+
+/** Relevé posé dans la page : l'ouverture du dialogue, son armement, le début de sa fermeture, chaque Entrée. En ms de la page. */
+interface Releve {
+  ouvert: number[]
+  arme: number[]
+  ferme: number[]
+  entree: { t: number; repeat: boolean }[]
+}
+
+async function poserReleve(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const r: Releve = { ouvert: [], arme: [], ferme: [], entree: [] }
+    Object.assign(window, { releveArmement: r })
+    let ouvert = false
+    let arme = false
+    const voir = (): void => {
+      const t = performance.now()
+      const d = document.querySelector('#calques [role="alertdialog"]')
+      // Fermé dès que la sortie commence : le voile passe à « sortie », le dialogue reste le temps de l'animation.
+      const la = d !== null && d.closest('.calque-voile')?.getAttribute('data-etat') !== 'sortie'
+      if (la && !ouvert) r.ouvert.push(t)
+      if (!la && ouvert) r.ferme.push(t)
+      ouvert = la
+      const a = la && d?.querySelector('[data-arme]') != null
+      if (a && !arme) r.arme.push(t)
+      arme = a
+    }
+    new MutationObserver(voir).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-arme', 'data-etat'] })
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key === 'Enter') r.entree.push({ t: performance.now(), repeat: e.repeat })
+      },
+      true,
+    )
+  })
+}
+
+const lireReleve = (page: Page): Promise<Releve> => page.evaluate(() => (window as unknown as { releveArmement: Releve }).releveArmement)
+
+/**
+ * L'armement de CommandConfirm dans un vrai navigateur (DEC 9, MVT 1, QA recette F3) : jsdom ne tape pas de vraies touches.
+ * Entrée maintenue sur le déclencheur ouvre le dialogue, sa répétition ne traverse pas « Exécuter ». Une Entrée neuve avant
+ * l'armement ne confirme pas. Le bouton s'arme 240 ms au moins après l'ouverture, et seulement alors Entrée confirme.
+ */
+test('armement de la confirmation : Entrée maintenue ou trop tôt ne confirme pas, rien ne part avant 240 ms', async ({ page }) => {
+  const problems = watch(page)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await ouvrirAtelier(page)
+  await poserReleve(page)
+  const declencheur = page.getByRole('button', { name: 'Lecture tapée par toi' })
+  const dialog = page.getByRole('alertdialog', { name: 'Exécuter cette commande ?' })
+  const executer = dialog.getByRole('button', { name: 'Exécuter', exact: true })
+  const voile = page.locator('.calque-voile')
+
+  // 1. Entrée enfoncée sur le déclencheur, puis maintenue : la répétition du clavier pendant 600 ms.
+  await declencheur.focus()
+  await page.keyboard.down('Enter')
+  await expect(dialog).toBeVisible()
+  await expect(executer).toBeFocused()
+  for (let i = 0; i < 15; i++) {
+    await page.keyboard.down('Enter')
+    await page.waitForTimeout(40)
+  }
+  await page.keyboard.up('Enter')
+  await expect(voile).toHaveAttribute('data-etat', 'ouvert')
+  await expect(executer).toHaveAttribute('data-arme', '')
+  let r = await lireReleve(page)
+  expect(r.entree.filter((e) => e.repeat).length).toBeGreaterThanOrEqual(15)
+  expect(r.ferme).toEqual([])
+  const [ouvert1, arme1] = [r.ouvert[0] ?? Number.NaN, r.arme[0] ?? Number.NaN]
+  expect(arme1 - ouvert1).toBeGreaterThanOrEqual(240)
+  // Armé, une Entrée neuve confirme : l'atelier ferme le dialogue.
+  await page.keyboard.press('Enter')
+  await expect(dialog).toBeHidden()
+  r = await lireReleve(page)
+  expect(r.ferme).toHaveLength(1)
+
+  // 2. Ouvert à la souris, une Entrée neuve aussitôt le focus posé : avant l'armement, elle ne confirme pas.
+  await declencheur.click()
+  await expect(executer).toBeFocused()
+  await page.keyboard.press('Enter')
+  r = await lireReleve(page)
+  const ouvert2 = r.ouvert[1] ?? Number.NaN
+  const tot = r.entree.filter((e) => !e.repeat && e.t > ouvert2)[0]?.t ?? Number.NaN
+  expect(tot - ouvert2, 'l’Entrée doit partir avant l’armement pour que le relevé dise quelque chose').toBeLessThan(240)
+  await expect(executer).toHaveAttribute('data-arme', '')
+  await expect(voile).toHaveAttribute('data-etat', 'ouvert')
+  r = await lireReleve(page)
+  expect(r.ferme).toHaveLength(1)
+  expect((r.arme[1] ?? Number.NaN) - ouvert2).toBeGreaterThanOrEqual(240)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  expect(problems).toEqual([])
+})
+
+/** L'atelier à 320 px (QA, recette F3) : aucune partie ne pousse la page de côté. */
+test('atelier à 320 × 568 : rien ne déborde de la fenêtre', async ({ page }) => {
+  const problems = watch(page)
+  await page.setViewportSize({ width: 320, height: 568 })
+  await ouvrirAtelier(page)
+  await page.evaluate(() => document.fonts.ready)
+  const mesure = await page.evaluate(() => {
+    const largeur = document.documentElement.clientWidth
+    // Dans une boîte qui rogne ou défile (sous body, dont le overflow-x passe à la fenêtre), un dépassement ne pousse rien.
+    const coupe = (el: Element): boolean => {
+      for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) if (getComputedStyle(a).overflowX !== 'visible') return true
+      return false
+    }
+    const fautifs = [...document.querySelectorAll<HTMLElement>('#root *')]
+      .filter((el) => {
+        const r = el.getBoundingClientRect()
+        return r.width > 0 && (r.right > largeur + 0.5 || r.left < -0.5) && getComputedStyle(el).position !== 'fixed' && !coupe(el)
+      })
+      // Seulement les plus hauts : un enfant d'un fautif n'apprend rien de plus.
+      .filter((el, _, tous) => !tous.some((autre) => autre !== el && autre.contains(el)))
+      .slice(0, 8)
+      .map((el) => `${el.tagName.toLowerCase()}.${el.className} ${Math.round(el.getBoundingClientRect().right)}`)
+    return { defile: document.documentElement.scrollWidth, largeur, fautifs }
+  })
+  expect(mesure.fautifs).toEqual([])
+  expect(mesure.defile).toBeLessThanOrEqual(mesure.largeur)
   expect(problems).toEqual([])
 })

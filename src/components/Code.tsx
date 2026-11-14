@@ -19,13 +19,27 @@ interface PsProps {
 const BARRE = '\\'
 
 /**
- * Un chemin plus long que la ligne se coupe après une barre oblique inverse plutôt qu'au milieu d'un nom de dossier.
- * <wbr> n'ajoute aucun caractère : le texte lu, copié ou testé reste la commande telle quelle.
+ * Un chemin plus long que la ligne se coupe après une barre oblique inverse, jamais au milieu d'un nom de dossier (RESP R10) :
+ * chaque segment, avec la barre qui le suit, est dans un span .chemin que code.css tient entier, et un <wbr> suit chaque barre.
+ * Les espaces restent hors des spans. Rien n'ajoute de caractère : le texte lu, copié ou testé reste la commande telle quelle.
  */
 function coupures(texte: string): ReactNode {
   if (!texte.includes(BARRE)) return texte
-  const morceaux = texte.split(BARRE)
-  return morceaux.flatMap((m, i) => (i < morceaux.length - 1 ? [m, BARRE, <wbr key={i} />] : [m]))
+  return texte.split(/(\s+)/).flatMap((mot, i): ReactNode[] => {
+    if (!mot.includes(BARRE)) return mot ? [mot] : []
+    const morceaux = mot.split(BARRE)
+    return morceaux.flatMap((m, j): ReactNode[] => {
+      const dernier = j === morceaux.length - 1
+      const segment = dernier ? m : m + BARRE
+      if (!segment) return []
+      const chemin = (
+        <span key={`${i}-${j}`} className="chemin">
+          {segment}
+        </span>
+      )
+      return dernier ? [chemin] : [chemin, <wbr key={`${i}-${j}-w`} />]
+    })
+  })
 }
 
 export function Ps({ code, as = 'ligne', id, className }: PsProps) {

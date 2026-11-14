@@ -44,6 +44,7 @@
 @import './composants/etats.css' layer(composants);
 @import './composants/marque.css' layer(composants);
 @import './composants/calque.css' layer(composants);
+@import './composants/confirmation.css' layer(composants);
 @import './composants/volet.css' layer(composants);
 @import './composants/notification.css' layer(composants);
 

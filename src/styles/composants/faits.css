@@ -9,8 +9,9 @@
   margin: 0;
   font: var(--t-interface);
 }
+/* Un libellé long n'écrase pas la valeur : sa colonne prend au plus 40 % (RESP R13). */
 .liste-faits[data-disposition='ligne'] {
-  grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr);
+  grid-template-columns: minmax(7rem, min(max-content, 40%)) minmax(0, 1fr);
   column-gap: var(--esp-5);
 }
 .liste-faits[data-disposition='ligne'] .fait {

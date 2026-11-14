@@ -4,10 +4,9 @@
  * et chacun se lit sans la couleur.
  */
 import { Ban, OctagonAlert, ShieldCheck, ShieldX, TriangleAlert } from 'lucide-react'
-import type { ReactNode } from 'react'
 import type { CatalogLevel, Severity } from '@shared/types.ts'
 import { SEVERITY_LABEL } from '@/lib/format.ts'
-import type { IssueKind } from '@/lib/tons.ts'
+import { MOT_DE_L_ISSUE, type IssueKind, type MotDIssue } from '@/lib/tons.ts'
 
 export const NIVEAUX: Record<CatalogLevel, { mot: string; Icone: typeof ShieldCheck }> = {
   read: { mot: 'Lecture', Icone: ShieldCheck },
@@ -31,17 +30,27 @@ export function Level({ level }: { level: CatalogLevel }) {
 const FORME: Record<Exclude<IssueKind, 'refusee'>, 'plein' | 'demi' | 'contour'> = { 'en-cours': 'plein', 'a-toi': 'demi', reussie: 'plein', echec: 'plein', neutre: 'contour' }
 
 /**
- * Issue d'une opération : une marque dans une marge de 24 px, puis le mot (« code 0 », « Écartée par toi »…), que la page écrit.
- * La marque porte la couleur, le mot reste en texte principal (CD, décision 4). La marque est le carré, sauf pour « Refusée » :
- * le bouclier barré, en rouge, à sa place. « En cours » clignote sur l'horloge du feu.
+ * La marque d'une issue dans sa marge de 24 px : le carré, ou pour « Refusée » le bouclier barré, en rouge. Elle porte la
+ * couleur. Seule, elle sert aux messages et aux notifications, qui s'écrivent comme une ligne du journal (CD, décisions 13 et 14).
  */
-export function Issue({ kind, children }: { kind: IssueKind; children: ReactNode }) {
+export function MarqueIssue({ kind }: { kind: IssueKind }) {
+  return (
+    <span className="marge-etat" data-issue={kind} aria-hidden="true">
+      {kind === 'refusee' ? <ShieldX className="issue-icone" /> : <Carre forme={FORME[kind]} />}
+    </span>
+  )
+}
+
+/**
+ * Issue d'une opération : la marque, puis le mot, en texte principal (CD, décision 4). « En cours » clignote sur l'horloge du feu.
+ * Le mot vient de tons.ts (UX C11) : celui de son kind par défaut, ou celui que rend issueDeLaFin, issueDuJournal ou
+ * issueDeLaProposition. La page ne donne que la durée ou le code (detail), écrit après une virgule : « En cours, 12 s ».
+ */
+export function Issue({ kind, mot = MOT_DE_L_ISSUE[kind], detail }: { kind: IssueKind; mot?: MotDIssue; detail?: string }) {
   return (
     <span className="issue" data-issue={kind}>
-      <span className="marge-etat" aria-hidden="true">
-        {kind === 'refusee' ? <ShieldX className="issue-icone" /> : <Carre forme={FORME[kind]} />}
-      </span>
-      <span className="issue-mot">{children}</span>
+      <MarqueIssue kind={kind} />
+      <span className="issue-mot">{detail ? `${mot}, ${detail}` : mot}</span>
     </span>
   )
 }

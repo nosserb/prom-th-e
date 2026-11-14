@@ -106,12 +106,11 @@
   color: var(--texte-2);
   font: var(--t-note);
   font-weight: var(--graisse-moyenne);
-  box-shadow: inset 0 calc(-2px - 1px) 0 transparent;
   cursor: pointer;
+  /* Le survol en fondu. Le filet or du choix n'est pas en transition : il change en une image (CD, partie 4, F4-14). */
   transition:
     color var(--mvt-survol),
-    background-color var(--mvt-survol),
-    box-shadow var(--mvt-survol);
+    background-color var(--mvt-survol);
 }
 .segment:first-child {
   border-inline-start: 0;
@@ -136,4 +135,41 @@
 .segment-compte {
   font: var(--t-donnee);
   color: var(--texte-3);
+}
+
+/* Zone d'appui de 44 px sans changer le dessin, sur un écran tactile piloté aussi au pointeur fin (RESP R8, comme .bouton).
+   ::after porte le filet or, la zone prend donc ::before.
+   Le segment doit être positionné pour la porter. Pour que le dessin ne change pas : le groupe isole son empilement et les
+   segments passent sous son contour (z-index -1), comme quand ils sont dans le flux. Le segment focalisé repasse dessus, son
+   anneau couvre le contour comme ailleurs.
+   La découpe du groupe s'élargit pour ne pas rogner la zone : (--cible-min - --ctl-m) / 2 = 6 px, mais Chrome refuse calc()
+   dans overflow-clip-margin (vu en F4, la valeur tombe à 0). D'où --esp-2 (8 px), une longueur simple, assez large.
+   Sans découpe du tout, Chrome lisse le texte des segments autrement (relevé F4). Élargie, la découpe ne tient plus les coins
+   carrés des segments : ceux des extrémités prennent l'arrondi du groupe. */
+@media (any-pointer: coarse) and (pointer: fine) {
+  .onglet::before,
+  .segment::before {
+    content: '';
+    position: absolute;
+    inset: min(0px, calc((100% - var(--cible-min)) / 2));
+  }
+  .segmente-groupe {
+    isolation: isolate;
+    overflow-clip-margin: var(--esp-2);
+  }
+  .segment {
+    position: relative;
+    z-index: -1;
+  }
+  .segment:first-child {
+    border-start-start-radius: var(--r-controle);
+    border-end-start-radius: var(--r-controle);
+  }
+  .segment:last-child {
+    border-start-end-radius: var(--r-controle);
+    border-end-end-radius: var(--r-controle);
+  }
+  .segment:is(:focus-visible, [data-force~='focus']) {
+    z-index: 0;
+  }
 }

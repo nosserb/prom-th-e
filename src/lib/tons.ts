@@ -23,18 +23,45 @@ export function niveauDuRisque(level: RiskLevel): CatalogLevel | null {
   return level === 'denied' ? null : level
 }
 
+/**
+ * Les mots d'une issue, et eux seuls (UX C11, CD partie 4) : une page ne les écrit pas, elle les prend ici. Le mot commence par
+ * une capitale, sauf le littéral « code N ». La durée ou le code s'ajoute après une virgule (`Issue`, prop `detail`).
+ */
+export type MotDIssue =
+  | 'En cours'
+  | 'À confirmer'
+  | 'Réussie'
+  | 'Échec'
+  | 'Refusée'
+  | 'Annulée'
+  | 'Écartée par toi'
+  | 'Expirée'
+  | 'Délai dépassé'
+  | `Échec, code ${number}`
+  | `code ${number}`
+
+/** Le mot d'une issue quand la page n'en donne pas d'autre. `neutre` vaut « Annulée » : « Écartée par toi » et « Expirée » se demandent. */
+export const MOT_DE_L_ISSUE: Record<IssueKind, MotDIssue> = {
+  'en-cours': 'En cours',
+  'a-toi': 'À confirmer',
+  reussie: 'Réussie',
+  echec: 'Échec',
+  refusee: 'Refusée',
+  neutre: 'Annulée',
+}
+
 /** Une issue et son mot. Le mot est toujours en texte principal, la marque porte la couleur (CD, décision 4). */
 export interface IssueEtMot {
   kind: IssueKind
-  mot: string
+  mot: MotDIssue
 }
 
-const ISSUE_DE_L_ENTREE: Record<JournalOutcome, IssueEtMot> = {
+/** `info` n'est pas une issue (CD, partie 4) : ni marque ni mot, c'est le titre de l'entrée qui dit ce qui s'est passé. */
+const ISSUE_DE_L_ENTREE: Record<Exclude<JournalOutcome, 'info'>, IssueEtMot> = {
   ok: { kind: 'reussie', mot: 'Réussie' },
-  error: { kind: 'echec', mot: 'échec' },
+  error: { kind: 'echec', mot: 'Échec' },
   refused: { kind: 'refusee', mot: 'Refusée' },
   cancelled: { kind: 'neutre', mot: 'Annulée' },
-  info: { kind: 'neutre', mot: 'Info' },
 }
 
 /** Ton refus d'une proposition du modèle : ta décision, rien n'a tourné. La famille d'« Annulée », jamais le rouge (CD, décision 5). */
@@ -44,8 +71,10 @@ export const ECARTEE_PAR_TOI: IssueEtMot = { kind: 'neutre', mot: 'Écartée par
  * Issue d'une entrée du journal. Le serveur écrit `outcome: 'refused'` dans deux cas qui ne se ressemblent pas (UX C9) :
  * un refus de la politique (`kind: 'refusal'`, engine.ts) et ton refus d'une proposition du modèle (`kind: 'ai'`, brain.ts).
  * Le premier est « Refusée », en rouge. Le second est « Écartée par toi », neutre.
+ * `null` pour une entrée `info` (réglages modifiés, cible ajoutée, serveur démarré) : la cellule reste vide.
  */
-export function issueDuJournal(entree: Pick<JournalEntry, 'kind' | 'outcome'>): IssueEtMot {
+export function issueDuJournal(entree: Pick<JournalEntry, 'kind' | 'outcome'>): IssueEtMot | null {
+  if (entree.outcome === 'info') return null
   if (entree.kind === 'ai' && entree.outcome === 'refused') return ECARTEE_PAR_TOI
   return ISSUE_DE_L_ENTREE[entree.outcome]
 }
@@ -60,24 +89,28 @@ export const ISSUE_DE_LA_PROPOSITION: Record<Exclude<ProposalStatus, 'done'>, Is
   refused: { kind: 'refusee', mot: 'Refusée' },
   denied: ECARTEE_PAR_TOI,
   running: { kind: 'en-cours', mot: 'En cours' },
-  failed: { kind: 'echec', mot: 'échec' },
+  failed: { kind: 'echec', mot: 'Échec' },
   expired: { kind: 'neutre', mot: 'Expirée' },
 }
 
+/**
+ * `done` sans résultat : « Réussie ». Le serveur ne pose `done` que pour un code 0 (brain.ts) : l'issue est connue, seul le
+ * littéral manque. « Terminée » dirait la fin, pas l'issue (CD, partie 4).
+ */
 export function issueDeLaProposition(proposition: Pick<Proposal, 'status' | 'result'>): IssueEtMot {
   if (proposition.status !== 'done') return ISSUE_DE_LA_PROPOSITION[proposition.status]
-  return proposition.result ? issueDeLaFin(proposition.result) : { kind: 'reussie', mot: 'Terminée' }
+  return proposition.result ? issueDeLaFin(proposition.result) : { kind: 'reussie', mot: 'Réussie' }
 }
 
 export const TON_DE_LA_VERIFICATION: Record<AuditCheck['status'], Ton> = { pass: 'sur', fail: 'danger', warn: 'attention', info: 'eteint', skip: 'eteint' }
 
 /**
- * Fin d'une commande : l'issue et son mot (« code 0 », « échec, code 1 », « délai dépassé », « annulée »). En niveaux de gris,
+ * Fin d'une commande : l'issue et son mot (« code 0 », « Échec, code 1 », « Délai dépassé », « Annulée »). En niveaux de gris,
  * réussie et échec ont le même carré : le mot les sépare (CD, décision 17).
  */
 export function issueDeLaFin(fin: Pick<ExecSummary, 'exitCode' | 'cancelled' | 'timedOut'>): IssueEtMot {
-  if (fin.cancelled) return { kind: 'neutre', mot: 'annulée' }
-  if (fin.timedOut) return { kind: 'echec', mot: 'délai dépassé' }
-  if (fin.exitCode === null) return { kind: 'echec', mot: 'échec' }
-  return fin.exitCode === 0 ? { kind: 'reussie', mot: 'code 0' } : { kind: 'echec', mot: `échec, code ${fin.exitCode}` }
+  if (fin.cancelled) return { kind: 'neutre', mot: 'Annulée' }
+  if (fin.timedOut) return { kind: 'echec', mot: 'Délai dépassé' }
+  if (fin.exitCode === null) return { kind: 'echec', mot: 'Échec' }
+  return fin.exitCode === 0 ? { kind: 'reussie', mot: 'code 0' } : { kind: 'echec', mot: `Échec, code ${fin.exitCode}` }
 }

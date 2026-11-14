@@ -26,6 +26,10 @@
   place-items: end center;
   padding-inline-start: calc(var(--calque-colonne, 0px) + var(--esp-4));
 }
+/* Rouvert pendant sa sortie (MVT 6) : le voile remonte en une image, il ne rejoue pas son entrée depuis 0. */
+.calque-voile[data-etat='ouvert'] {
+  animation: none;
+}
 /* Sortie : le voile emporte le panneau. Dès son début, plus rien ne répond (inert est posé par le composant). */
 .calque-voile[data-etat='sortie'] {
   pointer-events: none;
@@ -126,6 +130,12 @@
 }
 
 @media (width < 37.5rem) {
+  /* 100vw : la feuille reste dans l'écran même si la page déborde (RESP R4). */
+  .calque-voile {
+    inset: 0 auto auto 0;
+    inline-size: 100vw;
+    block-size: 100dvh;
+  }
   .calque-voile,
   .calque-voile[data-placement='bas'] {
     --voile-haut: var(--esp-7);

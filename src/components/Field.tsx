@@ -75,9 +75,19 @@ export function Select({ className, children, ...rest }: ComponentPropsWithRef<'
   )
 }
 
-/** Glissière native : la couleur d'accent suffit, la valeur s'écrit à côté par la page. */
-export function Range({ className, ...rest }: Omit<ComponentPropsWithRef<'input'>, 'type'>) {
-  return <input type="range" className={cx('glissiere', className)} {...rest} />
+/**
+ * Glissière native. Le libellé reste fixe, la valeur passe par aria-valuetext (UX C19) et s'écrit à côté de la piste, cachée
+ * au lecteur d'écran qui la lit déjà sur la glissière.
+ */
+export function Range({ className, valueText, ...rest }: Omit<ComponentPropsWithRef<'input'>, 'type'> & { valueText: string }) {
+  return (
+    <span className="glissiere-bloc">
+      <input type="range" className={cx('glissiere', className)} aria-valuetext={valueText} {...rest} />
+      <span className="glissiere-valeur" aria-hidden="true">
+        {valueText}
+      </span>
+    </span>
+  )
 }
 
 /** Recherche dans une liste. Le libellé passe par `Field hideLabel` ou `aria-label`. */

@@ -2,7 +2,7 @@
  * Onglets et segments (B-plan 1.4, MVT 6). Onglets : un seul arrêt de tabulation, les flèches changent d'onglet tout de suite,
  * Début et Fin vont aux extrémités. Segments : des boutons à bascule (`aria-pressed`) dans un groupe nommé.
  */
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { cx } from '@/lib/format.ts'
 import { pxParRem, SEUIL_LISTE_REM } from '@/lib/seuils.ts'
 import { Select } from './Field.tsx'
@@ -68,10 +68,30 @@ export function Tabs({ id, label, value, onChange, tabs, className }: TabsProps)
   )
 }
 
-/** Panneau d'un onglet. Les panneaux inactifs restent dans le DOM, cachés (`hidden`) : `aria-controls` vise toujours un élément. */
+const FOCALISABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
+
+/**
+ * Panneau d'un onglet. Les panneaux inactifs restent dans le DOM, cachés (`hidden`) : `aria-controls` vise toujours un élément.
+ * Un arrêt de tabulation seulement s'il n'a rien de focalisable (motif APG, UX C15) : sinon Tab va droit à son premier contrôle.
+ */
 export function TabPanel({ tabs, id, active, children, className }: { tabs: string; id: string; active: boolean; children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [arret, setArret] = useState(true)
+  // Après chaque rendu : le contenu a pu changer. setArret ne relance rien si la valeur est la même.
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (el) setArret(!el.querySelector(FOCALISABLE))
+  })
   return (
-    <div role="tabpanel" id={idPanneau(tabs, id)} aria-labelledby={idOnglet(tabs, id)} hidden={!active} tabIndex={0} className={cx('onglet-panneau', className)}>
+    <div
+      ref={ref}
+      role="tabpanel"
+      id={idPanneau(tabs, id)}
+      aria-labelledby={idOnglet(tabs, id)}
+      hidden={!active}
+      tabIndex={arret ? 0 : undefined}
+      className={cx('onglet-panneau', className)}
+    >
       {children}
     </div>
   )

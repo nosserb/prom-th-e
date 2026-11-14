@@ -1,48 +1,62 @@
 /*
- * Message (ARB 2.1 et T21, MVT 16) : filet gauche de 2 px au ton, icône au ton, texte en --texte, aucun fond au repos.
- * Une note sans gravité garde un filet --trait-2. data-frais : la marque d'arrivée, le ton à 16 % qui retombe en 400 ms
- * (absente sous prefers-reduced-motion). Attributs lus : data-ton, data-frais.
+ * Message (CD, décision 13, MVT 16). Il s'écrit comme une ligne du journal : filet de tête --trait, marge de 24 px avec la marque
+ * du système (carré d'issue, bouclier du refus, icône d'un niveau), un mot de tête en 500 suivi d'un point, puis la phrase, sur
+ * une ligne quand elle tient. Le mot d'un niveau garde sa couleur (« Sensible. » en ambre), les autres sont en --texte. Aucun
+ * fond au repos, aucune icône ronde. data-frais : la marque d'arrivée, le ton à 16 % qui retombe en 400 ms (absente sous
+ * prefers-reduced-motion). Attributs lus : data-ton (le ton de retombe), data-niveau, data-frais.
  */
 .message {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--esp-3);
-  padding: var(--esp-2) var(--esp-3) var(--esp-2) var(--esp-4);
-  border-inline-start: 2px solid var(--ton-trait, var(--trait-2));
+  display: grid;
+  grid-template-columns: var(--esp-5) minmax(0, 1fr) auto;
+  align-items: start;
+  padding-block: var(--esp-2);
+  border-block-start: 1px solid var(--trait);
   font: var(--t-interface);
   color: var(--texte);
 }
 .message[data-frais] {
   animation: retombe var(--duree-4) linear;
 }
+/* La marge : la marque centrée sur la première ligne. */
+.message-marge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  block-size: 1lh;
+}
 .message-icone {
   flex: none;
   inline-size: var(--ico-s);
   block-size: var(--ico-s);
-  margin-block-start: calc((1lh - var(--ico-s)) / 2);
-  color: var(--ton-texte, var(--texte-2));
   stroke-width: var(--ico-trait);
 }
-/* Icône propre au message (le refus) : enveloppée dans un span qui porte la taille et la couleur. */
-.message-icone > svg {
-  display: block;
-  inline-size: 100%;
-  block-size: 100%;
-  stroke-width: var(--ico-trait);
-}
-.message-icone :is(path, circle, rect, line, polyline, polygon) {
+.message-icone > * {
   vector-effect: non-scaling-stroke;
 }
 .message-texte {
-  display: grid;
-  flex: 1;
-  gap: var(--esp-1);
+  margin: 0;
   min-inline-size: 0;
+  text-wrap: pretty;
 }
-.message-titre {
+.message-mot {
+  font-weight: var(--graisse-moyenne);
+}
+.message[data-niveau='read'] :is(.message-icone, .message-mot) {
+  color: var(--niveau-lecture);
+}
+.message[data-niveau='sensitive'] :is(.message-icone, .message-mot) {
+  color: var(--niveau-sensible);
+}
+.message[data-niveau='destructive'] :is(.message-icone, .message-mot) {
+  color: var(--niveau-destructrice);
+}
+.message[data-niveau='forbidden'] :is(.message-icone, .message-mot) {
+  color: var(--niveau-interdite);
+}
+.message:is([data-niveau='destructive'], [data-niveau='forbidden']) .message-mot {
   font-weight: var(--graisse-forte);
 }
 .message-action {
-  flex: none;
   align-self: center;
+  margin-inline-start: var(--esp-3);
 }

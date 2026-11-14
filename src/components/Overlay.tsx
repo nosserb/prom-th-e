@@ -3,7 +3,7 @@
  * Un calque ouvert rend le reste de la page `inert`, garde le focus chez lui, se ferme à Échap et rend le focus à l'élément
  * d'origine. Les pages héritées passent par le même `useCalque` (ui.tsx) : seul l'endroit du DOM change pour elles.
  */
-import { CircleAlert, CircleCheck, Info, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import {
   useCallback,
   useEffect,
@@ -19,9 +19,11 @@ import {
   type RefObject,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { useToastList, type Toast } from '@/services/stores.tsx'
+import { useToastList, type Toast, type ToastTone } from '@/services/stores.tsx'
+import type { IssueKind } from '@/lib/tons.ts'
 import { Meander } from './brand.tsx'
 import { Button, IconButton } from './Button.tsx'
+import { MarqueIssue } from './Status.tsx'
 
 // ------------------------------------------------------------------ Racine et pile des calques
 
@@ -189,7 +191,8 @@ function sortieJouable(): boolean {
 
 /**
  * Montage d'un calque qui joue sa sortie (MVT 8 et 9). `etat` va sur `data-etat`, `onAnimationEnd` sur l'élément qui anime.
- * Démontage à la fin de l'animation de sortie, ou à 210 ms au plus tard.
+ * Démontage à la fin de l'animation de sortie, ou à 210 ms au plus tard. Rouvert pendant sa sortie, il passe à `ouvert` sans
+ * rejouer son entrée (MVT 6) : le voile remonte en une image au lieu de repartir de 0.
  */
 export function usePresence(open: boolean): { mounted: boolean; etat: EtatPresence; onAnimationEnd(e: ReactAnimationEvent<HTMLElement>): void } {
   const [mounted, setMounted] = useState(open)
@@ -197,7 +200,7 @@ export function usePresence(open: boolean): { mounted: boolean; etat: EtatPresen
   const [vu, setVu] = useState(open)
   if (open !== vu) {
     setVu(open)
-    setEtat(open ? 'entree' : 'sortie')
+    setEtat(open ? (mounted ? 'ouvert' : 'entree') : 'sortie')
     setMounted(open || sortieJouable())
   }
 
@@ -284,15 +287,17 @@ export interface ModalProps {
   open?: boolean
   /** Le titre est une question (confirmation) : `--t-interface` en 600, pour que la commande reste le plus grand texte. */
   question?: boolean
+  /** Une question qui attend une réponse (UX C8) : `role="alertdialog"` et pas de croix, « Annuler » et Échap suffisent. */
+  alerte?: boolean
 }
 
 /** Fenêtre modale : portail dans `#calques`, page inerte dessous, focus piégé, Échap, focus rendu. Feuille basse en étroit. */
-export function Modal({ title, subtitle, onClose, children, footer, placement = 'centre', size = 'm', lintel = false, initialFocus, describedBy, open = true, question = false }: ModalProps) {
+export function Modal({ title, subtitle, onClose, children, footer, placement = 'centre', size = 'm', lintel = false, initialFocus, describedBy, open = true, question = false, alerte = false }: ModalProps) {
   const { mounted, etat, onAnimationEnd } = usePresence(open)
   if (!mounted) return null
   return (
     <ModalOuverte
-      {...{ title, subtitle, onClose, footer, placement, size, lintel, initialFocus, describedBy, question }}
+      {...{ title, subtitle, onClose, footer, placement, size, lintel, initialFocus, describedBy, question, alerte }}
       actif={open}
       etat={etat}
       onAnimationEnd={onAnimationEnd}
@@ -308,7 +313,7 @@ interface ModalOuverteProps extends Omit<ModalProps, 'open'> {
   onAnimationEnd(e: ReactAnimationEvent<HTMLElement>): void
 }
 
-function ModalOuverte({ title, subtitle, onClose, children, footer, placement, size, lintel, initialFocus, describedBy, question, actif, etat, onAnimationEnd }: ModalOuverteProps) {
+function ModalOuverte({ title, subtitle, onClose, children, footer, placement, size, lintel, initialFocus, describedBy, question, alerte, actif, etat, onAnimationEnd }: ModalOuverteProps) {
   const voile = useRef<HTMLDivElement>(null)
   const panneau = useRef<HTMLDivElement>(null)
   useCalque({ racine: voile, panneau, actif, onEchap: onClose, focus: () => initialFocus?.current })
@@ -322,7 +327,7 @@ function ModalOuverte({ title, subtitle, onClose, children, footer, placement, s
       onAnimationEnd={onAnimationEnd}
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
-      <PanneauCalque ref={panneau} modal {...{ title, subtitle, onClose, footer, size, lintel, describedBy, question }}>
+      <PanneauCalque ref={panneau} modal {...{ title, subtitle, onClose, footer, size, lintel, describedBy, question, alerte }}>
         {children}
       </PanneauCalque>
     </div>,
@@ -330,14 +335,14 @@ function ModalOuverte({ title, subtitle, onClose, children, footer, placement, s
   )
 }
 
-interface PanneauCalqueProps extends Pick<ModalProps, 'title' | 'subtitle' | 'onClose' | 'children' | 'footer' | 'size' | 'lintel' | 'describedBy' | 'question'> {
+interface PanneauCalqueProps extends Pick<ModalProps, 'title' | 'subtitle' | 'onClose' | 'children' | 'footer' | 'size' | 'lintel' | 'describedBy' | 'question' | 'alerte'> {
   ref?: Ref<HTMLDivElement>
-  /** Dans un calque ouvert : `role="dialog"` et `aria-modal`. Sans lui, le panneau est une illustration dans la page (atelier). */
+  /** Dans un calque ouvert : `role="dialog"` (`alertdialog` pour une confirmation) et `aria-modal`. Sans lui, le panneau est une illustration dans la page (atelier). */
   modal?: boolean
 }
 
 /** Le panneau d'une fenêtre : linteau, tête, corps, pied. Modal l'enveloppe du voile et du portail. L'atelier le montre seul. */
-export function PanneauCalque({ ref, title, subtitle, onClose, children, footer, size = 'm', lintel = false, describedBy, question = false, modal = false }: PanneauCalqueProps) {
+export function PanneauCalque({ ref, title, subtitle, onClose, children, footer, size = 'm', lintel = false, describedBy, question = false, alerte = false, modal = false }: PanneauCalqueProps) {
   const titleId = useId()
   const subtitleId = useId()
   const decrit = [subtitle ? subtitleId : null, describedBy].filter(Boolean).join(' ') || undefined
@@ -346,7 +351,7 @@ export function PanneauCalque({ ref, title, subtitle, onClose, children, footer,
       ref={ref}
       className="calque"
       data-taille={size}
-      role={modal ? 'dialog' : 'group'}
+      role={modal ? (alerte ? 'alertdialog' : 'dialog') : 'group'}
       aria-modal={modal ? true : undefined}
       aria-labelledby={titleId}
       aria-describedby={decrit}
@@ -364,7 +369,7 @@ export function PanneauCalque({ ref, title, subtitle, onClose, children, footer,
             </p>
           ) : null}
         </div>
-        <IconButton className="calque-fermer" label="Fermer" icon={<X />} onClick={onClose} data-fermer="" />
+        {alerte ? null : <IconButton className="calque-fermer" label="Fermer" icon={<X />} onClick={onClose} data-fermer="" />}
       </div>
       <div className="calque-corps">{children}</div>
       {footer ? <div className="calque-pied">{footer}</div> : null}
@@ -408,9 +413,14 @@ export type ConfirmDialogProps = ConfirmDialogBase & ({ busy?: undefined; confir
 const CHAMP = 'input:not([disabled]),select:not([disabled]),textarea:not([disabled])'
 const CASE = 'input[type="checkbox"]:not([disabled])'
 
+const rien = (): void => {}
+
 /**
- * Confirmation d'une action réelle. Le bouton qui confirme est armé (DEC 9) : Entrée maintenue ne le traverse pas, rien ne part
- * pendant l'entrée du dialogue. L'action d'abord, « Annuler » ensuite, dans l'ordre du DOM (RESP 5.5).
+ * Confirmation d'une action réelle, en `role="alertdialog"`, sans croix (UX C8). Le bouton qui confirme est armé (DEC 9) :
+ * Entrée maintenue ne le traverse pas, rien ne part pendant l'entrée du dialogue. L'action d'abord, « Annuler » ensuite, dans
+ * l'ordre du DOM (RESP 5.5). Pendant `busy` (UX C6), l'action est partie : Échap et le voile ne ferment plus et « Annuler » est
+ * inactif. Fermer ferait croire qu'on l'a arrêtée.
+ * Pour une commande, `CommandConfirm` compose le corps, le focus et la description : une page n'écrit pas la sienne.
  */
 export function ConfirmDialog(props: ConfirmDialogProps) {
   const {
@@ -446,6 +456,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
     }),
     [initialFocus],
   )
+  const occupe = props.busy === true
   const variante = tone === 'danger' ? 'danger' : 'feu'
   const bouton =
     props.busy === undefined ? (
@@ -460,7 +471,8 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
   return (
     <Modal
       title={title}
-      onClose={onCancel}
+      onClose={occupe ? rien : onCancel}
+      alerte
       placement={placement}
       size={size}
       lintel={lintel}
@@ -471,7 +483,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
       footer={
         <>
           {bouton}
-          <Button ref={annuler} variant="contour" onClick={onCancel}>
+          <Button ref={annuler} variant="contour" disabled={occupe} onClick={onCancel}>
             {cancelLabel}
           </Button>
         </>
@@ -494,14 +506,16 @@ export interface VoletProps {
   children: ReactNode
   /** Le titre reste dans l'arbre d'accessibilité mais n'est pas affiché (tiroir de navigation qui montre déjà la marque). */
   hideTitle?: boolean
+  /** Élément focalisé à l'ouverture (UX C14) : pour le tiroir, le lien de la page courante. Sinon l'ordre de premierFocus, la croix en dernier. */
+  initialFocus?: RefObject<HTMLElement | null>
 }
 
 /** Volet latéral ou bas (tiroir, « Sections », exemples, conversations). Toujours monté, fermé en `visibility: hidden` et `inert`. */
-export function Volet({ side, title, open, onClose, children, hideTitle = false }: VoletProps) {
+export function Volet({ side, title, open, onClose, children, hideTitle = false, initialFocus }: VoletProps) {
   const racine = useRef<HTMLDivElement>(null)
   const panneau = useRef<HTMLDivElement>(null)
   const titleId = useId()
-  useCalque({ racine, panneau, actif: open, onEchap: onClose })
+  useCalque({ racine, panneau, actif: open, onEchap: onClose, focus: () => initialFocus?.current })
   return createPortal(
     <div ref={racine} className="volet-calque" data-ouvert={open ? '' : undefined} inert={!open}>
       <div className="volet-voile" onMouseDown={onClose} />
@@ -524,13 +538,15 @@ export function Volet({ side, title, open, onClose, children, hideTitle = false 
 /** Succès et information : 5 s, en pause au survol et au focus (MVT 9). Une erreur reste jusqu'à ce que tu la fermes. */
 export const DUREE_NOTIFICATION_MS = 5000
 
-const ICONE_NOTIFICATION = { ok: CircleCheck, erreur: CircleAlert, info: Info } as const
-const TON_NOTIFICATION = { ok: 'sur', erreur: 'danger', info: 'eteint' } as const
+/** La marque d'une notification est celle de son issue (CD, décision 14) : plein patine, plein rouge, contour cendre. */
+const ISSUE_NOTIFICATION: Record<ToastTone, IssueKind> = { ok: 'reussie', erreur: 'echec', info: 'neutre' }
 
 /**
- * Notifications : pile ancrée en bas, la plus ancienne en haut. Deux régions vivantes toujours présentes : le reste en
- * `role="status"`, puis les erreurs en `role="alert"`, contre le bord. Elles vivent dans `#calques` : un dialogue ouvert ne
- * les rend pas inertes. En étroit, la pile passe en haut (notification.css).
+ * Notifications (CD, décision 14) : une seule pièce flottante, ancrée en bas, qui empile des lignes de journal, la plus ancienne
+ * en haut. Deux régions vivantes toujours présentes : le reste en `role="status"`, puis les erreurs en `role="alert"`, contre
+ * le bord. Elles vivent dans `#calques` : un dialogue ouvert ne les rend pas inertes. En étroit, la pièce passe en haut.
+ * Fermer une notification au clavier rend le focus à la suivante, sinon à l'élément qui l'avait avant d'entrer dans la pile
+ * (UX C12).
  * Tant qu'une fenêtre modale est ouverte (N1, B-decisions 14), la pile se replie en une ligne de compte en haut de la fenêtre,
  * et la fenêtre lui laisse sa place : rien ne recouvre la commande à confirmer, son niveau ni ses boutons, quel que soit le
  * nombre d'erreurs. Les notifications restent dans le DOM hors de la vue (une erreur qui arrive est annoncée) et reviennent
@@ -549,20 +565,39 @@ export function Toasts() {
     if (parties.length) setPartantes((p) => [...p, ...parties])
   }
   const oublier = useCallback((id: number) => setPartantes((p) => p.filter((t) => t.id !== id)), [])
+  const pileRef = useRef<HTMLDivElement>(null)
+  const avant = useRef<HTMLElement | null>(null)
+  /** Ferme une notification. Si le focus était dans la pile, il passe à la suivante (dans l'ordre du DOM), sinon à celle d'avant, sinon là où il était avant d'y entrer. */
+  const fermer = (id: number): void => {
+    const racine = pileRef.current
+    if (racine && document.activeElement instanceof Node && racine.contains(document.activeElement)) {
+      const croix = [...racine.querySelectorAll<HTMLElement>('.notification:not([data-etat="sortie"]) [data-fermer-notification]')]
+      const i = croix.findIndex((b) => b.closest('[data-notification]')?.getAttribute('data-notification') === String(id))
+      const suivante = i < 0 ? undefined : (croix[i + 1] ?? croix[i - 1])
+      const retour = suivante ?? (avant.current?.isConnected ? avant.current : null)
+      retour?.focus()
+    }
+    dismiss(id)
+  }
   const toutes = [...toasts.map((t) => ({ t, open: true })), ...partantes.map((t) => ({ t, open: false }))].sort((a, b) => a.t.id - b.t.id)
   const rendre = (erreurs: boolean) =>
     toutes
       .filter(({ t }) => (t.tone === 'erreur') === erreurs)
-      .map(({ t, open }) => <Notification key={t.id} toast={t} open={open} pause={pause} onClose={() => dismiss(t.id)} onParti={() => oublier(t.id)} />)
+      .map(({ t, open }) => <Notification key={t.id} toast={t} open={open} pause={pause} onClose={() => fermer(t.id)} onParti={() => oublier(t.id)} />)
 
   return createPortal(
     <div
+      ref={pileRef}
       className="notifications"
       data-notifications=""
       data-replie={replie ? '' : undefined}
       onPointerEnter={() => setPause(true)}
       onPointerLeave={() => setPause(false)}
-      onFocus={() => setPause(true)}
+      onFocus={(e) => {
+        setPause(true)
+        const dehors = e.relatedTarget instanceof HTMLElement && !e.currentTarget.contains(e.relatedTarget)
+        if (dehors) avant.current = e.relatedTarget as HTMLElement
+      }}
       onBlur={(e) => {
         if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setPause(false)
       }}
@@ -590,16 +625,20 @@ export function texteDuCompte(erreurs: number, autres: number): string {
 
 /** La ligne de compte qui tient la place de la pile pendant qu'une fenêtre modale est ouverte. Exportée pour l'atelier. */
 export function CompteDesNotifications({ erreurs, autres }: { erreurs: number; autres: number }) {
-  const Icone = erreurs > 0 ? CircleAlert : Info
   return (
-    <p className="notifications-compte" data-ton={erreurs > 0 ? 'danger' : 'eteint'}>
-      <Icone className="notification-icone" aria-hidden="true" />
+    <p className="notifications-compte">
+      <MarqueIssue kind={erreurs > 0 ? 'echec' : 'neutre'} />
       <span className="notifications-compte-texte">{texteDuCompte(erreurs, autres)}</span>
     </p>
   )
 }
 
-/** Une notification. Exportée pour l'atelier, qui la montre hors de la pile (`pause`, aucune minuterie). */
+/**
+ * Une notification : une ligne de --rangee, la marque de son issue dans la marge, le titre en 500, puis l'objet en --t-donnee,
+ * coupé par une ellipse, et la croix. Le corps d'un succès ou d'une information est son objet, un littéral (hôte, fichier,
+ * réglage). Celui d'une erreur l'explique : une seconde ligne en --texte-2 (CD, décision 14).
+ * Exportée pour l'atelier, qui la montre hors de la pile (`pause`, aucune minuterie).
+ */
 export function Notification({ toast, open, pause, onClose, onParti }: { toast: Toast; open: boolean; pause: boolean; onClose(): void; onParti(): void }) {
   const { mounted, etat, onAnimationEnd } = usePresence(open)
   const reste = useRef(DUREE_NOTIFICATION_MS)
@@ -620,15 +659,21 @@ export function Notification({ toast, open, pause, onClose, onParti }: { toast: 
     if (!mounted) onParti()
   }, [mounted, onParti])
   if (!mounted) return null
-  const Icone = ICONE_NOTIFICATION[toast.tone]
+  const erreur = toast.tone === 'erreur'
   return (
-    <div className="notification" data-ton={TON_NOTIFICATION[toast.tone]} data-etat={etat} inert={!open} onAnimationEnd={onAnimationEnd}>
-      <Icone className="notification-icone" aria-hidden="true" />
-      <div className="notification-texte">
-        <p className="notification-titre">{toast.title}</p>
-        {toast.body ? <p className="notification-corps">{toast.body}</p> : null}
-      </div>
-      <IconButton label="Fermer la notification" icon={<X />} size="s" onClick={onClose} />
+    <div className="notification" data-notification={toast.id} data-etat={etat} inert={!open} onAnimationEnd={onAnimationEnd}>
+      <MarqueIssue kind={ISSUE_NOTIFICATION[toast.tone]} />
+      <p className="notification-texte">
+        <span className="notification-mot">{toast.title}</span>
+        {toast.body && !erreur ? (
+          <>
+            {' '}
+            <span className="notification-objet">{toast.body}</span>
+          </>
+        ) : null}
+      </p>
+      <IconButton label="Fermer la notification" icon={<X />} size="s" onClick={onClose} data-fermer-notification="" />
+      {toast.body && erreur ? <p className="notification-corps">{toast.body}</p> : null}
     </div>
   )
 }

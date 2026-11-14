@@ -40,6 +40,12 @@
 .t-note {
   font: var(--t-note);
 }
+/* Une note (CD, décision 13) : une phrase en --t-note --texte-2. Ni marque ni composant, une classe sur un paragraphe. */
+.phrase-note {
+  margin: 0;
+  font: var(--t-note);
+  color: var(--texte-2);
+}
 .t-chiffre {
   font: var(--t-chiffre);
   font-variant-numeric: tabular-nums;

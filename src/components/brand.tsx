@@ -3,7 +3,7 @@
  * Les grilles de pixels viennent telles quelles de la TUI (prmt_tui.py).
  * Tout ce qui vacille bat sur l'horloge du feu (lib/feu.ts) : une minuterie pour toutes les flammes et les braises.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type Ref, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type Ref, type RefObject } from 'react'
 import { useFeu } from '@/lib/feu.ts'
 import { ALLUMAGE, INSCRIPTION, PAS_FEU, reduit } from '@/lib/mouvement.ts'
 
@@ -208,13 +208,65 @@ export function Logo({ className, svgRef }: { className?: string; svgRef?: Ref<S
   )
 }
 
-const MEANDER_CELLS = cellsPath(MEANDER.flatMap((row, y) => [...row.repeat(60)].flatMap((c, x) => (c === '#' ? [[x, y] as const] : []))))
+/** n clés du méandre, de 8 cellules chacune, la première à x = 0. La dernière colonne d'une clé est vide. */
+const clesDuMeandre = new Map<number, string>()
+function meandre(n: number): string {
+  let d = clesDuMeandre.get(n)
+  if (d === undefined) {
+    d = cellsPath(MEANDER.flatMap((row, y) => [...row.repeat(n)].flatMap((c, x) => (c === '#' ? [[x, y] as const] : []))))
+    clesDuMeandre.set(n, d)
+  }
+  return d
+}
 
-/** Frise grecque (méandre), répétée sur toute la largeur. */
+/** Ce que la frise dessine dans sa boîte : sa largeur en cellules, le nombre de clés entières et la marge de gauche. */
+interface Frise {
+  cellules: number
+  cles: number
+  marge: number
+}
+
+/**
+ * Clés entières, centrées (Visual F5) : autant de clés que la largeur en tient (la dernière sans sa colonne vide), le reste en
+ * deux marges égales à une cellule près, la marge de gauche en cellules entières. La cellule est la hauteur de la boîte / 6.
+ * La largeur est lue avant la première image et suivie (ResizeObserver). Sans mesure (rendu sans mise en page), la frise est
+ * répétée depuis la gauche, comme avant.
+ */
+function friseDe(largeur: number, hauteur: number): Frise | null {
+  if (!(largeur > 0 && hauteur > 0)) return null
+  const cellules = (largeur * 6) / hauteur
+  const cles = Math.max(1, Math.floor((cellules + 1) / 8))
+  return { cellules, cles, marge: Math.max(0, Math.floor((cellules - (cles * 8 - 1)) / 2)) }
+}
+
+/** Frise grecque (méandre), sur toute la largeur de sa boîte, en clés entières. */
 export function Meander({ className, opacity = 0.6 }: { className?: string; opacity?: number }) {
+  const ref = useRef<SVGSVGElement>(null)
+  const [frise, setFrise] = useState<Frise | null>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const lire = (): void => {
+      const { width, height } = el.getBoundingClientRect()
+      const f = friseDe(width, height)
+      setFrise((avant) => (avant && f && avant.cellules === f.cellules ? avant : f))
+    }
+    lire()
+    if (typeof ResizeObserver === 'undefined') return
+    const observateur = new ResizeObserver(lire)
+    observateur.observe(el)
+    return () => observateur.disconnect()
+  }, [])
+  if (!frise) {
+    return (
+      <svg ref={ref} className={className} viewBox="0 0 479 6" preserveAspectRatio="xMinYMid slice" shapeRendering="crispEdges" aria-hidden="true">
+        <path d={meandre(60)} fill={BRONZE} opacity={opacity} />
+      </svg>
+    )
+  }
   return (
-    <svg className={className} viewBox="0 0 479 6" preserveAspectRatio="xMinYMid slice" shapeRendering="crispEdges" aria-hidden="true">
-      <path d={MEANDER_CELLS} fill={BRONZE} opacity={opacity} />
+    <svg ref={ref} className={className} viewBox={`0 0 ${frise.cellules} 6`} preserveAspectRatio="xMinYMid meet" shapeRendering="crispEdges" aria-hidden="true">
+      <path d={meandre(frise.cles)} transform={`translate(${frise.marge} 0)`} fill={BRONZE} opacity={opacity} />
     </svg>
   )
 }

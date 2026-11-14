@@ -3,21 +3,22 @@
  * Un état qui demande un geste (survol, focus, appui) est montré par `data-force` : la feuille du composant le lit comme le geste.
  * Aucune donnée ne vient de l'API : les exemples sont écrits ici, et aucun bouton de cette page ne lance quoi que ce soit.
  */
-import { Download, Play, ScanSearch, Search, ShieldX, Trash2 } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Download, Play, ScanSearch, Search, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Flame, Logo, Meander, MeanderGauge } from '@/components/brand.tsx'
 import { Button, ButtonLink, IconButton, type Variante } from '@/components/Button.tsx'
 import { CopyButton, Kbd, Output, Ps } from '@/components/Code.tsx'
+import { ApercuCommandConfirm, CommandConfirm, type PreviewAConfirmer } from '@/components/CommandConfirm.tsx'
 import { Checkbox, Field, Input, Range, SearchField, Select, Switch, Textarea } from '@/components/Field.tsx'
 import { Empty, ErrorBlock, Loading, Message, Skeleton } from '@/components/Message.tsx'
-import { ConfirmDialog, Modal, Notification, PanneauCalque, Toasts, Volet } from '@/components/Overlay.tsx'
+import { CompteDesNotifications, ConfirmDialog, Modal, Notification, PanneauCalque, Toasts, Volet } from '@/components/Overlay.tsx'
 import { Band, Cell, DataList, Fact, Register } from '@/components/Register.tsx'
 import { Section } from '@/components/Section.tsx'
 import { Issue, Level, SeverityGauge } from '@/components/Status.tsx'
 import { Table, type Colonne } from '@/components/Table.tsx'
 import { Segmented, TabPanel, Tabs } from '@/components/Tabs.tsx'
-import { Label, Ordinal, PageHead, Repli } from '@/components/Text.tsx'
-import { issueDeLaFin, issueDuJournal, ISSUE_DE_LA_PROPOSITION, type IssueKind } from '@/lib/tons.ts'
+import { Ordinal, PageHead, Repli } from '@/components/Text.tsx'
+import { issueDeLaFin, issueDuJournal, ISSUE_DE_LA_PROPOSITION, type IssueEtMot, type IssueKind, type MotDIssue } from '@/lib/tons.ts'
 import { ToastProvider, useToast } from '@/services/stores.tsx'
 
 const rien = (): void => undefined
@@ -51,21 +52,44 @@ function Force({ etat, selecteur, children }: { etat: string; selecteur: string;
   )
 }
 
-/** Une grille d'états : une ligne par variante, une colonne par état. */
-function Grille({ colonnes, lignes }: { colonnes: string[]; lignes: { nom: ReactNode; cases: ReactNode[] }[] }) {
+/** L'en-tête d'une colonne d'états. Au doigt, la colonne « survol » montre le repos, et le dit (CD, décision 10). */
+function EnTeteEtat({ etat }: { etat: string }) {
+  return etat === 'survol' ? (
+    <>
+      survol<span className="atelier-sans-survol"> (aucun sur cet appareil)</span>
+    </>
+  ) : (
+    <>{etat}</>
+  )
+}
+
+/**
+ * Une grille d'états : un tableau aux rôles écrits, une ligne par variante, une colonne par état. Les en-têtes de colonne sont
+ * des columnheader (QA, critère 6). Sous 37,5 rem, une ligne par état : son nom à gauche, l'échantillon à droite (RESP R11).
+ */
+function Grille({ nom, colonnes, lignes }: { nom: string; colonnes: string[]; lignes: { nom: ReactNode; cases: ReactNode[] }[] }) {
   return (
-    <div className="atelier-grille" style={{ gridTemplateColumns: `minmax(7rem, auto) repeat(${colonnes.length}, minmax(max-content, 1fr))` }}>
-      <span />
-      {colonnes.map((c) => (
-        <span key={c} className="t-etiquette rubrique">
-          {c}
+    <div className="atelier-grille" role="table" aria-label={nom} style={{ '--colonnes': colonnes.length } as CSSProperties}>
+      <div className="atelier-grille-ligne atelier-grille-tete" role="row">
+        <span role="columnheader" className="t-etiquette rubrique">
+          variante
         </span>
-      ))}
+        {colonnes.map((c) => (
+          <span key={c} role="columnheader" className="t-etiquette rubrique">
+            <EnTeteEtat etat={c} />
+          </span>
+        ))}
+      </div>
       {lignes.map((l, i) => (
-        <div key={i} className="atelier-grille-ligne">
-          <span className="t-donnee atelier-emploi">{l.nom}</span>
+        <div key={i} className="atelier-grille-ligne" role="row">
+          <span role="rowheader" className="atelier-grille-nom t-donnee atelier-emploi">
+            {l.nom}
+          </span>
           {l.cases.map((c, j) => (
-            <span key={j} className="atelier-grille-case">
+            <span key={j} role="cell" className="atelier-grille-case">
+              <span className="atelier-grille-etat t-etiquette rubrique" aria-hidden="true">
+                <EnTeteEtat etat={colonnes[j] ?? ''} />
+              </span>
               {c}
             </span>
           ))}
@@ -92,11 +116,11 @@ function PointsCD() {
           <Ps as="bloc" code={'# Pare-feu : les trois profils\nGet-NetFirewallProfile | Select-Object Name, Enabled'} />
         </li>
         <li>Coin cranté du feu gardé. Survol : le haut du dégradé à 70 % d’ambre vers le blanc cassé, le bas à l’ambre. Contour : bord en cendre claire. Danger : fond rouge à 12 %.</li>
-        <li>Issue : la marque porte la couleur, le mot reste en texte principal. « Refusée » : le bouclier barré en rouge à la place du carré. Un échec se dit « échec, code 1 ».</li>
+        <li>Issue : la marque porte la couleur, le mot reste en texte principal. « Refusée » : le bouclier barré en rouge à la place du carré. Un échec se dit « Échec, code 1 ».</li>
         <li>Ton refus d’une proposition du modèle : « Écartée par toi », neutre, jamais le rouge ni le bouclier.</li>
         <li>Jauge de méandre : or et trait 2. Bascule active : contour et pouce or, piste sans teinte.</li>
         <li>Onglets à 40 px au pointeur fin et 44 au doigt (jeton de rangée). Segments à la hauteur du contrôle, contour du groupe rentré.</li>
-        <li>Cellule de 2 px réservée en jeton. Chaque motif s’écrit en cellules, le calage sur des pixels entiers arrive en F4.</li>
+        <li>Cellule de 2 px en jeton, posée en pixels d’écran entiers par lib/pixels.ts. Chaque motif s’écrit en cellules.</li>
         <li>Au doigt, la colonne « survol » montre le repos.</li>
         <li>Un bouton qui peut être occupé porte une icône : l’icône cède sa place à un carré de 2 × 2 cases.</li>
       </ol>
@@ -142,6 +166,7 @@ function Boutons() {
   return (
     <Partie id="atelier-boutons" titre="Boutons" chapeau="Quatre variantes, trois tailles. Un seul bouton feu par calque visible : cette page en montre plusieurs pour les comparer.">
       <Grille
+        nom="Boutons dans chaque état"
         colonnes={[...ETATS]}
         lignes={BOUTONS.map((b) => ({
           nom: b.variant,
@@ -150,6 +175,7 @@ function Boutons() {
       />
       <Sous>Boutons à icône seule (20 px dans un carré de la hauteur du contrôle)</Sous>
       <Grille
+        nom="Boutons à icône seule dans chaque état"
         colonnes={[...ETATS]}
         lignes={(['nu', 'contour', 'danger'] as const).map((v) => ({
           nom: v,
@@ -214,8 +240,8 @@ function Champs() {
         <Field label="Recherche" hideLabel>
           <SearchField placeholder="Chercher une commande" />
         </Field>
-        <Field label={`Niveau de détail (${niveau})`}>
-          <Range min={1} max={5} value={niveau} onChange={(e) => setNiveau(e.target.value)} />
+        <Field label="Niveau de détail">
+          <Range min={1} max={5} value={niveau} valueText={`${niveau} sur 5`} onChange={(e) => setNiveau(e.target.value)} />
         </Field>
         <Field label="Texte long" help="Plusieurs lignes, redimensionnable en hauteur.">
           <Textarea defaultValue={'Analyse les ports ouverts de cette machine\net dis-moi lesquels sont exposés.'} />
@@ -223,6 +249,7 @@ function Champs() {
       </div>
       <Sous>Cases et bascules</Sous>
       <Grille
+        nom="Cases et bascules dans chaque état"
         colonnes={['repos', 'cochée', 'survol', 'focus', 'désactivé']}
         lignes={[
           {
@@ -296,6 +323,7 @@ function Onglets() {
         </TabPanel>
       ))}
       <Grille
+        nom="Onglets et segments au survol et au focus"
         colonnes={['survol', 'focus']}
         lignes={[
           {
@@ -340,25 +368,25 @@ function Onglets() {
 
 // ------------------------------------------------------------------ Registres, faits, relevé
 
-interface Operation {
+interface Operation extends IssueEtMot {
   id: string
   heure: string
   commande: string
   type: string
-  kind: IssueKind
-  mot: string
 }
+const FIN_OK = { exitCode: 0, cancelled: false, timedOut: false }
+const REFUS: IssueEtMot = issueDuJournal({ kind: 'refusal', outcome: 'refused' }) ?? { kind: 'refusee', mot: 'Refusée' }
 const OPERATIONS: Operation[] = [
-  { id: '1', heure: '14:02:11', commande: 'Get-Date', type: 'Commande', kind: 'reussie', mot: 'code 0' },
-  { id: '2', heure: '14:03:40', commande: 'Remove-Item C:\\Temp\\rapport.txt', type: 'Refus', ...issueDuJournal({ kind: 'refusal', outcome: 'refused' }) },
-  { id: '3', heure: '14:05:02', commande: 'Get-NetFirewallProfile', type: 'Commande', kind: 'reussie', mot: 'code 0' },
+  { id: '1', heure: '14:02:11', commande: 'Get-Date', type: 'Commande', ...issueDeLaFin(FIN_OK) },
+  { id: '2', heure: '14:03:40', commande: 'Remove-Item C:\\Temp\\rapport.txt', type: 'Commande', ...REFUS },
+  { id: '3', heure: '14:05:02', commande: 'Get-NetFirewallProfile', type: 'Commande', ...issueDeLaFin(FIN_OK) },
   { id: '4', heure: '14:06:57', commande: 'Test-NetConnection 127.0.0.1 -Port 445', type: 'Audit', ...issueDeLaFin({ exitCode: 1, cancelled: false, timedOut: false }) },
 ]
 const COLONNES: Colonne<Operation>[] = [
   { key: 'heure', label: 'Heure', render: (o) => <span className="t-donnee">{o.heure}</span> },
   { key: 'operation', label: 'Opération', render: (o) => <Ps code={o.commande} /> },
   { key: 'type', label: 'Type', priority: 2, render: (o) => o.type },
-  { key: 'resultat', label: 'Résultat', render: (o) => <Issue kind={o.kind}>{o.mot}</Issue> },
+  { key: 'resultat', label: 'Résultat', render: (o) => <Issue kind={o.kind} mot={o.mot} /> },
 ]
 
 function EtatSysteme() {
@@ -366,7 +394,7 @@ function EtatSysteme() {
     <Register columns={4} label="État du système">
       <Cell label="Pare-feu">
         <p className="t-titre-3">Actif</p>
-        <p className="t-donnee atelier-emploi">3 profils sur 3</p>
+        <p className="atelier-emploi">3 profils sur 3</p>
       </Cell>
       <Cell label="Politique">
         <p className="t-titre-3">Stricte</p>
@@ -438,14 +466,15 @@ function Registres() {
 
 // ------------------------------------------------------------------ Niveaux, issues, gravité
 
-const ISSUES: [IssueKind, string][] = [
-  ['en-cours', 'En cours, 12 s'],
-  ['a-toi', 'À confirmer'],
-  ['reussie', 'code 0'],
-  ['echec', 'échec, code 1'],
-  ['refusee', 'Refusée'],
-  ['neutre', 'Annulée'],
-  ['neutre', 'Écartée par toi'],
+/** Les mots viennent de tons.ts : celui du kind par défaut, ou celui d'une fin de commande. La page n'écrit que la durée. */
+const ISSUES: { kind: IssueKind; mot?: MotDIssue; detail?: string }[] = [
+  { kind: 'en-cours', detail: '12 s' },
+  { kind: 'a-toi' },
+  issueDeLaFin(FIN_OK),
+  issueDeLaFin({ exitCode: 1, cancelled: false, timedOut: false }),
+  { kind: 'refusee' },
+  { kind: 'neutre' },
+  { kind: 'neutre', mot: 'Écartée par toi' },
 ]
 
 /** Les deux refus du journal (UX C9) : la politique, puis toi. Même outcome, deux issues. */
@@ -459,35 +488,33 @@ function Signaux() {
     <Partie id="atelier-signaux" titre="Niveaux, issues, gravité" chapeau="Le niveau d’une commande : icône et mot, colorés. L’issue d’une opération : une marque colorée et un mot en texte principal. Jamais dans le même élément.">
       <div className="atelier-colonnes">
         <div className="atelier-pile">
-          <Label>Niveaux</Label>
+          <Sous>Niveaux</Sous>
           <Level level="read" />
           <Level level="sensitive" />
           <Level level="destructive" />
           <Level level="forbidden" />
         </div>
         <div className="atelier-pile">
-          <Label>Issues</Label>
-          {ISSUES.map(([k, mot]) => (
-            <Issue key={mot} kind={k}>
-              {mot}
-            </Issue>
+          <Sous>Issues</Sous>
+          {ISSUES.map((i) => (
+            <Issue key={`${i.kind}-${i.mot ?? ''}`} {...i} />
           ))}
         </div>
         <div className="atelier-pile">
-          <Label>Gravité</Label>
+          <Sous>Gravité</Sous>
           {(['info', 'low', 'medium', 'high', 'critical'] as const).map((s) => (
             <SeverityGauge key={s} severity={s} />
           ))}
         </div>
       </div>
       <Sous>Deux refus dans le journal</Sous>
-      {/* En pile : le libellé long ne pousse pas la valeur hors de l’écran étroit (la colonne des libellés attend F4-11). */}
-      <DataList layout="pile">
+      {/* En ligne : la colonne des libellés prend au plus 40 %, un libellé long passe à la ligne (RESP R13). */}
+      <DataList>
         {DEUX_REFUS.map((r) => {
           const issue = issueDuJournal({ kind: r.kind, outcome: 'refused' })
           return (
             <Fact key={r.kind} label={r.titre}>
-              <Issue kind={issue.kind}>{issue.mot}</Issue>
+              {issue ? <Issue {...issue} /> : null}
             </Fact>
           )
         })}
@@ -495,33 +522,33 @@ function Signaux() {
       <Sous>Proposition du modèle</Sous>
       <p className="atelier-ligne-etat">
         {Object.entries(ISSUE_DE_LA_PROPOSITION).map(([statut, issue]) => (
-          <Issue key={statut} kind={issue.kind}>
-            {issue.mot}
-          </Issue>
+          <Issue key={statut} {...issue} />
         ))}
       </p>
       <Sous>Ligne d’état d’un bloc du terminal</Sous>
       <p className="atelier-ligne-etat">
-        <Issue kind="reussie">code 0</Issue>
+        <Issue {...issueDeLaFin(FIN_OK)} />
         <span className="t-donnee atelier-emploi">1,2 s</span>
         <Level level="read" />
       </p>
+      {/* Un refus n'a pas de niveau (UX C10) : l'issue et la raison. */}
       <p className="atelier-ligne-etat">
-        <Issue kind="refusee">Refusée</Issue>
-        <Level level="destructive" />
+        <Issue kind="refusee" />
+        <span>
+          <Ps code="Remove-Item" /> n’est pas sur la liste blanche.
+        </span>
       </p>
       <p className="atelier-ligne-etat">
-        <Issue kind="echec">échec, code 1</Issue>
+        <Issue {...issueDeLaFin({ exitCode: 1, cancelled: false, timedOut: false })} />
         <span className="t-donnee atelier-emploi">0,4 s</span>
         <Level level="read" />
       </p>
-      <Sous>Ordinaux et rubriques</Sous>
+      <Sous>Ordinaux</Sous>
       <p className="atelier-rangee">
         <Ordinal letter="α" name="module 1" />
         <span>Surface d’attaque</span>
         <Ordinal letter="β" name="module 2" />
         <span>Ports ouverts</span>
-        <Label>Rubrique</Label>
       </p>
     </Partie>
   )
@@ -532,41 +559,58 @@ function Signaux() {
 function Messages() {
   const [tour, setTour] = useState(0)
   const [occupe, setOccupe] = useState(true)
+  const [charge, setCharge] = useState(0)
   return (
-    <Partie id="atelier-messages" titre="Messages et états" chapeau="Filet de 2 px au ton, icône au ton, texte principal, aucun fond au repos. Une arrivée fraîche retombe en 400 ms.">
-      <div className="atelier-pile atelier-mesure-texte">
-        <Message title="Note">Le modèle répond en français. Les commandes restent en anglais.</Message>
-        <Message tone="sur" title="Conforme">Le pare-feu est actif sur les trois profils.</Message>
-        <Message tone="attention" title="Commande sensible" action={<Button size="s">Voir la liste blanche</Button>}>
+    <Partie
+      id="atelier-messages"
+      titre="Messages et états"
+      chapeau="Un message s’écrit comme une ligne du journal : la marque du système dans la marge, un mot de tête, puis la phrase. Une arrivée fraîche retombe en 400 ms."
+    >
+      <div className="atelier-mesure-texte">
+        <p className="phrase-note">Une note : le modèle répond en français, les commandes restent en anglais.</p>
+        <Message issue="reussie" word="Conforme">
+          Le pare-feu est actif sur les trois profils.
+        </Message>
+        <Message level="sensitive" action={<Button size="s">Voir la liste blanche</Button>}>
           Elle écrit sur le disque. Tu devras cocher la case pour l’exécuter.
         </Message>
-        <Message tone="eteint" title="Annulée">Tu as fermé la confirmation, rien n’a tourné.</Message>
+        <Message issue="neutre" word="Annulée">
+          Tu as fermé la confirmation, rien n’a tourné.
+        </Message>
         <Message
           key={tour}
-          tone="danger"
+          issue="refusee"
+          word="Refusée"
           fresh={tour > 0}
-          icon={<ShieldX aria-hidden="true" />}
-          title="Refusée"
           action={
             <Button size="s" variant="nu" onClick={() => setTour((t) => t + 1)}>
               Rejouer l’arrivée
             </Button>
           }
         >
-          <p>
-            <span className="t-donnee">Remove-Item</span> n’est pas sur la liste blanche. <a href="#atelier-messages">Voir la liste blanche</a>
-          </p>
+          <Ps code="Remove-Item" /> n’est pas sur la liste blanche. <a href="#atelier-messages">Voir la liste blanche</a>
         </Message>
         <ErrorBlock message="Ollama ne répond pas sur 127.0.0.1:11434." onRetry={rien} />
       </div>
       <Sous>Vide, chargement, squelette, occupé</Sous>
       <div className="atelier-colonnes">
-        <Empty action={<a href="#atelier-messages">Lancer un premier audit</a>}>Aucun audit pour l’instant.</Empty>
-        <Loading label="Analyse…" />
-        <div className="atelier-pile">
-          <Skeleton width="60%" />
-          <Skeleton />
-          <Skeleton width="80%" />
+        <Empty action={{ label: 'Lancer un premier audit', href: '#atelier-messages' }}>Aucun audit pour l’instant.</Empty>
+        <Loading label="Énumération des ports" />
+        {/* Le squelette d'une zone : sa structure écrite, une barre à la place de chaque valeur. Il paraît après 200 ms. */}
+        <div className="atelier-pile" data-essai="squelette">
+          <Band key={charge} head={<h3 className="t-titre-3">Serveur local</h3>} actions={<Button size="s" variant="nu" onClick={() => setCharge((c) => c + 1)}>Recharger</Button>}>
+            <DataList>
+              <Fact label="Adresse" literal>
+                <Skeleton signs={14} />
+              </Fact>
+              <Fact label="PowerShell" literal>
+                <Skeleton signs={5} />
+              </Fact>
+              <Fact label="Dernier audit" literal>
+                <Skeleton signs={8} />
+              </Fact>
+            </DataList>
+          </Band>
         </div>
         <div className="atelier-pile">
           <Button variant="feu" icon={<Play aria-hidden="true" />} busy={occupe} onClick={() => setOccupe((o) => !o)}>
@@ -604,7 +648,7 @@ function Code() {
         Dans une phrase : lance <Ps code="Get-Date -Format o" /> pour lire l’heure, ou appuie sur <Kbd>Ctrl</Kbd> <Kbd>K</Kbd> pour la palette.
       </p>
       <Ps as="bloc" code={SCRIPT} />
-      <Label>Commande à confirmer, jamais coupée</Label>
+      <Sous>Commande à confirmer, jamais coupée</Sous>
       <Ps as="commande" code="Get-ChildItem -Path C:\Users\toi\Documents\Rapports -Recurse -Filter *.json | Select-Object FullName, Length, LastWriteTime" />
       <Output label="Sortie de Get-NetFirewallProfile">{SORTIE}</Output>
       <div className="atelier-rangee">
@@ -618,14 +662,51 @@ function Code() {
 // ------------------------------------------------------------------ Calques
 
 const DOSSIER = 'C:\\Users\\toi'
-const CASE_SENSIBLE = 'J’ai lu la commande et je confirme qu’elle peut modifier ma machine ou contacter le réseau.'
-const AIDE_CASE = '« Exécuter » reste éteint tant que la case est vide.'
 const OBJET_SUPPRIME = 'Le rapport du 12 novembre quitte la liste des rapports. Ses constats restent dans le journal.'
 
+/** Des prévisualisations écrites pour l'atelier, de la forme que rend le serveur. Aucune n'est envoyée. */
+const sansRaison = { reasons: [], writes: [], network: [] }
+const LECTURE_TOI: PreviewAConfirmer = {
+  ticket: null,
+  expiresAt: null,
+  command: 'Get-Date',
+  cwd: DOSSIER,
+  verdict: { level: 'read', ...sansRaison, commands: [{ name: 'Get-Date', resolved: null, kind: 'Cmdlet', source: null, level: 'read', note: 'système' }] },
+}
+const LECTURE_MODELE: PreviewAConfirmer = {
+  ticket: null,
+  expiresAt: null,
+  command: 'Get-NetFirewallProfile | Select-Object Name, Enabled',
+  cwd: DOSSIER,
+  verdict: {
+    level: 'read',
+    ...sansRaison,
+    commands: [
+      { name: 'Get-NetFirewallProfile', resolved: null, kind: 'Function', source: null, level: 'read', note: 'pare-feu' },
+      { name: 'Select-Object', resolved: null, kind: 'Cmdlet', source: null, level: 'read', note: 'objets' },
+    ],
+  },
+}
+const SENSIBLE_MODELE: PreviewAConfirmer = {
+  ticket: null,
+  expiresAt: null,
+  command: 'Get-NetFirewallProfile | Export-Csv C:\\Users\\toi\\Documents\\pare-feu.csv',
+  cwd: DOSSIER,
+  verdict: {
+    level: 'sensitive',
+    reasons: [],
+    network: [],
+    writes: ['C:\\Users\\toi\\Documents\\pare-feu.csv'],
+    commands: [
+      { name: 'Get-NetFirewallProfile', resolved: null, kind: 'Function', source: null, level: 'read', note: 'pare-feu' },
+      { name: 'Export-Csv', resolved: null, kind: 'Cmdlet', source: null, level: 'sensitive', note: 'fichiers' },
+    ],
+  },
+}
+const EXPLICATION = 'Exemple de l’atelier : le modèle exporterait l’état des trois profils dans un fichier.'
+
 function Calques() {
-  const [ack, setAck] = useState(false)
-  const [ackVrai, setAckVrai] = useState(false)
-  const [ouvert, setOuvert] = useState<null | 'execution' | 'sensible' | 'suppression' | 'champ' | 'gauche' | 'droite' | 'bas'>(null)
+  const [ouvert, setOuvert] = useState<null | 'lecture-toi' | 'lecture-modele' | 'sensible' | 'suppression' | 'champ' | 'gauche' | 'droite' | 'bas'>(null)
   const fermer = (): void => setOuvert(null)
   return (
     <Partie
@@ -635,95 +716,48 @@ function Calques() {
     >
       <div className="atelier-scenes">
         <div className="atelier-scene">
-          <PanneauCalque
-            title="Exécuter cette commande ?"
-            onClose={rien}
-            lintel
-            question
-            size="l"
-            footer={
-              <>
-                <Button variant="feu">Exécuter</Button>
-                <Button>Annuler</Button>
-              </>
-            }
-          >
-            <Ps as="commande" code="Get-NetFirewallProfile | Select-Object Name, Enabled" />
-            <p className="atelier-rangee">
-              <Level level="read" />
-              <span>Lecture seule : la commande ne modifie rien.</span>
-            </p>
-            <DataList>
-              <Fact label="Dossier" literal>
-                {DOSSIER}
-              </Fact>
-            </DataList>
-          </PanneauCalque>
+          <ApercuCommandConfirm preview={LECTURE_TOI} origine="toi" />
         </div>
         <div className="atelier-scene">
-          <PanneauCalque
-            title="Exécuter cette commande ?"
-            onClose={rien}
-            lintel
-            question
-            size="l"
-            footer={
-              <>
-                <Button variant="feu" disabled={!ack}>
-                  Exécuter
-                </Button>
-                <Button>Annuler</Button>
-              </>
-            }
-          >
-            <Ps as="commande" code="Set-NetFirewallProfile -Profile Public -Enabled True" />
-            <p className="atelier-rangee">
-              <Level level="sensitive" />
-              <span>Elle écrit, contacte le réseau ou agit sur le système.</span>
-            </p>
-            <p className="atelier-emploi">Proposée par le modèle. Rien ne s’exécute sans ton accord.</p>
-            <DataList>
-              <Fact label="Dossier" literal>
-                {DOSSIER}
-              </Fact>
-            </DataList>
-            <Checkbox label={CASE_SENSIBLE} description={AIDE_CASE} checked={ack} onChange={setAck} />
-          </PanneauCalque>
+          <ApercuCommandConfirm preview={SENSIBLE_MODELE} origine="modele" explication={EXPLICATION} />
         </div>
         <div className="atelier-scene">
           <PanneauCalque
             title="Supprimer ce rapport ?"
             onClose={rien}
             question
+            alerte
             size="s"
             footer={
               <>
-                <Button variant="danger">Supprimer</Button>
+                <Button variant="danger" icon={<Trash2 aria-hidden="true" />}>
+                  Supprimer
+                </Button>
                 <Button>Annuler</Button>
               </>
             }
           >
             <p>{OBJET_SUPPRIME}</p>
-            <p className="atelier-emploi">Cette action ne se défait pas.</p>
+            <p className="phrase-note">Cette action ne se défait pas.</p>
           </PanneauCalque>
         </div>
         <div className="atelier-scene atelier-scene-notifications">
-          <Notification toast={{ id: 1, tone: 'ok', title: 'Réglage enregistré' }} open pause onClose={rien} onParti={rien} />
-          <Notification toast={{ id: 2, tone: 'info', title: 'Rapport exporté', body: 'rapport-2026-11-12.json' }} open pause onClose={rien} onParti={rien} />
-          <Notification toast={{ id: 3, tone: 'erreur', title: 'Ollama ne répond pas', body: 'Elle reste jusqu’à ce que tu la fermes.' }} open pause onClose={rien} onParti={rien} />
+          {/* Les lignes de la vraie pile, dans une pièce dessinée par l'atelier : la vraie est fixée au bord de la fenêtre. */}
+          <div className="atelier-piece" data-essai="notifications">
+            <Notification toast={{ id: 1, tone: 'ok', title: 'Réglage enregistré', body: 'Mode strict' }} open pause onClose={rien} onParti={rien} />
+            <Notification toast={{ id: 2, tone: 'info', title: 'Rapport exporté', body: 'rapport-2026-11-12.json' }} open pause onClose={rien} onParti={rien} />
+            <Notification toast={{ id: 3, tone: 'erreur', title: 'Ollama ne répond pas', body: 'Rien ne répond sur 127.0.0.1:11434. Elle reste jusqu’à ce que tu la fermes.' }} open pause onClose={rien} onParti={rien} />
+          </div>
+          <div className="atelier-piece" data-essai="compte">
+            <CompteDesNotifications erreurs={3} autres={0} />
+          </div>
         </div>
       </div>
       <Sous>Ouvrir les vrais calques</Sous>
       <div className="atelier-rangee">
-        <Button onClick={() => setOuvert('execution')}>Confirmation ancrée en bas</Button>
-        <Button
-          onClick={() => {
-            setAckVrai(false)
-            setOuvert('sensible')
-          }}
-        >
-          Confirmation sensible
-        </Button>
+        <Button onClick={() => setOuvert('lecture-toi')}>Lecture tapée par toi</Button>
+        <Button onClick={() => setOuvert('lecture-modele')}>Lecture proposée par le modèle</Button>
+        <Button onClick={() => setOuvert('sensible')}>Confirmation sensible</Button>
         <Button onClick={() => setOuvert('suppression')}>Suppression centrée</Button>
         <Button onClick={() => setOuvert('champ')}>Dialogue avec un champ</Button>
         <Button onClick={() => setOuvert('gauche')}>Volet gauche</Button>
@@ -734,47 +768,12 @@ function Calques() {
         <Pousser />
         <Toasts />
       </ToastProvider>
-      {/* Une lecture tapée par toi : le seul cas où « Exécuter » prend le focus (ARB U7). */}
-      <ConfirmDialog
-        open={ouvert === 'execution'}
-        title="Exécuter cette commande ?"
-        confirmLabel="Exécuter"
-        confirmIcon={<Play aria-hidden="true" />}
-        initialFocus="confirm"
-        placement="bas"
-        size="l"
-        lintel
-        onConfirm={fermer}
-        onCancel={fermer}
-      >
-        <Ps as="commande" id="atelier-commande" code="Get-Date" />
-        <p className="atelier-rangee">
-          <Level level="read" />
-          <span>Lecture seule : la commande ne modifie rien.</span>
-        </p>
-        <p className="atelier-emploi">Exemple de l’atelier : « Exécuter » ferme ce dialogue sans rien lancer.</p>
-      </ConfirmDialog>
-      {/* Proposée par le modèle, sensible : le focus va à la case, « Exécuter » reste éteint tant qu'elle est vide. */}
-      <ConfirmDialog
-        open={ouvert === 'sensible'}
-        title="Exécuter cette commande ?"
-        confirmLabel="Exécuter"
-        confirmIcon={<Play aria-hidden="true" />}
-        confirmDisabled={!ackVrai}
-        placement="bas"
-        size="l"
-        lintel
-        onConfirm={fermer}
-        onCancel={fermer}
-      >
-        <Ps as="commande" code="Set-NetFirewallProfile -Profile Public -Enabled True" />
-        <p className="atelier-rangee">
-          <Level level="sensitive" />
-          <span>Elle écrit, contacte le réseau ou agit sur le système.</span>
-        </p>
-        <p className="atelier-emploi">Proposée par le modèle. Exemple de l’atelier : rien ne s’exécute.</p>
-        <Checkbox label={CASE_SENSIBLE} description={AIDE_CASE} checked={ackVrai} onChange={setAckVrai} />
-      </ConfirmDialog>
+      {/* Une lecture tapée par toi : le seul cas où « Exécuter » prend le focus (ARB U7). « Exécuter » ferme sans rien lancer. */}
+      <CommandConfirm open={ouvert === 'lecture-toi'} preview={LECTURE_TOI} origine="toi" onConfirm={fermer} onCancel={fermer} />
+      {/* Une lecture proposée par le modèle : le focus va à « Annuler ». */}
+      <CommandConfirm open={ouvert === 'lecture-modele'} preview={LECTURE_MODELE} origine="modele" onConfirm={fermer} onCancel={fermer} />
+      {/* Sensible : le focus va à la case, « Exécuter » reste éteint tant qu'elle est vide. */}
+      <CommandConfirm open={ouvert === 'sensible'} preview={SENSIBLE_MODELE} origine="modele" explication={EXPLICATION} onConfirm={fermer} onCancel={fermer} />
       <ConfirmDialog
         open={ouvert === 'suppression'}
         title="Supprimer ce rapport ?"
@@ -786,7 +785,7 @@ function Calques() {
         onCancel={fermer}
       >
         <p>{OBJET_SUPPRIME}</p>
-        <p className="atelier-emploi">Exemple de l’atelier : rien n’est supprimé.</p>
+        <p className="phrase-note">Exemple de l’atelier : rien n’est supprimé.</p>
       </ConfirmDialog>
       <Modal open={ouvert === 'champ'} title="Déclarer une cible" onClose={fermer} footer={<Button onClick={fermer}>Fermer</Button>}>
         <Field label="Adresse" help="Sous 37,5 rem, ce dialogue s’ancre en haut : le clavier ne le couvre pas.">
@@ -806,9 +805,9 @@ function Pousser() {
   const push = useToast()
   return (
     <div className="atelier-rangee">
-      <Button onClick={() => push('ok', 'Réglage enregistré')}>Notification de succès</Button>
+      <Button onClick={() => push('ok', 'Réglage enregistré', 'Mode strict')}>Notification de succès</Button>
       <Button onClick={() => push('info', 'Rapport exporté', 'rapport-2026-11-12.json')}>Notification d’information</Button>
-      <Button onClick={() => push('erreur', 'Ollama ne répond pas', 'Elle reste jusqu’à ce que tu la fermes.')}>Notification d’erreur</Button>
+      <Button onClick={() => push('erreur', 'Ollama ne répond pas', 'Rien ne répond sur 127.0.0.1:11434. Elle reste jusqu’à ce que tu la fermes.')}>Notification d’erreur</Button>
     </div>
   )
 }
@@ -842,11 +841,11 @@ function Tactile() {
     >
       <div className="atelier-colonnes">
         <div>
-          <Label>Pointeur fin</Label>
+          <Sous>Pointeur fin</Sous>
           <Commandes id="atelier-fin" />
         </div>
         <div className="atelier-tactile">
-          <Label>Au doigt</Label>
+          <Sous>Au doigt</Sous>
           <Commandes id="atelier-doigt" />
         </div>
       </div>

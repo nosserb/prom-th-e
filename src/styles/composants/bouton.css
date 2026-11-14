@@ -67,9 +67,12 @@
   font: var(--t-note);
   font-weight: var(--graisse-moyenne);
 }
+/* Grand : le libellé en --t-corps 500, 16 px dans 44 (CD, décision 23). */
 .bouton[data-taille='l'] {
   --bouton-h: var(--ctl-l);
   padding-inline: var(--esp-5);
+  font: var(--t-corps);
+  font-weight: var(--graisse-moyenne);
 }
 .bouton[data-bloc] {
   display: flex;

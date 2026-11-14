@@ -36,6 +36,8 @@ interface Declaration {
 interface Block {
   prelude: string
   line: number
+  /** Prélude du bloc qui le contient (`@media …`), vide au premier niveau. */
+  parent: string
 }
 interface Parsed {
   declarations: Declaration[]
@@ -55,7 +57,7 @@ function parse(css: string): Parsed {
     buffer = ''
     if (end === '{') {
       const prelude = text.replace(/\s+/g, ' ')
-      blocks.push({ prelude, line: start })
+      blocks.push({ prelude, line: start, parent: open.at(-1) ?? '' })
       open.push(prelude)
       return
     }
@@ -165,6 +167,8 @@ const RULES: Record<string, Rule> = {
     for (const s of sheets) {
       for (const block of parse(s.css).blocks) {
         if (block.prelude.startsWith('@')) continue
+        // Le coupe-circuit du mouvement réduit nomme l'indicateur qu'il garde vivant : il le précise, il ne le définit pas.
+        if (s.file === 'socle/mouvement.css' && /^@media \(prefers-reduced-motion: reduce\)/.test(block.parent)) continue
         // Sujet de chaque sélecteur : le dernier composé, sans le contenu des pseudo-classes fonctionnelles. Sa première classe est celle qu'il définit.
         // Un composé qui commence par & (imbrication) précise son parent : ses classes sont des états, pas des définitions.
         for (const selector of block.prelude.replace(/\((?:[^()]|\([^()]*\))*\)/g, '').split(',')) {
@@ -248,9 +252,11 @@ const FAULTY: Record<keyof typeof RULES, { sheets: Sheet[]; expected: string[] }
     sheets: [
       { file: 'composants/bouton.css', css: '.bouton { color: var(--texte) }\n.bouton.actif, .bouton:is(.a, .b) { color: var(--or) }\n.lien { &.actif { color: var(--or) } }' },
       { file: 'composants/onglets.css', css: '.onglet.actif { color: var(--or) }\n.calque .bouton { margin: 0 }\n.onglet { &.actif { color: var(--or) } }' },
+      { file: 'composants/etats.css', css: '.occupe { animation: pas 1s infinite }\n.etat-vide { gap: 0 }' },
+      { file: 'socle/mouvement.css', css: '@media (prefers-reduced-motion: reduce) {\n  .occupe { animation: clignote 1s infinite !important }\n}\n.etat-vide { gap: 0 }' },
       { file: 'presentation/tete.css', css: '.tete > .bouton:hover { color: var(--feu) }\n.tete .marque { gap: var(--esp-2) }\n.tete :is(.marque, .lien) { gap: 0 }' },
     ],
-    expected: ['.bouton : composants/bouton.css, composants/onglets.css, presentation/tete.css'],
+    expected: ['.bouton : composants/bouton.css, composants/onglets.css, presentation/tete.css', '.etat-vide : composants/etats.css, socle/mouvement.css'],
   },
   'font-variation-settings seulement dans utilitaires.css': {
     sheets: [

@@ -1,7 +1,9 @@
 /*
  * Volet : tiroir, « Sections », exemples, conversations (B-plan 1.4, MVT 10). Toujours monté. Fermé : visibility: hidden
  * (après sa sortie) et inert, posé par le composant. Ouvert : glissement en --mvt-entree, sortie en --mvt-sortie.
- * L'ombre n'existe que volet ouvert : fermé, rien ne déborde de la fenêtre (critère 34).
+ * Le volet garde son ombre pendant toute sa sortie (CD, décision 20) : fermé, il est caché, son ombre avec (critère 9).
+ * Sous 37,5 rem, le calque prend 100vw : il reste dans l'écran même si la page déborde (RESP R4). Volet bas : sa marge basse
+ * tient compte de la zone sûre de l'écran, comme le pied d'une feuille (RESP R13).
  * Attributs lus : data-ouvert (sur .volet-calque), data-cote, data-cache.
  */
 .volet-calque {
@@ -10,6 +12,13 @@
   z-index: var(--z-tiroir);
   visibility: hidden;
   transition: visibility 0s linear var(--duree-2);
+}
+@media (width < 37.5rem) {
+  .volet-calque {
+    inset: 0 auto auto 0;
+    inline-size: 100vw;
+    block-size: 100dvh;
+  }
 }
 .volet-calque[data-ouvert] {
   visibility: visible;
@@ -34,6 +43,7 @@
   border: 0 solid var(--trait-2);
   border-radius: 0;
   background: var(--surface-1);
+  box-shadow: var(--elev-flottant);
   transition: translate var(--mvt-sortie);
 }
 .volet[data-cote='gauche'] {
@@ -60,7 +70,6 @@
 }
 .volet-calque[data-ouvert] .volet {
   translate: 0 0;
-  box-shadow: var(--elev-flottant);
   transition: translate var(--mvt-entree);
 }
 /* Anneau rentré (CD, décision 18), forcé pareil dans l'atelier. */
@@ -97,4 +106,7 @@
   overscroll-behavior: contain;
   font: var(--t-interface);
   color: var(--texte);
+}
+.volet[data-cote='bas'] > .volet-corps {
+  padding-block-end: max(var(--esp-4), env(safe-area-inset-bottom));
 }

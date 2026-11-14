@@ -5,17 +5,21 @@
  * Issue : la marque porte la couleur, le mot reste en --texte 500 (CD, décision 4, T18 corrigé). Marque : carré de 4 cellules
  * (plein, demi, contour) dans une marge de 24 px, ou pour « Refusée » le bouclier barré de 16 px en --danger, à la place du carré.
  * « En cours » clignote sur l'horloge du feu (960 ms, 8 pas).
- * Attributs lus : data-niveau, data-issue. Variable : --issue-c (couleur de la marque).
+ * Attributs lus : data-niveau, data-issue (sur la marque, MarqueIssue, que l'issue, le message et la notification partagent).
+ * Variable : --issue-c (couleur de la marque).
  */
+/* La ligne de base du niveau est celle de son mot : l'icône se centre sur la ligne, le mot s'aligne sur ses voisins (la phrase
+   qui le suit dans une confirmation). Sans cela, la ligne de base serait le bas de l'icône. */
 .niveau {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--esp-1);
   font: var(--t-note);
   font-weight: var(--graisse-moyenne);
   white-space: nowrap;
 }
 .niveau > svg {
+  align-self: center;
   inline-size: var(--ico-s);
   block-size: var(--ico-s);
   stroke-width: var(--ico-trait);
@@ -68,21 +72,21 @@
   stroke: var(--issue-c);
   stroke-width: 1;
 }
-.issue[data-issue='en-cours'],
-.issue[data-issue='a-toi'] {
+.marge-etat[data-issue='en-cours'],
+.marge-etat[data-issue='a-toi'] {
   --issue-c: var(--ton-attention-plein);
 }
-.issue[data-issue='reussie'] {
+.marge-etat[data-issue='reussie'] {
   --issue-c: var(--ton-sur-plein);
 }
-.issue[data-issue='echec'],
-.issue[data-issue='refusee'] {
+.marge-etat[data-issue='echec'],
+.marge-etat[data-issue='refusee'] {
   --issue-c: var(--ton-danger-plein);
 }
-.issue[data-issue='neutre'] {
+.marge-etat[data-issue='neutre'] {
   --issue-c: var(--ton-eteint-plein);
 }
-.issue[data-issue='en-cours'] .issue-carre {
+.marge-etat[data-issue='en-cours'] .issue-carre {
   animation: clignote calc(var(--pas-feu) * 8) infinite;
 }
 .issue-icone {

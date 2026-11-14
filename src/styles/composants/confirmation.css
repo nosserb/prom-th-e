@@ -1,0 +1,25 @@
+/*
+ * Confirmation d'une commande (CommandConfirm, UX C4, CD partie 3 F4-3), dans le corps d'une ConfirmDialog.
+ * La ligne du niveau : le mot du niveau à gauche, sa phrase à droite sur la même ligne de base, et sous la phrase, dans sa
+ * colonne, ce que la politique demande de lire avant de confirmer. Une note (modèle, contexte de la politique) est une
+ * phrase-note (texte.css).
+ */
+.confirmation-niveau {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--esp-1) var(--esp-3);
+  font: var(--t-interface);
+  color: var(--texte);
+}
+.confirmation-phrase {
+  grid-column: 2;
+  margin: 0;
+}
+/* Une valeur par ligne dans un fait : un chemin écrit, une commande du pipeline et son niveau. */
+.confirmation-ligne {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--esp-2);
+}
