@@ -13,14 +13,14 @@
   --graisse-moyenne: 500;
   --graisse-forte: 600;
 
-  --suivi-serre: -0.02em;
+  --suivi-serre: -0.015em;
   --suivi-titre: -0.01em;
   --suivi-capitales: 0.08em;
 
   /* Axe optique de Bricolage, lu par utilitaires.css sur chaque élément. 14 : texte sans classe .t-*. */
   --opsz: 14;
-  --opsz-affiche: 96;
-  --opsz-titre-1: 60;
+  --opsz-affiche: 60;
+  --opsz-titre-1: 40;
   --opsz-titre-2: 24;
   --opsz-titre-3: 18;
 

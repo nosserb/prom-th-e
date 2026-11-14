@@ -18,10 +18,17 @@
   .atelier-emploi {
     color: var(--texte-2);
   }
+  /* Une seule piste qui peut rétrécir : un tableau large ne pousse plus la page (RESP R3, QA B1). */
   .atelier-partie {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--esp-5);
     margin-block-start: var(--esp-8);
+  }
+  /* Les tableaux des contrastes défilent dans leur cadre, au clavier compris (zone focalisable et nommée). */
+  .atelier-defile {
+    overflow-x: auto;
+    border-radius: 0;
   }
   .atelier-chapeau {
     max-inline-size: 68ch;
@@ -165,6 +172,16 @@
     padding-block: var(--esp-1);
     border-block-end: 1px solid var(--trait);
   }
+  /* Sous 37,5 rem : le jeton et sa valeur sur une ligne, le tracé dessous. */
+  @media (width < 37.5rem) {
+    .atelier-mesure {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--esp-2) var(--esp-4);
+    }
+    .atelier-mesure > :nth-child(3) {
+      grid-column: 1 / -1;
+    }
+  }
   .atelier-trace {
     display: flex;
     align-items: center;
@@ -280,6 +297,10 @@
   .atelier-cadre-24 {
     inline-size: min(100%, 24rem);
   }
+  .atelier-cadre-large {
+    padding: var(--esp-3);
+    outline: 1px dashed var(--trait-2);
+  }
   .atelier-ligne-etat {
     display: flex;
     flex-wrap: wrap;
@@ -311,6 +332,7 @@
     --ctl-m: 2.75rem;
     --ctl-l: 3rem;
     --ligne-min: 2.75rem;
+    --rangee: max(2.5rem, var(--ctl-m));
     --t-saisie: 400 1rem / 1.55 var(--f-code);
     --t-saisie-texte: 400 1rem / 1.45 var(--f-texte);
   }
@@ -335,11 +357,13 @@
   .atelier-motif-frise {
     display: block;
     inline-size: 20rem;
-    block-size: 12px;
+    max-inline-size: 100%;
+    block-size: calc(var(--cellule) * 6);
   }
   .atelier-motif-logo {
     display: block;
     inline-size: 330px;
+    max-inline-size: 100%;
     block-size: auto;
   }
   .atelier-liste-repli {

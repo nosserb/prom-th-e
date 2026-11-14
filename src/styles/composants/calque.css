@@ -4,6 +4,7 @@
  * de la console posera sur :root en F4 pour ancrer la confirmation au bas de sa colonne, 0 sinon).
  * Attributs lus : data-placement, data-etat (usePresence), data-taille. Une requête de largeur de fenêtre est permise ici
  * (echelles.css) : sous 37,5 rem, la fenêtre devient une feuille ancrée en bas, ou en haut si elle contient un champ de texte.
+ * Sous 30 rem de haut (zoom à 400 %, téléphone couché), le panneau entier défile pour que ses boutons restent atteignables.
  */
 .calque-voile {
   position: fixed;
@@ -48,17 +49,17 @@
 .calque[data-taille='xl'] {
   --calque-l: 55rem;
 }
-/* Le panneau ne prend le focus que s'il n'a aucun élément focalisable : l'anneau reste alors dans son bord. */
-.calque:focus-visible {
+/* Le panneau ne prend le focus que s'il n'a aucun élément focalisable : l'anneau reste alors dans son bord (CD, décision 18). */
+.calque:is(:focus-visible, [data-force~='focus']) {
   outline-offset: -2px;
 }
 
-/* Linteau : la frise de 12 px au bord haut, réservée au dialogue d'exécution (ARB 2.6 et V5). */
+/* Linteau : la frise de 6 cellules (12 px) au bord haut, réservée au dialogue d'exécution (ARB 2.6 et V5). */
 .calque-linteau {
   display: block;
   flex: none;
   inline-size: 100%;
-  block-size: 12px;
+  block-size: calc(var(--cellule) * 6);
 }
 
 .calque-tete {
@@ -152,5 +153,26 @@
   }
   .calque-pied > [data-variante] {
     min-block-size: var(--ctl-l);
+  }
+}
+
+/* Fenêtre basse (RESP R6, B-decisions 13) : à 320 × 256, un pied rogné laisserait « Annuler » hors de portée. Le voile perd sa
+   marge, le panneau prend toute la hauteur et défile en entier (le corps ne défile plus seul), le linteau s'efface. */
+@media (height < 30rem) {
+  .calque-voile,
+  .calque-voile[data-placement='bas'],
+  .calque-voile:has(textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit'])) {
+    padding: 0;
+  }
+  .calque {
+    max-block-size: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .calque-corps {
+    overflow: visible;
+  }
+  .calque-linteau {
+    display: none;
   }
 }

@@ -75,7 +75,7 @@ const STYLES = [
 
 const ESPACES = ['--esp-1', '--esp-2', '--esp-3', '--esp-4', '--esp-5', '--esp-6', '--esp-7', '--esp-8', '--esp-9', '--esp-10', '--esp-section', '--esp-gouttiere', '--esp-gouttiere-presentation', '--esp-colonnes']
 const DIMENSIONS = ['--page-max', '--page-max-presentation', '--lat-l', '--barre-h', '--barre-h-presentation']
-const CONTROLES = ['--ctl-s', '--ctl-m', '--ctl-l', '--ligne-min', '--cible-min']
+const CONTROLES = ['--ctl-s', '--ctl-m', '--ctl-l', '--ligne-min', '--cible-min', '--rangee']
 const ICONES = ['--ico-s', '--ico-m']
 const RAYONS = ['--r-0', '--r-controle', '--r-flottant']
 const DUREES = ['--duree-1', '--duree-2', '--duree-3', '--duree-4', '--pas-feu', '--attente', '--allumage']
@@ -106,7 +106,7 @@ function lire(sonde: HTMLElement, exemples: Map<string, HTMLElement>): Lecture {
     if (c) couleur.set(jeton, c)
   }
   sonde.style.color = ''
-  for (const jeton of [...ESPACES, ...DIMENSIONS, ...CONTROLES, ...ICONES, ...RAYONS, '--flamme']) {
+  for (const jeton of [...ESPACES, ...DIMENSIONS, ...CONTROLES, ...ICONES, ...RAYONS, '--flamme', '--cellule']) {
     sonde.style.width = `var(${jeton})`
     longueur.set(jeton, parseFloat(getComputedStyle(sonde).width))
   }
@@ -137,9 +137,19 @@ function Partie({ id, titre, children }: { id: string; titre: string; children: 
   )
 }
 
+/** Un tableau large défile dans son cadre, pas la page (RESP R3). La zone se prend au clavier et porte le nom du tableau. */
+function Defile({ nom, children }: { nom: string; children: ReactNode }) {
+  return (
+    <div className="atelier-defile" role="region" aria-label={nom} tabIndex={0}>
+      {children}
+    </div>
+  )
+}
+
 /** Une ligne par teinte, une case par fond : le nombre est écrit dans la teinte, sur le fond. */
 function TableSurFonds({ titre, teintes, seuil, c }: { titre: string; teintes: (Teinte & { seuil?: number })[]; seuil: number | null; c: Map<string, Rgba> }) {
   return (
+    <Defile nom={titre}>
     <table className="atelier-table">
       <caption className="t-titre-3">{titre}</caption>
       <thead className="t-etiquette">
@@ -176,6 +186,7 @@ function TableSurFonds({ titre, teintes, seuil, c }: { titre: string; teintes: (
         })}
       </tbody>
     </table>
+    </Defile>
   )
 }
 
@@ -211,6 +222,7 @@ function Couleurs({ m }: { m: Lecture }) {
       <TableSurFonds titre="Traits, seuil 3 pour le contour d’un contrôle" teintes={TRAITS} seuil={null} c={c} />
       <TableSurFonds titre="Anneau de focus, seuil 3" teintes={[{ jeton: '--anneau', emploi: '2 px, décalé de 2 px' }]} seuil={3} c={c} />
 
+      <Defile nom="Gravité : segment et nombre">
       <table className="atelier-table">
         <caption className="t-titre-3">Gravité : segment sur surface 1 (seuil 3), nombre dans le segment (seuil 4,5)</caption>
         <thead className="t-etiquette">
@@ -243,7 +255,9 @@ function Couleurs({ m }: { m: Lecture }) {
           })}
         </tbody>
       </table>
+      </Defile>
 
+      <Defile nom="Aplats, voile, sélection, séries">
       <table className="atelier-table">
         <caption className="t-titre-3">Aplats, voile, sélection, séries</caption>
         <thead className="t-etiquette">
@@ -299,7 +313,9 @@ function Couleurs({ m }: { m: Lecture }) {
           })}
         </tbody>
       </table>
+      </Defile>
 
+      <Defile nom="Coloration PowerShell sur le fond creux">
       <table className="atelier-table">
         <caption className="t-titre-3">Coloration PowerShell sur le fond creux, seuil 4,5 (valeurs de l’héritage, sauf le commentaire)</caption>
         <thead className="t-etiquette">
@@ -328,6 +344,7 @@ function Couleurs({ m }: { m: Lecture }) {
           })}
         </tbody>
       </table>
+      </Defile>
 
       <h3 className="t-titre-3 atelier-sous-titre">Tons et niveaux</h3>
       <ul className="atelier-tons">
@@ -402,7 +419,10 @@ function Echelles({ m }: { m: Lecture }) {
         {ICONES.map((j) => (
           <Ligne key={j} jeton={j} valeur={l(j)}><span className="atelier-icone" style={{ inlineSize: `var(${j})`, blockSize: `var(${j})` }} /></Ligne>
         ))}
-        <Ligne jeton="--flamme" valeur={`${l('--flamme')} de large, 2 px par cellule`}>
+        <Ligne jeton="--cellule" valeur={`${l('--cellule')}, l’unité de chaque motif`}>
+          <span className="atelier-icone" style={{ inlineSize: 'var(--cellule)', blockSize: 'var(--cellule)' }} />
+        </Ligne>
+        <Ligne jeton="--flamme" valeur={`${l('--flamme')} de large, 18 cellules`}>
           <Flame className="atelier-flamme" />
         </Ligne>
       </ul>

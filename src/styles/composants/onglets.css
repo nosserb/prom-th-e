@@ -2,7 +2,9 @@
  * Onglets et segments (B-plan 1.4, ARB T15, MVT 6). Onglet actif : texte en --texte et filet or de 2 px dessous.
  * Pas d'indicateur glissant, pas de fondu entre panneaux : aux flèches, la réponse est immédiate.
  * Les onglets passent à la ligne plutôt que de défiler : la sortie d'une commande est le seul défilement horizontal admis.
- * data-force (« survol ») sert à l'atelier.
+ * Anneau rentré de 2 px sur l'onglet, le segment et le panneau (CD, décision 18) : deux anneaux voisins ne se chevauchent pas.
+ * L'anneau est entier, le filet or du choix passe dessous (onglet : isolation et filet en z-index -1, segment : ombre intérieure). data-force (« survol », « focus »)
+ * sert à l'atelier et dessine pareil.
  */
 .onglets {
   display: flex;
@@ -10,12 +12,14 @@
   gap: 0 var(--esp-1);
   border-block-end: 1px solid var(--trait);
 }
+/* Une rangée de structure : --rangee, 40 px au pointeur fin, 44 au doigt (CD, décision 8). */
 .onglet {
   position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   gap: var(--esp-2);
-  min-block-size: calc(var(--ctl-m) + var(--esp-2));
+  min-block-size: var(--rangee);
   padding: 0 var(--esp-3);
   border: 0;
   border-radius: 0;
@@ -33,6 +37,7 @@
   position: absolute;
   inset-inline: 0;
   inset-block-end: -1px;
+  z-index: -1;
   block-size: 2px;
   transition: background-color var(--mvt-survol);
 }
@@ -48,8 +53,7 @@
     color: var(--texte);
   }
 }
-/* L'anneau reste dans l'onglet : la liste passe à la ligne et deux anneaux voisins ne se chevauchent pas. */
-.onglet:focus-visible {
+.onglet:is(:focus-visible, [data-force~='focus']) {
   outline-offset: -2px;
 }
 .onglet > svg {
@@ -63,27 +67,37 @@
 .onglet-panneau {
   border-radius: 0;
 }
+.onglet-panneau:is(:focus-visible, [data-force~='focus']) {
+  outline-offset: -2px;
+}
 
-/* Segments : boutons à bascule côte à côte, dans un contour de contrôle. Choisi : fond --surface-2 et filet or dessous. */
+/* Segments : boutons à bascule côte à côte, dans un contour de contrôle. Choisi : fond --surface-2 et filet or dessous.
+   .segmente prend toute la place de son parent : c'est elle que Segmented mesure pour choisir entre segments et liste, et
+   elle ne change pas de largeur en changeant de rendu (RESP R1). Le groupe, dedans, a la largeur de ses segments.
+   Le contour du groupe est un outline rentré : le segment garde la hauteur du contrôle, 44 px au doigt (RESP R7).
+   Les segments restent dans le flux, sans position ni isolation : un contour se peint après les fonds du flux, il reste donc
+   visible sur le segment choisi.
+   Le filet or est une ombre intérieure de 3 px dont le contour couvre la dernière ligne : 2 px d'or posés sur le contour. */
 .segmente {
+  display: block;
+  inline-size: 100%;
+}
+.segmente-groupe {
   display: inline-flex;
   flex-wrap: wrap;
-  inline-size: fit-content;
   max-inline-size: 100%;
-  border: 1px solid var(--trait-fort);
+  vertical-align: top;
   border-radius: var(--r-controle);
-}
-.segmente:has(> select) {
-  display: block;
-  inline-size: auto;
-  border: 0;
+  /* Les coins carrés des segments ne dépassent pas l'arrondi du contour. */
+  overflow: clip;
+  outline: 1px solid var(--trait-fort);
+  outline-offset: -1px;
 }
 .segment {
-  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--esp-2);
-  min-block-size: calc(var(--ctl-m) - 2px);
+  min-block-size: var(--ctl-m);
   padding: 0 var(--esp-3);
   border: 0;
   border-inline-start: 1px solid var(--trait-2);
@@ -92,28 +106,20 @@
   color: var(--texte-2);
   font: var(--t-note);
   font-weight: var(--graisse-moyenne);
+  box-shadow: inset 0 calc(-2px - 1px) 0 transparent;
   cursor: pointer;
   transition:
     color var(--mvt-survol),
-    background-color var(--mvt-survol);
+    background-color var(--mvt-survol),
+    box-shadow var(--mvt-survol);
 }
 .segment:first-child {
   border-inline-start: 0;
 }
-.segment::after {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: 0;
-  block-size: 2px;
-  transition: background-color var(--mvt-survol);
-}
 .segment[aria-pressed='true'] {
   background: var(--surface-2);
+  box-shadow: inset 0 calc(-2px - 1px) 0 var(--or);
   color: var(--texte);
-}
-.segment[aria-pressed='true']::after {
-  background: var(--or);
 }
 @media (hover: hover) {
   .segment:is(:hover, [data-force~='survol']):not([aria-pressed='true']) {
@@ -121,7 +127,10 @@
     color: var(--texte);
   }
 }
-.segment:focus-visible {
+/* Le contour du groupe se peint après les anneaux de ses segments : le segment focalisé passe en position relative, peint
+   après le flux, et son anneau couvre le contour sur ses bords. */
+.segment:is(:focus-visible, [data-force~='focus']) {
+  position: relative;
   outline-offset: -2px;
 }
 .segment-compte {

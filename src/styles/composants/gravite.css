@@ -1,5 +1,6 @@
 /*
- * Gravité d'un constat (ARB 2.1) : cinq pixels de 6 px, n allumés au cran de la gravité, les autres en --trait-2, et le mot.
+ * Gravité d'un constat (ARB 2.1) : cinq cases de 3 cellules séparées d'une cellule (6 et 2 px), n allumées au cran de la gravité,
+ * les autres en --trait-2, et le mot. Bords nets (crispEdges) : chaque case reste un carré plein à toute densité.
  * « Critique » est à 1,04:1 de l'ambre : la jauge et le mot ne se quittent jamais.
  * Attribut lu : data-gravite (les suffixes des données, comme --sev-*). Variable : --gravite-c.
  */
@@ -15,6 +16,9 @@
 .jauge-gravite > svg {
   display: block;
   flex: none;
+  inline-size: calc(var(--cellule) * 19);
+  block-size: calc(var(--cellule) * 3);
+  shape-rendering: crispEdges;
 }
 .jauge-gravite rect {
   fill: var(--trait-2);

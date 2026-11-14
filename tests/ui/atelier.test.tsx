@@ -10,7 +10,7 @@ describe('atelier des jetons', () => {
     render(<App />)
     expect(await screen.findByRole('heading', { level: 1, name: 'Atelier des jetons' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Styles de texte' })).toBeInTheDocument()
-    for (const partie of ['Points à trancher par le CD', 'Boutons', 'Calques', 'Motifs']) {
+    for (const partie of ['Arbitrage du CD', 'Boutons', 'Calques', 'Motifs']) {
       expect(screen.getByRole('heading', { level: 2, name: partie })).toBeInTheDocument()
     }
   })

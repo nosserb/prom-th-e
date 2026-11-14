@@ -1,6 +1,7 @@
 /*
  * Motifs hors du logo (ARB 2.6). La flamme, la frise et le logo gardent leurs couleurs dans brand.tsx (critère 18).
- * Jauge de méandre : la frise rognée à une clé par vérification, 12 px de haut. Clés faites en or, à faire en --trait-2.
+ * Jauge de méandre : la frise rognée à une clé par vérification. Clés faites en or, à faire en --trait-2 (CD, décision 6).
+ * Taille en cellules (--cellule, décision 9) : 6 de haut, 8 par clé. --cles (posée par le composant) : le nombre de clés.
  */
 .jauge-meandre {
   display: inline-flex;
@@ -12,8 +13,8 @@
 .jauge-meandre > svg {
   display: block;
   flex: none;
-  block-size: 12px;
-  inline-size: auto;
+  block-size: calc(var(--cellule) * 6);
+  inline-size: calc(var(--cellule) * 8 * var(--cles, 1));
 }
 .jauge-meandre-faite {
   fill: var(--or);

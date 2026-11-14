@@ -211,6 +211,10 @@ describe('armement de la confirmation', () => {
       render(<ConfirmCommand preview={preview('Get-Date', verdict('read'))} source="terminal" onConfirm={onConfirm} onCancel={() => undefined} />)
       const execute = screen.getByRole('button', { name: 'Exécuter' })
       expect(execute).toHaveFocus()
+      // Les 240 ms partent de la première image peinte (B-decisions 13) : la fausse horloge en peint une toutes les 16 ms.
+      act(() => {
+        vi.advanceTimersToNextFrame()
+      })
 
       act(() => vi.advanceTimersByTime(100))
       expect(fireEvent.keyDown(execute, { key: 'Enter' })).toBe(false)
@@ -219,7 +223,9 @@ describe('armement de la confirmation', () => {
       fireEvent.click(execute)
       expect(onConfirm).not.toHaveBeenCalled()
 
-      act(() => vi.advanceTimersByTime(140))
+      act(() => vi.advanceTimersByTime(139))
+      expect(execute).not.toHaveAttribute('data-arme')
+      act(() => vi.advanceTimersByTime(1))
       expect(execute).toHaveAttribute('data-arme')
       expect(fireEvent.keyDown(execute, { key: 'Enter', repeat: true })).toBe(false)
       expect(fireEvent.keyDown(execute, { key: 'Enter' })).toBe(true)
@@ -263,6 +269,8 @@ describe('audits', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: /Déclarer une cible/ }))
     const dialog = await screen.findByRole('dialog', { name: 'Déclarer une cible' })
+    // Le champ de la cible prend le focus à l'ouverture, pas la croix (UX C2 : ne pas régresser en passant à la primitive).
+    expect(within(dialog).getByPlaceholderText('exemple.fr')).toHaveFocus()
     await user.type(within(dialog).getByPlaceholderText('exemple.fr'), 'labo.test')
     const add = within(dialog).getByRole('button', { name: /Ajouter au périmètre/ })
     expect(add).toBeDisabled()

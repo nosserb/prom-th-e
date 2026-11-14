@@ -5,6 +5,20 @@
  * data-force (« survol », « actif ») sert à l'atelier : il montre un état sans le geste.
  * ::before porte le dégradé du feu, ::after la zone d'appui de 44 px au doigt.
  */
+
+/* Les deux bouts du dégradé sont des couleurs déclarées : le survol du feu glisse en --mvt-survol au lieu de sauter. Héritées,
+   pour que ::before lise la valeur en cours de transition. */
+@property --bouton-haut {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+@property --bouton-bas {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
 .bouton {
   --bouton-h: var(--ctl-m);
   --bouton-haut: var(--ambre);
@@ -32,7 +46,9 @@
     background-color var(--mvt-survol),
     border-color var(--mvt-survol),
     color var(--mvt-survol),
-    translate var(--mvt-survol);
+    translate var(--mvt-survol),
+    --bouton-haut var(--mvt-survol),
+    --bouton-bas var(--mvt-survol);
 }
 .bouton svg {
   inline-size: var(--ico-s);
@@ -97,17 +113,24 @@
   color: var(--danger);
 }
 
-/* Survol : couleur ou fond à 4 %, seulement là où le survol existe (MVT 2, RESP 4.4). */
+/* Survol, seulement là où il existe (MVT 2, RESP 4.4). Valeurs du CD (décision 3). Feu : le haut s'éclaircit vers le blanc cassé
+   (70 % d'ambre), le bas passe à l'ambre. L'encre reste à 10,43:1 en haut et 8,75:1 en bas. Contour : bord --texte-3, fond à 4 %,
+   texte --texte. Nu : fond à 4 %, texte --texte. Danger : fond rouge à 12 % ; le mot rouge y tient 4,71:1 sur surface 1 mais
+   4,41 sur surface 2, un bouton danger ne se pose donc que sur creux, fond ou surface 1. */
 @media (hover: hover) {
   .bouton[data-variante='feu']:is(:hover, [data-force~='survol']):not(:disabled) {
-    --bouton-haut: color-mix(in srgb, var(--ambre) 78%, var(--texte));
+    --bouton-haut: color-mix(in srgb, var(--ambre) 70%, var(--texte));
+    --bouton-bas: var(--ambre);
   }
   .bouton:is([data-variante='contour'], [data-variante='nu']):is(:hover, [data-force~='survol']):not(:disabled) {
     background-color: color-mix(in srgb, var(--texte) 4%, transparent);
     color: var(--texte);
   }
+  .bouton[data-variante='contour']:is(:hover, [data-force~='survol']):not(:disabled) {
+    border-color: var(--texte-3);
+  }
   .bouton[data-variante='danger']:is(:hover, [data-force~='survol']):not(:disabled) {
-    background-color: color-mix(in srgb, var(--danger) 6%, transparent);
+    background-color: color-mix(in srgb, var(--danger) 12%, transparent);
   }
 }
 
@@ -131,10 +154,6 @@
 }
 .bouton[aria-busy='true'] {
   cursor: progress;
-}
-/* Occupé sans icône : le libellé garde sa place et son nom accessible, l'indicateur se pose par-dessus (etats.css). */
-.bouton-efface {
-  color: transparent;
 }
 
 /* Coin cranté du feu, en amélioration (ARB T11). Ailleurs, le rayon de 2 px reste. */

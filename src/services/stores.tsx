@@ -145,6 +145,15 @@ export interface Toast {
 const ToastContext = createContext<((tone: ToastTone, title: string, body?: string) => void) | null>(null)
 const ToastListContext = createContext<{ toasts: Toast[]; dismiss(id: number): void }>({ toasts: [], dismiss: () => undefined })
 
+const NOTIFICATIONS_MAX = 4
+
+/** Fait la place d'une notification de plus. Si la file ne contient que des erreurs, elle s'allonge plutôt que d'en perdre une. */
+function evincer(list: Toast[]): Toast[] {
+  if (list.length < NOTIFICATIONS_MAX) return list
+  const i = list.findIndex((t) => t.tone !== 'erreur')
+  return i < 0 ? list : [...list.slice(0, i), ...list.slice(i + 1)]
+}
+
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
   const nextId = useRef(1)
@@ -152,8 +161,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const push = useCallback(
     (tone: ToastTone, title: string, body?: string) => {
       const id = nextId.current++
-      // Quatre au plus. La durée d'affichage appartient au composant qui les montre (ui.tsx pour l'héritage, Overlay.tsx ensuite).
-      setToasts((list) => [...list.slice(-3), { id, tone, title, ...(body ? { body } : {}) }])
+      // Quatre au plus. Au-delà, la plus ancienne qui n'est pas une erreur part : une erreur ne part que sur sa croix (MVT 9).
+      // La durée d'affichage appartient au composant qui les montre (ui.tsx pour l'héritage, Overlay.tsx ensuite).
+      setToasts((list) => [...evincer(list), { id, tone, title, ...(body ? { body } : {}) }])
     },
     [],
   )

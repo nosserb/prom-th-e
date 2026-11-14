@@ -44,7 +44,7 @@ export function Modal({ title, subtitle, onClose, children, footer, width, icon 
             {subtitle ? <p>{subtitle}</p> : null}
           </div>
           <span className="espace" />
-          <button type="button" className="btn btn-nu btn-s btn-carre" onClick={onClose} aria-label="Fermer">
+          <button type="button" className="btn btn-nu btn-s btn-carre" onClick={onClose} aria-label="Fermer" data-fermer="">
             <X size={16} />
           </button>
         </div>

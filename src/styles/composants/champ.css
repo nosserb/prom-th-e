@@ -249,9 +249,7 @@ textarea.entree {
   border-radius: var(--r-controle);
   background: var(--creux);
   cursor: pointer;
-  transition:
-    border-color var(--duree-2) linear,
-    background-color var(--duree-2) linear;
+  transition: border-color var(--duree-2) linear;
 }
 .interrupteur-entree::before {
   content: '';
@@ -265,9 +263,9 @@ textarea.entree {
     translate var(--mvt-etat),
     background-color var(--duree-2) linear;
 }
+/* Active : contour or, pouce or à droite. La piste garde le creux : une teinte à 1,24:1 ne porterait rien (CD, décision 7). */
 .interrupteur-entree:checked {
   border-color: var(--or);
-  background: color-mix(in srgb, var(--or) 16%, var(--creux));
 }
 .interrupteur-entree:checked::before {
   translate: var(--esp-4) 0;

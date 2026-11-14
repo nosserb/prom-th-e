@@ -7,7 +7,8 @@
  *   75rem (1200)   sous lui : « large ».  Au-delà : « ample ».
  * Règle de hauteur à part : (height < 30rem). Pas de conteneur : 28rem, 44rem, 56rem (conteneurs nommés « page » et « bloc »).
  * Une requête de largeur de fenêtre ne s'écrit que dans les jetons, le socle, les deux ossature.css, et dans les composants qui
- * changent de forme avec la fenêtre : calque.css (feuille basse) et texte.css (liste repliée). Les autres suivent leur conteneur.
+ * changent de forme avec la fenêtre : calque.css (feuille basse), notification.css (pile en haut) et texte.css (liste repliée).
+ * Les autres suivent leur conteneur.
  * lib/seuils.ts reprend 56.25rem, un test compare les deux.
  */
 :root {
@@ -42,8 +43,15 @@
   --ico-s: 1rem;
   --ico-m: 1.25rem;
   --ico-trait: 1.5px;
-  /* Flamme : 36 px partout hors du logo, indicateur de chargement compris (B-decisions 12, point 2). En px : dessin en pixels entiers. */
-  --flamme: 36px;
+  /* Rangée de structure (onglets, lignes de notification) : 40 px au pointeur fin, 44 au doigt. Ce n'est pas un contrôle. */
+  --rangee: max(2.5rem, var(--ctl-m));
+
+  /* Cellule des motifs (flamme, frise, clé du méandre, carré d'issue, jauge de gravité, indicateur occupé) : chaque motif
+     s'écrit en multiples. 2 px aujourd'hui. lib/pixels.ts (F4) la posera à max(2, round(2 × densité)) / densité px avant le
+     premier rendu, pour que la cellule tombe sur des pixels d'écran entiers (CD, décision 9). */
+  --cellule: 2px;
+  /* Flamme : 18 cellules, 36 px partout hors du logo, indicateur de chargement compris (B-decisions 12, point 2). */
+  --flamme: calc(var(--cellule) * 18);
 
   --r-0: 0;
   --r-controle: 2px;

@@ -3,7 +3,7 @@
  * Deux signaux qui ne se mélangent jamais (décision 9) : le niveau d'une commande (icône et mot, composant Level) et l'issue
  * d'une opération (carré et mot, composant Issue). Un ton n'est qu'une couleur de rôle : il ne porte aucun sens sans son mot.
  */
-import type { AuditCheck, CatalogLevel, ExecSummary, JournalOutcome, RiskLevel } from '@shared/types.ts'
+import type { AuditCheck, CatalogLevel, ExecSummary, JournalEntry, JournalOutcome, Proposal, ProposalStatus, RiskLevel } from '@shared/types.ts'
 
 /** Les quatre tons d'ARB 2.1. L'or n'est pas un ton. */
 export type Ton = 'sur' | 'attention' | 'danger' | 'eteint'
@@ -23,14 +23,61 @@ export function niveauDuRisque(level: RiskLevel): CatalogLevel | null {
   return level === 'denied' ? null : level
 }
 
-export const ISSUE_DU_JOURNAL: Record<JournalOutcome, IssueKind> = { ok: 'reussie', error: 'echec', refused: 'refusee', cancelled: 'neutre', info: 'neutre' }
+/** Une issue et son mot. Le mot est toujours en texte principal, la marque porte la couleur (CD, décision 4). */
+export interface IssueEtMot {
+  kind: IssueKind
+  mot: string
+}
+
+const ISSUE_DE_L_ENTREE: Record<JournalOutcome, IssueEtMot> = {
+  ok: { kind: 'reussie', mot: 'Réussie' },
+  error: { kind: 'echec', mot: 'échec' },
+  refused: { kind: 'refusee', mot: 'Refusée' },
+  cancelled: { kind: 'neutre', mot: 'Annulée' },
+  info: { kind: 'neutre', mot: 'Info' },
+}
+
+/** Ton refus d'une proposition du modèle : ta décision, rien n'a tourné. La famille d'« Annulée », jamais le rouge (CD, décision 5). */
+export const ECARTEE_PAR_TOI: IssueEtMot = { kind: 'neutre', mot: 'Écartée par toi' }
+
+/**
+ * Issue d'une entrée du journal. Le serveur écrit `outcome: 'refused'` dans deux cas qui ne se ressemblent pas (UX C9) :
+ * un refus de la politique (`kind: 'refusal'`, engine.ts) et ton refus d'une proposition du modèle (`kind: 'ai'`, brain.ts).
+ * Le premier est « Refusée », en rouge. Le second est « Écartée par toi », neutre.
+ */
+export function issueDuJournal(entree: Pick<JournalEntry, 'kind' | 'outcome'>): IssueEtMot {
+  if (entree.kind === 'ai' && entree.outcome === 'refused') return ECARTEE_PAR_TOI
+  return ISSUE_DE_L_ENTREE[entree.outcome]
+}
+
+/**
+ * Issue d'une proposition du modèle. Attention au vocabulaire du serveur : `refused` est le refus de la politique, `denied` le
+ * tien, le contraire de `RiskLevel` où `denied` est la politique. `done` n'est pas ici : son issue est celle de la fin de la
+ * commande (`issueDeLaProposition`).
+ */
+export const ISSUE_DE_LA_PROPOSITION: Record<Exclude<ProposalStatus, 'done'>, IssueEtMot> = {
+  pending: { kind: 'a-toi', mot: 'À confirmer' },
+  refused: { kind: 'refusee', mot: 'Refusée' },
+  denied: ECARTEE_PAR_TOI,
+  running: { kind: 'en-cours', mot: 'En cours' },
+  failed: { kind: 'echec', mot: 'échec' },
+  expired: { kind: 'neutre', mot: 'Expirée' },
+}
+
+export function issueDeLaProposition(proposition: Pick<Proposal, 'status' | 'result'>): IssueEtMot {
+  if (proposition.status !== 'done') return ISSUE_DE_LA_PROPOSITION[proposition.status]
+  return proposition.result ? issueDeLaFin(proposition.result) : { kind: 'reussie', mot: 'Terminée' }
+}
 
 export const TON_DE_LA_VERIFICATION: Record<AuditCheck['status'], Ton> = { pass: 'sur', fail: 'danger', warn: 'attention', info: 'eteint', skip: 'eteint' }
 
-/** Fin d'une commande : l'issue et son mot (« code 0 », « code 1 », « délai dépassé », « annulée »). */
-export function issueDeLaFin(fin: Pick<ExecSummary, 'exitCode' | 'cancelled' | 'timedOut'>): { kind: IssueKind; mot: string } {
+/**
+ * Fin d'une commande : l'issue et son mot (« code 0 », « échec, code 1 », « délai dépassé », « annulée »). En niveaux de gris,
+ * réussie et échec ont le même carré : le mot les sépare (CD, décision 17).
+ */
+export function issueDeLaFin(fin: Pick<ExecSummary, 'exitCode' | 'cancelled' | 'timedOut'>): IssueEtMot {
   if (fin.cancelled) return { kind: 'neutre', mot: 'annulée' }
   if (fin.timedOut) return { kind: 'echec', mot: 'délai dépassé' }
   if (fin.exitCode === null) return { kind: 'echec', mot: 'échec' }
-  return { kind: fin.exitCode === 0 ? 'reussie' : 'echec', mot: `code ${fin.exitCode}` }
+  return fin.exitCode === 0 ? { kind: 'reussie', mot: 'code 0' } : { kind: 'echec', mot: `échec, code ${fin.exitCode}` }
 }

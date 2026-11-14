@@ -1,5 +1,9 @@
 /*
- * Notifications (B-plan 1.4, MVT 9). Pile ancrée en bas, la plus ancienne en haut : son retrait ne déplace rien.
+ * Notifications (B-plan 1.4, MVT 9). Pile ancrée en bas, la plus ancienne loin du bord : son retrait ne déplace rien.
+ * Les erreurs (seconde pile du DOM) restent contre le bord : un succès qui part ne les fait pas sauter.
+ * Rien ne recouvre les boutons d'un dialogue (B-decisions 13) : sous 37,5 rem, où chaque calque est une feuille, la pile passe en
+ * haut de la fenêtre. Au-dessus, elle y passe aussi quand un calque ancré en bas est ouvert. Une feuille ancrée en haut (elle
+ * contient un champ) la renvoie en bas. Les plans ne changent pas : la notification reste au-dessus du calque.
  * Filet gauche de 2 px au ton, comme un message, sur la surface de ce qui flotte. Entrée en --mvt-entree-s, sortie en --duree-1.
  * Attributs lus : data-ton, data-etat (usePresence).
  */
@@ -8,15 +12,53 @@
   inset-inline-end: var(--esp-4);
   inset-block-end: var(--esp-4);
   z-index: var(--z-notification);
-  display: grid;
+  display: flex;
+  flex-direction: column;
   inline-size: min(23.75rem, 100% - var(--esp-6));
 }
 .notifications-pile {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--esp-2);
 }
 .notifications-pile:not(:empty) + .notifications-pile:not(:empty) {
   margin-block-start: var(--esp-2);
+}
+
+/* En haut : tout se retourne, le bord est en haut. Les erreurs contre lui, la plus ancienne de chaque pile au plus loin. */
+:root:has(.calque-voile[data-placement='bas']) .notifications {
+  inset-block: var(--esp-4) auto;
+  flex-direction: column-reverse;
+}
+:root:has(.calque-voile[data-placement='bas']) .notifications-pile {
+  flex-direction: column-reverse;
+}
+:root:has(.calque-voile[data-placement='bas']) .notifications-pile:not(:empty) + .notifications-pile:not(:empty) {
+  margin-block: 0 var(--esp-2);
+}
+@media (width < 37.5rem) {
+  .notifications {
+    inset-block: var(--esp-4) auto;
+    flex-direction: column-reverse;
+  }
+  .notifications-pile {
+    flex-direction: column-reverse;
+  }
+  .notifications-pile:not(:empty) + .notifications-pile:not(:empty) {
+    margin-block: 0 var(--esp-2);
+  }
+  :root:has(.calque-voile :is(textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit']))) .notifications {
+    inset-block: auto var(--esp-4);
+    flex-direction: column;
+  }
+  :root:has(.calque-voile :is(textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit']))) .notifications-pile {
+    flex-direction: column;
+  }
+  :root:has(.calque-voile :is(textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit'])))
+    .notifications-pile:not(:empty)
+    + .notifications-pile:not(:empty) {
+    margin-block: var(--esp-2) 0;
+  }
 }
 
 .notification {

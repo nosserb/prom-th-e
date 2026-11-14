@@ -1,6 +1,7 @@
 /**
- * Les signaux d'état (ARB 2.1, décision 9). Le niveau d'une commande : icône et mot, sans boîte. L'issue d'une opération :
- * carré de 8 px et mot. Ils ne partagent jamais un élément, et chacun se lit sans la couleur.
+ * Les signaux d'état (ARB 2.1, décision 9). Le niveau d'une commande : icône et mot coloré, sans boîte. L'issue d'une opération :
+ * marque colorée (carré de 4 cellules, ou bouclier du refus) et mot en texte principal. Ils ne partagent jamais un élément,
+ * et chacun se lit sans la couleur.
  */
 import { Ban, OctagonAlert, ShieldCheck, ShieldX, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -26,43 +27,48 @@ export function Level({ level }: { level: CatalogLevel }) {
   )
 }
 
-/** Forme du carré : plein (la machine a fini ou travaille), demi (c'est ton tour), contour (rien n'a tourné). */
-const FORME: Record<IssueKind, 'plein' | 'demi' | 'contour'> = { 'en-cours': 'plein', 'a-toi': 'demi', reussie: 'plein', echec: 'plein', refusee: 'contour', neutre: 'contour' }
+/** Forme du carré : plein (la machine a fini ou travaille), demi (c'est ton tour), contour (rien n'a tourné). Refusée : le bouclier. */
+const FORME: Record<Exclude<IssueKind, 'refusee'>, 'plein' | 'demi' | 'contour'> = { 'en-cours': 'plein', 'a-toi': 'demi', reussie: 'plein', echec: 'plein', neutre: 'contour' }
 
 /**
- * Issue d'une opération : le carré dans une marge de 24 px, puis le mot (« code 0 », « Refusée »…), que la page écrit.
- * « En cours » clignote sur l'horloge du feu. « Refusée » ajoute l'icône du refus, qui n'est celle d'aucun niveau.
+ * Issue d'une opération : une marque dans une marge de 24 px, puis le mot (« code 0 », « Écartée par toi »…), que la page écrit.
+ * La marque porte la couleur, le mot reste en texte principal (CD, décision 4). La marque est le carré, sauf pour « Refusée » :
+ * le bouclier barré, en rouge, à sa place. « En cours » clignote sur l'horloge du feu.
  */
 export function Issue({ kind, children }: { kind: IssueKind; children: ReactNode }) {
-  const forme = FORME[kind]
   return (
     <span className="issue" data-issue={kind}>
       <span className="marge-etat" aria-hidden="true">
-        <svg className="issue-carre" viewBox="0 0 8 8" width="8" height="8">
-          {forme === 'plein' ? <rect width="8" height="8" /> : null}
-          {forme === 'demi' ? (
-            <>
-              <rect x="0.5" y="0.5" width="7" height="7" data-trait="" />
-              <rect y="4" width="8" height="4" />
-            </>
-          ) : null}
-          {forme === 'contour' ? <rect x="0.5" y="0.5" width="7" height="7" data-trait="" /> : null}
-        </svg>
+        {kind === 'refusee' ? <ShieldX className="issue-icone" /> : <Carre forme={FORME[kind]} />}
       </span>
-      {kind === 'refusee' ? <ShieldX className="issue-icone" aria-hidden="true" /> : null}
       <span className="issue-mot">{children}</span>
     </span>
   )
 }
 
+function Carre({ forme }: { forme: 'plein' | 'demi' | 'contour' }) {
+  return (
+    <svg className="issue-carre" viewBox="0 0 8 8">
+      {forme === 'plein' ? <rect width="8" height="8" /> : null}
+      {forme === 'demi' ? (
+        <>
+          <rect x="0.5" y="0.5" width="7" height="7" data-trait="" />
+          <rect y="4" width="8" height="4" />
+        </>
+      ) : null}
+      {forme === 'contour' ? <rect x="0.5" y="0.5" width="7" height="7" data-trait="" /> : null}
+    </svg>
+  )
+}
+
 const CRANS: Record<Severity, number> = { info: 1, low: 2, medium: 3, high: 4, critical: 5 }
 
-/** Gravité d'un constat : cinq pixels, n allumés, et le libellé. « Critique » est à 1,04:1 de l'ambre : jamais sans sa jauge et son mot. */
+/** Gravité d'un constat : cinq cases, n allumées, et le libellé. « Critique » est à 1,04:1 de l'ambre : jamais sans sa jauge et son mot. */
 export function SeverityGauge({ severity }: { severity: Severity }) {
   const n = CRANS[severity]
   return (
     <span className="jauge-gravite" data-gravite={severity}>
-      <svg viewBox="0 0 38 6" width="38" height="6" aria-hidden="true">
+      <svg viewBox="0 0 38 6" aria-hidden="true">
         {[0, 1, 2, 3, 4].map((i) => (
           <rect key={i} x={i * 8} width="6" height="6" data-allume={i < n ? '' : undefined} />
         ))}

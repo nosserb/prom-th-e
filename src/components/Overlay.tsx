@@ -25,6 +25,22 @@ import { Button, IconButton } from './Button.tsx'
 // ------------------------------------------------------------------ Racine et pile des calques
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'
+const CHAMP_SAISIE = 'input:not([disabled], [type="hidden"]),select:not([disabled]),textarea:not([disabled])'
+
+/**
+ * Focus à l'ouverture d'un calque (UX C2) : `[data-autofocus]`, puis le premier champ, puis le premier élément focalisable
+ * qui n'est pas la croix (le corps, puis le pied), la croix en dernier (`data-fermer`), enfin le panneau lui-même.
+ */
+export function premierFocus(zone: HTMLElement): HTMLElement {
+  const focalisables = [...zone.querySelectorAll<HTMLElement>(FOCUSABLE)]
+  return (
+    zone.querySelector<HTMLElement>('[data-autofocus]') ??
+    zone.querySelector<HTMLElement>(CHAMP_SAISIE) ??
+    focalisables.find((el) => !el.closest('[data-fermer]')) ??
+    focalisables[0] ??
+    zone
+  )
+}
 
 /** `#calques`, frère de `#root` (index.html). Créé à la demande là où il manque : tests, page sans index.html. */
 export function racineCalques(): HTMLElement {
@@ -75,7 +91,7 @@ interface OptionsCalque {
   /** Ouvert. À faux, le calque rend tout de suite le focus et l'inertie, même s'il reste affiché le temps de sa sortie. */
   actif: boolean
   onEchap(): void
-  /** Élément focalisé à l'ouverture. Sinon `[data-autofocus]`, puis le premier élément focalisable, puis le panneau. */
+  /** Élément focalisé à l'ouverture. Sinon l'ordre de `premierFocus`. */
   focus?: () => HTMLElement | null | undefined
 }
 
@@ -95,7 +111,7 @@ export function useCalque({ racine, panneau, actif, onEchap, focus }: OptionsCal
     const precedent = document.activeElement instanceof HTMLElement ? document.activeElement : null
     pile.push(el)
     appliquer()
-    const premier = choix.current?.() ?? zone.querySelector<HTMLElement>('[data-autofocus]') ?? zone.querySelector<HTMLElement>(FOCUSABLE) ?? zone
+    const premier = choix.current?.() ?? premierFocus(zone)
     premier.focus()
 
     const onKey = (e: KeyboardEvent): void => {
@@ -196,14 +212,19 @@ export interface Armement {
  * Armement du bouton qui confirme une action réelle (DEC 9). Une touche maintenue ne traverse pas le dialogue qui vient de s'ouvrir :
  * un appui répété sur Entrée ou Espace est annulé, et toute activation pendant l'entrée du dialogue est ignorée.
  * Un nouvel appui, après l'entrée, confirme normalement, au clavier comme au pointeur.
+ * Les 240 ms partent de la première image du dialogue (`requestAnimationFrame`), pas du rendu React (B-decisions 13, MVT constat 1).
  * `ouvert` : pour un dialogue qui reste monté fermé, l'armement repart de zéro à chaque ouverture.
  */
 export function useArmement(action: () => void, ouvert = true): Armement {
   const [armed, setArmed] = useState(false)
   useEffect(() => {
     if (!ouvert) return
-    const timer = window.setTimeout(() => setArmed(true), ARMEMENT_MS)
+    let timer: number | undefined
+    const image = window.requestAnimationFrame(() => {
+      timer = window.setTimeout(() => setArmed(true), ARMEMENT_MS)
+    })
     return () => {
+      window.cancelAnimationFrame(image)
       window.clearTimeout(timer)
       setArmed(false)
     }
@@ -321,7 +342,7 @@ export function PanneauCalque({ ref, title, subtitle, onClose, children, footer,
             </p>
           ) : null}
         </div>
-        <IconButton className="calque-fermer" label="Fermer" icon={<X />} onClick={onClose} />
+        <IconButton className="calque-fermer" label="Fermer" icon={<X />} onClick={onClose} data-fermer="" />
       </div>
       <div className="calque-corps">{children}</div>
       {footer ? <div className="calque-pied">{footer}</div> : null}
@@ -331,91 +352,110 @@ export function PanneauCalque({ ref, title, subtitle, onClose, children, footer,
 
 // ------------------------------------------------------------------ Confirmation
 
-export interface ConfirmDialogProps {
+interface ConfirmDialogBase {
+  /** La question (« Exécuter cette commande ? »). Pas de sous-titre : rien ne s'intercale avant la commande (B-decisions 13). */
   title: string
-  subtitle?: ReactNode
-  /** `attention` : exécution, bouton feu. `danger` : suppression, déblocage, bouton rouge et focus sur « Annuler ». */
+  /** `attention` : exécution, bouton feu. `danger` : suppression, déblocage, bouton rouge. */
   tone?: 'attention' | 'danger'
   confirmLabel: string
   cancelLabel?: string
   confirmDisabled?: boolean
-  /** Élément focalisé à l'ouverture (table de l'UX, ARB U7). Par défaut : « Annuler » en `danger`, la confirmation sinon. */
+  /**
+   * Focus à l'ouverture (ARB U7, B-decisions 13). Par défaut, quel que soit le ton : la case à cocher du corps s'il y en a une,
+   * sinon « Annuler ». `confirm` seulement pour une commande de lecture tapée par toi. `field` : le premier champ du corps.
+   */
   initialFocus?: 'confirm' | 'cancel' | 'field'
   onConfirm(): void
   onCancel(): void
-  children?: ReactNode
+  /**
+   * Le corps, dans l'ordre où il sera lu à l'ouverture : la commande, puis la ligne du niveau (mot et phrase), puis le reste.
+   * Pour une suppression : l'objet supprimé.
+   */
+  children: ReactNode
   placement?: 'centre' | 'bas'
   size?: TailleCalque
   lintel?: boolean
+  /** Ce qui est lu à l'ouverture après la question. Par défaut : le corps entier, dans son ordre. */
   describedBy?: string
   open?: boolean
-  busy?: boolean
 }
 
+/** Un bouton qui peut être occupé porte une icône (CD, décision 11) : `busy` exige `confirmIcon`. */
+export type ConfirmDialogProps = ConfirmDialogBase & ({ busy?: undefined; confirmIcon?: ReactNode } | { busy: boolean; confirmIcon: ReactNode })
+
 const CHAMP = 'input:not([disabled]),select:not([disabled]),textarea:not([disabled])'
+const CASE = 'input[type="checkbox"]:not([disabled])'
 
 /**
  * Confirmation d'une action réelle. Le bouton qui confirme est armé (DEC 9) : Entrée maintenue ne le traverse pas, rien ne part
  * pendant l'entrée du dialogue. L'action d'abord, « Annuler » ensuite, dans l'ordre du DOM (RESP 5.5).
  */
-export function ConfirmDialog({
-  title,
-  subtitle,
-  tone = 'attention',
-  confirmLabel,
-  cancelLabel = 'Annuler',
-  confirmDisabled = false,
-  initialFocus,
-  onConfirm,
-  onCancel,
-  children,
-  placement = 'centre',
-  size = 'm',
-  lintel = false,
-  describedBy,
-  open = true,
-  busy = false,
-}: ConfirmDialogProps) {
+export function ConfirmDialog(props: ConfirmDialogProps) {
+  const {
+    title,
+    tone = 'attention',
+    confirmLabel,
+    cancelLabel = 'Annuler',
+    confirmDisabled = false,
+    initialFocus,
+    onConfirm,
+    onCancel,
+    children,
+    placement = 'centre',
+    size = 'm',
+    lintel = false,
+    describedBy,
+    open = true,
+  } = props
   const confirmer = useRef<HTMLButtonElement>(null)
   const annuler = useRef<HTMLButtonElement>(null)
   const corps = useRef<HTMLDivElement>(null)
+  const corpsId = useId()
   const armement = useArmement(onConfirm, open)
-  const choix = initialFocus ?? (tone === 'danger' ? 'cancel' : 'confirm')
   // Lu au moment de l'ouverture (effet de Modal), quand le corps et les boutons sont montés.
   const focus = useMemo<RefObject<HTMLElement | null>>(
     () => ({
       get current() {
-        if (choix === 'field') return corps.current?.querySelector<HTMLElement>(CHAMP) ?? annuler.current
-        if (choix === 'confirm' && confirmer.current && !confirmer.current.disabled) return confirmer.current
-        return annuler.current
+        if (initialFocus === 'cancel') return annuler.current
+        if (initialFocus === 'field') return corps.current?.querySelector<HTMLElement>(CHAMP) ?? annuler.current
+        if (initialFocus === 'confirm' && confirmer.current && !confirmer.current.disabled) return confirmer.current
+        return corps.current?.querySelector<HTMLElement>(CASE) ?? annuler.current
       },
     }),
-    [choix],
+    [initialFocus],
   )
+  const variante = tone === 'danger' ? 'danger' : 'feu'
+  const bouton =
+    props.busy === undefined ? (
+      <Button ref={confirmer} variant={variante} icon={props.confirmIcon} disabled={confirmDisabled} {...armement}>
+        {confirmLabel}
+      </Button>
+    ) : (
+      <Button ref={confirmer} variant={variante} icon={props.confirmIcon} busy={props.busy} disabled={confirmDisabled} {...armement}>
+        {confirmLabel}
+      </Button>
+    )
   return (
     <Modal
       title={title}
-      subtitle={subtitle}
       onClose={onCancel}
       placement={placement}
       size={size}
       lintel={lintel}
       initialFocus={focus}
-      describedBy={describedBy}
+      describedBy={describedBy ?? corpsId}
       open={open}
       question
       footer={
         <>
-          <Button ref={confirmer} variant={tone === 'danger' ? 'danger' : 'feu'} disabled={confirmDisabled} busy={busy} {...armement}>
-            {confirmLabel}
-          </Button>
+          {bouton}
           <Button ref={annuler} variant="contour" onClick={onCancel}>
             {cancelLabel}
           </Button>
         </>
       }
     >
-      <div ref={corps} className="calque-pile">
+      <div ref={corps} id={corpsId} className="calque-pile">
         {children}
       </div>
     </Modal>
@@ -448,7 +488,7 @@ export function Volet({ side, title, open, onClose, children, hideTitle = false 
           <h2 id={titleId} className={hideTitle ? 'sr' : 't-titre-3'}>
             {title}
           </h2>
-          <IconButton className="volet-fermer" label="Fermer" icon={<X />} onClick={onClose} />
+          <IconButton className="volet-fermer" label="Fermer" icon={<X />} onClick={onClose} data-fermer="" />
         </div>
         <div className="volet-corps">{children}</div>
       </div>
@@ -466,8 +506,9 @@ const ICONE_NOTIFICATION = { ok: CircleCheck, erreur: CircleAlert, info: Info } 
 const TON_NOTIFICATION = { ok: 'sur', erreur: 'danger', info: 'eteint' } as const
 
 /**
- * Notifications : pile ancrée en bas, la plus ancienne en haut. Deux régions vivantes toujours présentes : les erreurs en
- * `role="alert"`, le reste en `role="status"`. Elles vivent dans `#calques` : un dialogue ouvert ne les rend pas inertes.
+ * Notifications : pile ancrée en bas, la plus ancienne en haut. Deux régions vivantes toujours présentes : le reste en
+ * `role="status"`, puis les erreurs en `role="alert"`, contre le bord. Elles vivent dans `#calques` : un dialogue ouvert ne
+ * les rend pas inertes. En étroit, ou quand un calque ancré en bas est ouvert, la pile passe en haut (notification.css).
  */
 export function Toasts() {
   const { toasts, dismiss } = useToastList()
@@ -497,11 +538,12 @@ export function Toasts() {
         if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setPause(false)
       }}
     >
-      <div className="notifications-pile" role="alert">
-        {rendre(true)}
-      </div>
+      {/* Les succès au-dessus, les erreurs contre le bord : un succès qui part ne fait pas sauter une erreur (MVT 9). */}
       <div className="notifications-pile" role="status">
         {rendre(false)}
+      </div>
+      <div className="notifications-pile" role="alert">
+        {rendre(true)}
       </div>
     </div>,
     racineCalques(),

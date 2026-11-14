@@ -1,9 +1,11 @@
 /*
  * Niveau et issue (ARB 2.1, T22, T23, décision 9). Deux signaux, deux formes, jamais dans le même élément.
- * Niveau : icône de 16 px et mot, en --t-note 500, sans boîte ni capitales. Destructrice et Interdite : rouge et 600.
- * Issue : carré de 8 px (plein, demi, contour) dans une marge de 24 px, et le mot en --texte. « En cours » clignote sur
- * l'horloge du feu (960 ms, 8 pas). « Refusée » : carré en contour, icône du refus et mot en rouge (ARB T18).
- * Attributs lus : data-niveau, data-issue. Variable : --issue-c (couleur du carré).
+ * Niveau : icône de 16 px et mot, en --t-note 500, sans boîte ni capitales. Le niveau colore son mot. Destructrice et
+ * Interdite : rouge et 600.
+ * Issue : la marque porte la couleur, le mot reste en --texte 500 (CD, décision 4, T18 corrigé). Marque : carré de 4 cellules
+ * (plein, demi, contour) dans une marge de 24 px, ou pour « Refusée » le bouclier barré de 16 px en --danger, à la place du carré.
+ * « En cours » clignote sur l'horloge du feu (960 ms, 8 pas).
+ * Attributs lus : data-niveau, data-issue. Variable : --issue-c (couleur de la marque).
  */
 .niveau {
   display: inline-flex;
@@ -53,7 +55,10 @@
 }
 .issue-carre {
   display: block;
+  inline-size: calc(var(--cellule) * 4);
+  block-size: calc(var(--cellule) * 4);
   overflow: visible;
+  shape-rendering: crispEdges;
 }
 .issue-carre > rect {
   fill: var(--issue-c);
@@ -80,13 +85,11 @@
 .issue[data-issue='en-cours'] .issue-carre {
   animation: clignote calc(var(--pas-feu) * 8) infinite;
 }
-.issue[data-issue='refusee'] {
-  color: var(--ton-danger-texte);
-}
 .issue-icone {
+  display: block;
   inline-size: var(--ico-s);
   block-size: var(--ico-s);
-  margin-inline-end: var(--esp-1);
+  color: var(--issue-c);
   stroke-width: var(--ico-trait);
 }
 .issue-icone > * {

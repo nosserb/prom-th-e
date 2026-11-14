@@ -7,18 +7,24 @@ import userEvent from '@testing-library/user-event'
 import { useEffect, useState, type ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Ps } from '@/components/Code.tsx'
-import { Field, Input, Switch } from '@/components/Field.tsx'
+import { Button } from '@/components/Button.tsx'
+import { Checkbox, Field, Input, Switch } from '@/components/Field.tsx'
 import { ConfirmDialog, Modal, SECOURS_SORTIE_MS, Toasts, Volet, usePresence } from '@/components/Overlay.tsx'
 import { Issue, Level } from '@/components/Status.tsx'
 import { Segmented, TabPanel, Tabs } from '@/components/Tabs.tsx'
 import { Repli } from '@/components/Text.tsx'
 import { Modal as ModalHeritee, Toasts as ToastsHeritees } from '@/components/ui.tsx'
-import { issueDeLaFin, niveauDuRisque } from '@/lib/tons.ts'
+import { issueDeLaFin, issueDuJournal, ISSUE_DE_LA_PROPOSITION, niveauDuRisque, TON_DE_L_ISSUE } from '@/lib/tons.ts'
 import { ToastProvider, useToast } from '@/services/stores.tsx'
 
 afterEach(() => {
   vi.useRealTimers()
 })
+
+/** Une feuille de `src/styles`. Vitest vide les imports CSS : `fs` vient du module intégré (même voie que garde.test.tsx). */
+const fs = (globalThis as unknown as { process: { getBuiltinModule(id: 'node:fs'): { readFileSync(path: URL, encoding: 'utf8'): string } } }).process.getBuiltinModule('node:fs')
+const ici = import.meta.url
+const lire = (feuille: string): string => fs.readFileSync(new URL(`../../src/styles/${feuille}`, ici), 'utf8')
 
 /**
  * Fin d'animation. Sans AnimationEvent (jsdom), React écoute la forme préfixée : les deux sont envoyées, il n'en entend qu'une.
@@ -67,14 +73,18 @@ describe('calques en portail', () => {
       expect(container.contains(dialog)).toBe(false)
       expect(container).toHaveAttribute('inert')
 
+      // Le corps d'abord (UX C2) : la croix vient avant lui dans le DOM, mais ne prend jamais le focus à l'ouverture.
       const fermer = within(dialog).getByRole('button', { name: 'Fermer' })
+      const un = within(dialog).getByRole('button', { name: 'Un' })
       const deux = within(dialog).getByRole('button', { name: 'Deux' })
-      expect(fermer).toHaveFocus()
-      await user.tab()
-      expect(within(dialog).getByRole('button', { name: 'Un' })).toHaveFocus()
+      expect(un).toHaveFocus()
       await user.tab()
       expect(deux).toHaveFocus()
       await user.tab()
+      expect(fermer).toHaveFocus()
+      await user.tab()
+      expect(un).toHaveFocus()
+      await user.tab({ shift: true })
       expect(fermer).toHaveFocus()
       await user.tab({ shift: true })
       expect(deux).toHaveFocus()
@@ -85,6 +95,78 @@ describe('calques en portail', () => {
       expect(ouvrir).toHaveFocus()
     })
   }
+
+  it('focus d’un dialogue à champ (UX C2) : [data-autofocus], le premier champ, le corps, le pied, la croix en dernier', () => {
+    const ouvrir = (corps: ReactNode, pied?: ReactNode, legacy = false) => {
+      const Fenetre = legacy ? ModalHeritee : Modal
+      return render(
+        <Fenetre title="Déclarer une cible" onClose={() => undefined} footer={pied}>
+          {corps}
+        </Fenetre>,
+      )
+    }
+    const ajouter = <button type="button">Ajouter</button>
+    const champ = (
+      <Field label="Adresse">
+        <Input />
+      </Field>
+    )
+
+    // Un lien avant le champ : le champ passe quand même devant, dans la primitive comme dans la modale héritée.
+    for (const legacy of [false, true]) {
+      const vue = ouvrir(
+        <>
+          <a href="#aide">Aide</a>
+          {champ}
+        </>,
+        ajouter,
+        legacy,
+      )
+      expect(screen.getByRole('textbox', { name: 'Adresse' })).toHaveFocus()
+      vue.unmount()
+    }
+
+    let vue = ouvrir(
+      <>
+        {champ}
+        <button type="button" data-autofocus="">
+          Choisir
+        </button>
+      </>,
+    )
+    expect(screen.getByRole('button', { name: 'Choisir' })).toHaveFocus()
+    vue.unmount()
+
+    vue = ouvrir(
+      <>
+        <p>Une cible à la fois.</p>
+        <a href="#aide">Aide</a>
+      </>,
+      ajouter,
+    )
+    expect(screen.getByRole('link', { name: 'Aide' })).toHaveFocus()
+    vue.unmount()
+
+    vue = ouvrir(<p>Une cible à la fois.</p>, ajouter)
+    expect(screen.getByRole('button', { name: 'Ajouter' })).toHaveFocus()
+    vue.unmount()
+
+    // Les suppressions héritées (« Retirer cette cible ? », « Supprimer cet audit ? ») : rien dans le corps, « Annuler » en
+    // tête du pied. Le focus y va, plus à la croix.
+    vue = ouvrir(
+      <p>Ses résultats seront effacés du disque.</p>,
+      <>
+        <button type="button">Annuler</button>
+        <button type="button">Supprimer définitivement</button>
+      </>,
+      true,
+    )
+    expect(screen.getByRole('button', { name: 'Annuler' })).toHaveFocus()
+    vue.unmount()
+
+    ouvrir(<p>Une cible à la fois.</p>)
+    expect(screen.getByRole('button', { name: 'Fermer' })).toHaveFocus()
+  })
 
   it('le défilement de la page est rendu à la fermeture', async () => {
     const user = userEvent.setup()
@@ -143,7 +225,7 @@ describe('calques en portail', () => {
     expect(fermerVolet).toHaveBeenCalledOnce()
   })
 
-  it('Volet fermé : monté, caché et inerte. Ouvert : il prend le focus', () => {
+  it('Volet fermé : monté, caché et inerte. Ouvert : le focus va au corps, pas à la croix', () => {
     const { rerender } = render(
       <Volet side="gauche" title="Navigation" open={false} onClose={() => undefined}>
         <a href="#console">Tableau de bord</a>
@@ -159,7 +241,7 @@ describe('calques en portail', () => {
     )
     expect(calque).not.toHaveAttribute('inert')
     expect(screen.getByRole('dialog', { name: 'Navigation' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Fermer' })).toHaveFocus()
+    expect(screen.getByRole('link', { name: 'Tableau de bord' })).toHaveFocus()
   })
 })
 
@@ -245,17 +327,28 @@ describe('usePresence', () => {
   })
 })
 
+/** Fausse horloge : une image toutes les 16 ms. Les 240 ms de l'armement partent de la première (MVT 1). */
+function premiereImage(): void {
+  act(() => {
+    vi.advanceTimersToNextFrame()
+  })
+}
+
+const rien = (): void => undefined
+const CASE_SENSIBLE = 'J’ai lu la commande et je confirme qu’elle peut modifier ma machine ou contacter le réseau.'
+
 describe('ConfirmDialog', () => {
   it('armement : Entrée répétée annulée, rien à 100 ms, la confirmation part après 240 ms', () => {
     vi.useFakeTimers()
     const onConfirm = vi.fn()
     render(
-      <ConfirmDialog title="Exécuter cette commande ?" confirmLabel="Exécuter" onConfirm={onConfirm} onCancel={() => undefined}>
+      <ConfirmDialog title="Exécuter cette commande ?" confirmLabel="Exécuter" initialFocus="confirm" onConfirm={onConfirm} onCancel={rien}>
         <p>Get-Date</p>
       </ConfirmDialog>,
     )
     const executer = screen.getByRole('button', { name: 'Exécuter' })
     expect(executer).toHaveFocus()
+    premiereImage()
 
     act(() => vi.advanceTimersByTime(100))
     expect(fireEvent.keyDown(executer, { key: 'Enter' })).toBe(false)
@@ -264,7 +357,9 @@ describe('ConfirmDialog', () => {
     fireEvent.click(executer)
     expect(onConfirm).not.toHaveBeenCalled()
 
-    act(() => vi.advanceTimersByTime(140))
+    act(() => vi.advanceTimersByTime(139))
+    expect(executer).not.toHaveAttribute('data-arme')
+    act(() => vi.advanceTimersByTime(1))
     expect(executer).toHaveAttribute('data-arme')
     expect(fireEvent.keyDown(executer, { key: 'Enter', repeat: true })).toBe(false)
     expect(fireEvent.keyDown(executer, { key: 'Enter' })).toBe(true)
@@ -281,29 +376,114 @@ describe('ConfirmDialog', () => {
       </ConfirmDialog>
     )
     const { rerender } = render(dialogue(true))
+    premiereImage()
     act(() => vi.advanceTimersByTime(300))
+    expect(screen.getByRole('button', { name: 'Exécuter' })).toHaveAttribute('data-arme')
     rerender(dialogue(false))
     rerender(dialogue(true))
     const executer = screen.getByRole('button', { name: 'Exécuter' })
     expect(executer).not.toHaveAttribute('data-arme')
     fireEvent.click(executer)
     expect(onConfirm).not.toHaveBeenCalled()
-    act(() => vi.advanceTimersByTime(240))
+    premiereImage()
+    act(() => vi.advanceTimersByTime(239))
+    fireEvent.click(executer)
+    expect(onConfirm).not.toHaveBeenCalled()
+    act(() => vi.advanceTimersByTime(1))
     fireEvent.click(executer)
     expect(onConfirm).toHaveBeenCalledOnce()
   })
 
-  it('focus à l’ouverture : « Annuler » en danger, la confirmation en attention, le champ sur demande', () => {
-    const { unmount } = render(<ConfirmDialog title="Supprimer ?" tone="danger" confirmLabel="Supprimer" onConfirm={() => undefined} onCancel={() => undefined} />)
-    expect(screen.getByRole('button', { name: 'Annuler' })).toHaveFocus()
-    unmount()
+  it('armement : rien ne s’arme avant la première image, l’image attendue est annulée à la fermeture (MVT 1)', () => {
+    // L'horloge des images est tenue à la main : aucune image ne vient tant que le test ne la peint pas.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const images = new Map<number, FrameRequestCallback>()
+    let derniere = 0
+    const demande = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      derniere += 1
+      images.set(derniere, cb)
+      return derniere
+    })
+    const annule = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      images.delete(id)
+    })
+    const peindre = (): void =>
+      act(() => {
+        const attendues = [...images.values()]
+        images.clear()
+        for (const cb of attendues) cb(0)
+      })
+    const onConfirm = vi.fn()
+    const dialogue = (open: boolean) => (
+      <ConfirmDialog title="Exécuter cette commande ?" confirmLabel="Exécuter" initialFocus="confirm" open={open} onConfirm={onConfirm} onCancel={rien}>
+        <p>Get-Date</p>
+      </ConfirmDialog>
+    )
+    const { rerender } = render(dialogue(true))
+    const executer = screen.getByRole('button', { name: 'Exécuter' })
+    expect(demande).toHaveBeenCalled()
 
-    const second = render(<ConfirmDialog title="Exécuter ?" confirmLabel="Exécuter" onConfirm={() => undefined} onCancel={() => undefined} />)
+    // Une seconde sans image peinte (rendu bloqué, onglet en arrière-plan) : le bouton reste désarmé.
+    act(() => vi.advanceTimersByTime(1000))
+    expect(executer).not.toHaveAttribute('data-arme')
+    expect(fireEvent.keyDown(executer, { key: 'Enter' })).toBe(false)
+    fireEvent.click(executer)
+    expect(onConfirm).not.toHaveBeenCalled()
+
+    peindre()
+    act(() => vi.advanceTimersByTime(239))
+    expect(executer).not.toHaveAttribute('data-arme')
+    act(() => vi.advanceTimersByTime(1))
+    expect(executer).toHaveAttribute('data-arme')
+
+    // Rouvert puis fermé avant sa première image : l'image est annulée, aucune minuterie ne reste.
+    rerender(dialogue(false))
+    rerender(dialogue(true))
+    const attendue = derniere
+    expect(images.has(attendue)).toBe(true)
+    rerender(dialogue(false))
+    expect(annule).toHaveBeenCalledWith(attendue)
+    expect(images.size).toBe(0)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('focus à l’ouverture (UX C1, ARB U7) : « Annuler » quel que soit le ton, « Exécuter » sur demande, la case quand il y en a une', () => {
+    // Par défaut, en attention comme en danger : « Annuler ». C'est le cas d'une lecture proposée par le modèle.
+    for (const tone of ['attention', 'danger'] as const) {
+      const vue = render(
+        <ConfirmDialog title="Exécuter cette commande ?" tone={tone} confirmLabel="Exécuter" onConfirm={rien} onCancel={rien}>
+          <Ps as="commande" code="Get-Date" />
+        </ConfirmDialog>,
+      )
+      expect(screen.getByRole('button', { name: 'Annuler' })).toHaveFocus()
+      vue.unmount()
+    }
+
+    // Une lecture tapée par toi : « Exécuter », le seul cas, et seulement s'il est demandé.
+    let vue = render(
+      <ConfirmDialog title="Exécuter cette commande ?" confirmLabel="Exécuter" initialFocus="confirm" onConfirm={rien} onCancel={rien}>
+        <Ps as="commande" code="Get-Date" />
+      </ConfirmDialog>,
+    )
     expect(screen.getByRole('button', { name: 'Exécuter' })).toHaveFocus()
-    second.unmount()
+    vue.unmount()
 
+    // Une commande sensible : la case, même si « Exécuter » est demandé, puisqu'il reste éteint tant qu'elle est vide.
+    const sensible = (props: { initialFocus?: 'confirm' }) => (
+      <ConfirmDialog title="Exécuter cette commande ?" confirmLabel="Exécuter" confirmDisabled onConfirm={rien} onCancel={rien} {...props}>
+        <Ps as="commande" code="Set-NetFirewallProfile -Profile Public -Enabled True" />
+        <Checkbox label={CASE_SENSIBLE} checked={false} onChange={rien} />
+      </ConfirmDialog>
+    )
+    for (const props of [{}, { initialFocus: 'confirm' as const }]) {
+      vue = render(sensible(props))
+      expect(screen.getByRole('checkbox', { name: CASE_SENSIBLE })).toHaveFocus()
+      vue.unmount()
+    }
+
+    // Un déblocage : le champ, sur demande.
     render(
-      <ConfirmDialog title="Débloquer ?" tone="danger" initialFocus="field" confirmLabel="Débloquer" onConfirm={() => undefined} onCancel={() => undefined}>
+      <ConfirmDialog title="Débloquer ?" tone="danger" initialFocus="field" confirmLabel="Débloquer" onConfirm={rien} onCancel={rien}>
         <Field label="Raison">
           <Input />
         </Field>
@@ -312,10 +492,54 @@ describe('ConfirmDialog', () => {
     expect(screen.getByLabelText('Raison')).toHaveFocus()
   })
 
-  it('confirmation inactive (case à cocher d’une écriture) : le focus va à « Annuler », un clic ne lance rien', () => {
+  it('ce qui est lu à l’ouverture (UX C3) : la commande puis son niveau, mot et phrase. Pour une suppression, l’objet', () => {
+    const vue = render(
+      <ConfirmDialog title="Exécuter cette commande ?" confirmLabel="Exécuter" onConfirm={rien} onCancel={rien}>
+        <Ps as="commande" code="Get-Date" />
+        <p>
+          <Level level="read" />
+          <span>Lecture seule : la commande ne modifie rien.</span>
+        </p>
+      </ConfirmDialog>,
+    )
+    const execution = screen.getByRole('dialog', { name: 'Exécuter cette commande ?' })
+    expect(execution).toHaveAccessibleDescription(/^Get-Date\s*Lecture\s*Lecture seule : la commande ne modifie rien\.$/)
+    // Rien avant la commande : pas de sous-titre, et les boutons ne font pas partie de la description.
+    expect(execution.querySelector('.calque-sous-titre')).toBeNull()
+    vue.unmount()
+
+    render(
+      <ConfirmDialog title="Supprimer ce rapport ?" tone="danger" confirmLabel="Supprimer" onConfirm={rien} onCancel={rien}>
+        <p>Le rapport du 12 novembre quitte la liste des rapports. Ses constats restent dans le journal.</p>
+      </ConfirmDialog>,
+    )
+    expect(screen.getByRole('dialog', { name: 'Supprimer ce rapport ?' })).toHaveAccessibleDescription(
+      'Le rapport du 12 novembre quitte la liste des rapports. Ses constats restent dans le journal.',
+    )
+  })
+
+  it('types : une confirmation n’a pas de sous-titre, un bouton occupé porte une icône', () => {
+    // Ces trois lignes ne compilent pas : `npm run typecheck` échoue si l'une d'elles devient permise.
+    // @ts-expect-error : le sous-titre passerait avant la commande (UX C3).
+    const sousTitre = <ConfirmDialog title="Exécuter ?" subtitle="Relis la commande." confirmLabel="Exécuter" onConfirm={rien} onCancel={rien}><p>Get-Date</p></ConfirmDialog>
+    // @ts-expect-error : sans icône, un bouton n'est jamais occupé (CD, décision 11).
+    const bouton = <Button busy>Analyser</Button>
+    // @ts-expect-error : `busy` exige `confirmIcon`.
+    const occupee = <ConfirmDialog title="Supprimer ?" confirmLabel="Supprimer" busy onConfirm={rien} onCancel={rien}><p>Le rapport du 12 novembre</p></ConfirmDialog>
+    render(sousTitre)
+    expect(document.querySelector('.calque-sous-titre')).toBeNull()
+    expect([bouton, occupee]).toHaveLength(2)
+  })
+
+  it('confirmation inactive sans case : le focus va à « Annuler », un clic ne lance rien', () => {
     vi.useFakeTimers()
     const onConfirm = vi.fn()
-    render(<ConfirmDialog title="Commande sensible" confirmLabel="Exécuter" confirmDisabled onConfirm={onConfirm} onCancel={() => undefined} />)
+    render(
+      <ConfirmDialog title="Commande sensible" confirmLabel="Exécuter" confirmDisabled onConfirm={onConfirm} onCancel={rien}>
+        <p>Get-Date</p>
+      </ConfirmDialog>,
+    )
+    premiereImage()
     act(() => vi.advanceTimersByTime(300))
     expect(screen.getByRole('button', { name: 'Annuler' })).toHaveFocus()
     fireEvent.click(screen.getByRole('button', { name: 'Exécuter' }))
@@ -323,7 +547,11 @@ describe('ConfirmDialog', () => {
   })
 
   it('l’action d’abord, « Annuler » ensuite, dans l’ordre du DOM', () => {
-    render(<ConfirmDialog title="Exécuter ?" confirmLabel="Exécuter" onConfirm={() => undefined} onCancel={() => undefined} />)
+    render(
+      <ConfirmDialog title="Exécuter ?" confirmLabel="Exécuter" onConfirm={rien} onCancel={rien}>
+        <p>Get-Date</p>
+      </ConfirmDialog>,
+    )
     const noms = within(screen.getByRole('dialog')).getAllByRole('button').map((b) => b.textContent)
     expect(noms.slice(-2)).toEqual(['Exécuter', 'Annuler'])
   })
@@ -471,9 +699,54 @@ describe('signaux d’état', () => {
     expect(niveauDuRisque('denied')).toBeNull()
     expect(niveauDuRisque('sensitive')).toBe('sensitive')
     expect(issueDeLaFin({ exitCode: 0, cancelled: false, timedOut: false })).toEqual({ kind: 'reussie', mot: 'code 0' })
-    expect(issueDeLaFin({ exitCode: 1, cancelled: false, timedOut: false })).toEqual({ kind: 'echec', mot: 'code 1' })
+    expect(issueDeLaFin({ exitCode: 1, cancelled: false, timedOut: false })).toEqual({ kind: 'echec', mot: 'échec, code 1' })
     expect(issueDeLaFin({ exitCode: null, cancelled: true, timedOut: false })).toEqual({ kind: 'neutre', mot: 'annulée' })
     expect(issueDeLaFin({ exitCode: null, cancelled: false, timedOut: true })).toEqual({ kind: 'echec', mot: 'délai dépassé' })
+  })
+
+  it('deux refus (UX C9) : la politique reste « Refusée » en rouge, ton refus d’une proposition est « Écartée par toi », neutre', () => {
+    // Le serveur écrit `outcome: 'refused'` dans les deux cas : engine.ts (kind 'refusal') et brain.ts:163 (kind 'ai').
+    const politique = issueDuJournal({ kind: 'refusal', outcome: 'refused' })
+    const toi = issueDuJournal({ kind: 'ai', outcome: 'refused' })
+    expect(politique).toEqual({ kind: 'refusee', mot: 'Refusée' })
+    expect(toi).toEqual({ kind: 'neutre', mot: 'Écartée par toi' })
+    expect(TON_DE_L_ISSUE[politique.kind]).toBe('danger')
+    expect(TON_DE_L_ISSUE[toi.kind]).toBe('eteint')
+    // Le reste du journal de l'IA ne bouge pas.
+    expect(issueDuJournal({ kind: 'ai', outcome: 'ok' })).toEqual({ kind: 'reussie', mot: 'Réussie' })
+    expect(issueDuJournal({ kind: 'command', outcome: 'error' })).toEqual({ kind: 'echec', mot: 'échec' })
+
+    render(
+      <p>
+        <Issue kind={politique.kind}>{politique.mot}</Issue>
+        <Issue kind={toi.kind}>{toi.mot}</Issue>
+      </p>,
+    )
+    const rouge = screen.getByText('Refusée').closest('[data-issue]')
+    const neutre = screen.getByText('Écartée par toi').closest('[data-issue]')
+    expect(rouge).toHaveAttribute('data-issue', 'refusee')
+    expect(rouge?.querySelector('svg.issue-icone')).not.toBeNull()
+    expect(rouge?.querySelector('.issue-carre')).toBeNull()
+    expect(neutre).toHaveAttribute('data-issue', 'neutre')
+    expect(neutre?.querySelector('.issue-icone')).toBeNull()
+    expect(neutre?.querySelector('.issue-carre')).not.toBeNull()
+
+    // La couleur de la marque : le rouge plein pour « refusee », l'éteint pour « neutre » (niveau-issue.css).
+    const css = lire('composants/niveau-issue.css')
+    const teinte = (issue: string): string | undefined =>
+      [...css.matchAll(/([^{}]+)\{\s*--issue-c:\s*var\((--[\w-]+)\)/g)].find(([, selecteur]) => selecteur?.includes(`[data-issue='${issue}']`))?.[2]
+    expect(teinte('refusee')).toBe('--ton-danger-plein')
+    expect(teinte('neutre')).toBe('--ton-eteint-plein')
+
+    // Une proposition du modèle : `refused` est la politique, `denied` est toi (brain.ts:162 et 275).
+    expect(ISSUE_DE_LA_PROPOSITION).toEqual({
+      pending: { kind: 'a-toi', mot: 'À confirmer' },
+      refused: { kind: 'refusee', mot: 'Refusée' },
+      denied: { kind: 'neutre', mot: 'Écartée par toi' },
+      running: { kind: 'en-cours', mot: 'En cours' },
+      failed: { kind: 'echec', mot: 'échec' },
+      expired: { kind: 'neutre', mot: 'Expirée' },
+    })
   })
 
   it('Repli garde chaque élément dans le DOM', () => {
@@ -532,6 +805,49 @@ describe('notifications', () => {
     expect(screen.getByText('Ollama ne répond pas')).toBeInTheDocument()
     fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Fermer la notification' }))
     expect(screen.queryByText('Ollama ne répond pas')).toBeNull()
+  })
+
+  it('une erreur n’est jamais évincée par la file, et la pile des succès précède celle des erreurs dans le DOM (MVT 2 et 3)', () => {
+    vi.useFakeTimers()
+    const vue = render(
+      <ToastProvider>
+        <Pousse
+          items={[
+            ['erreur', 'Ollama ne répond pas'],
+            ['ok', 'Un'],
+            ['ok', 'Deux'],
+            ['ok', 'Trois'],
+            ['ok', 'Quatre'],
+          ]}
+        />
+        <Toasts />
+      </ToastProvider>,
+    )
+    // Quatre au plus : la plus ancienne qui n'est pas une erreur part, l'erreur reste.
+    expect(within(screen.getByRole('alert')).getByText('Ollama ne répond pas')).toBeInTheDocument()
+    expect(screen.queryByText('Un')).toBeNull()
+    for (const titre of ['Deux', 'Trois', 'Quatre']) expect(within(screen.getByRole('status')).getByText(titre)).toBeInTheDocument()
+    // Les succès d'abord, les erreurs contre le bord : un succès qui part ne déplace pas une erreur.
+    expect(screen.getByRole('status').compareDocumentPosition(screen.getByRole('alert')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    vue.unmount()
+
+    // Cinq erreurs : aucune ne part, ni par la file ni par le temps.
+    render(
+      <ToastProvider>
+        <Pousse
+          items={[
+            ['erreur', 'E1'],
+            ['erreur', 'E2'],
+            ['erreur', 'E3'],
+            ['erreur', 'E4'],
+            ['erreur', 'E5'],
+          ]}
+        />
+        <Toasts />
+      </ToastProvider>,
+    )
+    act(() => vi.advanceTimersByTime(60_000))
+    expect(within(screen.getByRole('alert')).getAllByText(/^E\d$/)).toHaveLength(5)
   })
 
   it('la minuterie est en pause au survol de la pile', () => {

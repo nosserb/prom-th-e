@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { cx } from '@/lib/format.ts'
+import { Select } from './Field.tsx'
 
 export interface Onglet {
   id: string
@@ -86,7 +87,10 @@ interface SegmentedProps {
   value: string
   onChange(value: string): void
   options: readonly Option[]
-  /** Au-delà de 4 choix, liste native quand le conteneur fait moins de 28 rem. Un seul des deux rendus est dans le DOM. */
+  /**
+   * Au-delà de 4 choix, liste native quand la place disponible fait moins de 28 rem. Un seul des deux rendus est dans le DOM.
+   * La mesure porte sur `.segmente`, qui prend toute la largeur de son parent quel que soit le rendu : rien n'oscille (RESP R1).
+   */
   collapse?: boolean
   className?: string
 }
@@ -98,29 +102,31 @@ export function Segmented({ label, value, onChange, options, collapse = false, c
   const replie = useEtroit(boite, collapse && options.length > 4)
   const libelle = (o: Option): string => (o.count === undefined ? o.label : `${o.label} (${o.count})`)
   return (
-    <div ref={boite} className={cx('segmente', className)} role={replie ? undefined : 'group'} aria-label={replie ? undefined : label}>
+    <div ref={boite} className={cx('segmente', className)} data-replie={replie ? '' : undefined}>
       {replie ? (
-        <select className="entree" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+        <Select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
           {options.map((o) => (
             <option key={o.value} value={o.value}>
               {libelle(o)}
             </option>
           ))}
-        </select>
+        </Select>
       ) : (
-        options.map((o) => (
-          <button key={o.value} type="button" className="segment" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
-            {o.label}
-            {o.count === undefined ? null : ' '}
-            {o.count === undefined ? null : <span className="segment-compte num">{o.count}</span>}
-          </button>
-        ))
+        <div className="segmente-groupe" role="group" aria-label={label}>
+          {options.map((o) => (
+            <button key={o.value} type="button" className="segment" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
+              {o.label}
+              {o.count === undefined ? null : ' '}
+              {o.count === undefined ? null : <span className="segment-compte num">{o.count}</span>}
+            </button>
+          ))}
+        </div>
       )}
     </div>
   )
 }
 
-/** Vrai quand l'élément fait moins de 28 rem de large. Sans ResizeObserver (jsdom) : faux, les boutons restent. */
+/** Vrai quand l'élément fait moins de 28 rem de large (sa boîte de contenu). Sans ResizeObserver (jsdom) : faux, les boutons restent. */
 function useEtroit(ref: RefObject<HTMLElement | null>, actif: boolean): boolean {
   const [etroit, setEtroit] = useState(false)
   useEffect(() => {

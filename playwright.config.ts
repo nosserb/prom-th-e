@@ -12,11 +12,20 @@ export default defineConfig({
   workers: 1,
   reporter: [['list']],
   use: { baseURL: `http://127.0.0.1:${PORT}`, channel: 'chrome', viewport: { width: 1360, height: 900 }, trace: 'retain-on-failure' },
-  webServer: {
-    command: 'node server/index.ts',
-    url: `http://127.0.0.1:${PORT}/api/session`,
-    reuseExistingServer: false,
-    timeout: 60_000,
-    env: { PROMETHEE_PORT: String(PORT), PROMETHEE_DATA: 'test-results/donnees-e2e', PROMETHEE_TUI: 'test-results/tui-e2e' },
-  },
+  webServer: [
+    {
+      command: 'node server/index.ts',
+      url: `http://127.0.0.1:${PORT}/api/session`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+      env: { PROMETHEE_PORT: String(PORT), PROMETHEE_DATA: 'test-results/donnees-e2e', PROMETHEE_TUI: 'test-results/tui-e2e' },
+    },
+    // L'atelier (atelier.spec.ts) n'existe qu'en développement : un serveur Vite à part, sur 4398, sans API.
+    {
+      command: 'node node_modules/vite/bin/vite.js --config tests/e2e/vite.atelier.config.ts',
+      url: 'http://127.0.0.1:4398/',
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+  ],
 })

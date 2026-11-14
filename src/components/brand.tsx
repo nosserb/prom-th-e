@@ -2,7 +2,7 @@
  * Identité de Prométhée : la flamme sur son pupitre, le nom en capitales antiques, la frise grecque.
  * Les grilles de pixels viennent telles quelles de la TUI (prmt_tui.py).
  */
-import { useEffect, useMemo, useRef, type Ref, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, type CSSProperties, type Ref, type RefObject } from 'react'
 
 const ANTIQUE: Record<string, readonly string[]> = {
   P: ['######.', '.##..##', '.##..##', '.##..##', '.#####.', '.##....', '.##....', '.##....', '.##....', '####...'],
@@ -176,13 +176,13 @@ const keyCells = (from: number, to: number): string =>
 
 /**
  * Jauge d'un audit en cours : la frise rognée à `total` clés, `done` allumées. Elle avance d'une clé entière, sans transition
- * (MVT 12), et « 3 sur 9 » s'écrit à côté. 12 px de haut : une cellule de 2 px.
+ * (MVT 12), et « 3 sur 9 » s'écrit à côté. Taille en cellules (marque.css) : 6 de haut, 8 par clé (`--cles`).
  */
 export function MeanderGauge({ done, total, label = 'Vérifications faites' }: { done: number; total: number; label?: string }) {
   const n = Math.max(0, Math.min(done, total))
   return (
     <div className="jauge-meandre" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={total} aria-valuenow={n} aria-valuetext={`${n} sur ${total}`}>
-      <svg viewBox={`0 0 ${total * 8} 6`} width={total * 16} height={12} shapeRendering="crispEdges" aria-hidden="true">
+      <svg viewBox={`0 0 ${total * 8} 6`} style={{ '--cles': total } as CSSProperties} shapeRendering="crispEdges" aria-hidden="true">
         <path className="jauge-meandre-faite" d={keyCells(0, n)} />
         <path className="jauge-meandre-reste" d={keyCells(n, total)} />
       </svg>

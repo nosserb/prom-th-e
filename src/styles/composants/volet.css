@@ -63,7 +63,8 @@
   box-shadow: var(--elev-flottant);
   transition: translate var(--mvt-entree);
 }
-.volet:focus-visible {
+/* Anneau rentré (CD, décision 18), forcé pareil dans l'atelier. */
+.volet:is(:focus-visible, [data-force~='focus']) {
   outline-offset: -2px;
 }
 
