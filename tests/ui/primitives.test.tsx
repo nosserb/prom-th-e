@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Ps } from '@/components/Code.tsx'
 import { Button } from '@/components/Button.tsx'
 import { Checkbox, Field, Input, Switch } from '@/components/Field.tsx'
-import { ConfirmDialog, Modal, SECOURS_SORTIE_MS, Toasts, Volet, usePresence } from '@/components/Overlay.tsx'
+import { ConfirmDialog, Modal, SECOURS_SORTIE_MS, texteDuCompte, Toasts, Volet, usePresence } from '@/components/Overlay.tsx'
 import { Issue, Level } from '@/components/Status.tsx'
 import { Segmented, TabPanel, Tabs } from '@/components/Tabs.tsx'
 import { Repli } from '@/components/Text.tsx'
@@ -848,6 +848,54 @@ describe('notifications', () => {
     )
     act(() => vi.advanceTimersByTime(60_000))
     expect(within(screen.getByRole('alert')).getAllByText(/^E\d$/)).toHaveLength(5)
+  })
+
+  it('N1 : une fenêtre modale ouverte replie la pile en une ligne de compte, tout revient à la fermeture', async () => {
+    const user = userEvent.setup()
+    // Hors du composant : Pousse pousse à chaque nouvelle liste, et le banc se redessine à l'ouverture.
+    const items: [tone: 'ok' | 'erreur', title: string][] = [
+      ['erreur', 'Ollama ne répond pas'],
+      ['erreur', 'Ollama ne répond toujours pas'],
+      ['ok', 'Réglage enregistré'],
+    ]
+    function Banc() {
+      const [open, setOpen] = useState(false)
+      return (
+        <ToastProvider>
+          <Pousse items={items} />
+          <Toasts />
+          <button type="button" onClick={() => setOpen(true)}>
+            Ouvrir
+          </button>
+          <ConfirmDialog title="Exécuter cette commande ?" confirmLabel="Exécuter" open={open} onConfirm={rien} onCancel={() => setOpen(false)}>
+            <Ps as="commande" code="Get-Date" />
+          </ConfirmDialog>
+        </ToastProvider>
+      )
+    }
+    render(<Banc />)
+    const pile = document.querySelector('.notifications')
+    expect(pile).not.toHaveAttribute('data-replie')
+    expect(document.querySelector('.notifications-compte')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Ouvrir' }))
+    expect(pile).toHaveAttribute('data-replie')
+    expect(document.querySelector('.notifications-compte')).toHaveTextContent('2 erreurs et 1 autre en attente')
+    // Repliées, les notifications restent dans leurs régions vivantes : une erreur qui arrive est annoncée.
+    expect(within(screen.getByRole('alert')).getByText('Ollama ne répond toujours pas')).toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+    expect(pile).not.toHaveAttribute('data-replie')
+    expect(document.querySelector('.notifications-compte')).toBeNull()
+    expect(within(screen.getByRole('alert')).getAllByText(/^Ollama/)).toHaveLength(2)
+  })
+
+  it('N1 : le texte du compte', () => {
+    expect(texteDuCompte(1, 0)).toBe('1 erreur en attente')
+    expect(texteDuCompte(5, 0)).toBe('5 erreurs en attente')
+    expect(texteDuCompte(2, 1)).toBe('2 erreurs et 1 autre en attente')
+    expect(texteDuCompte(1, 3)).toBe('1 erreur et 3 autres en attente')
+    expect(texteDuCompte(0, 2)).toBe('2 notifications en attente')
   })
 
   it('la minuterie est en pause au survol de la pile', () => {

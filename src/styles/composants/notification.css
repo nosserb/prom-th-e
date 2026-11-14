@@ -1,9 +1,10 @@
 /*
  * Notifications (B-plan 1.4, MVT 9). Pile ancrée en bas, la plus ancienne loin du bord : son retrait ne déplace rien.
  * Les erreurs (seconde pile du DOM) restent contre le bord : un succès qui part ne les fait pas sauter.
- * Rien ne recouvre les boutons d'un dialogue (B-decisions 13) : sous 37,5 rem, où chaque calque est une feuille, la pile passe en
- * haut de la fenêtre. Au-dessus, elle y passe aussi quand un calque ancré en bas est ouvert. Une feuille ancrée en haut (elle
- * contient un champ) la renvoie en bas. Les plans ne changent pas : la notification reste au-dessus du calque.
+ * Sous 37,5 rem, la pile passe en haut de la fenêtre.
+ * Rien ne recouvre une fenêtre modale (B-decisions 13 et 14, N1) : tant qu'elle est ouverte, la pile se replie en une ligne de
+ * compte (data-replie), en haut de la fenêtre, et le calque lui laisse sa hauteur (--reserve-notifications, lu par calque.css).
+ * Les notifications restent dans le DOM, hors de la vue : une erreur qui arrive est annoncée, et toutes reviennent à la fermeture.
  * Filet gauche de 2 px au ton, comme un message, sur la surface de ce qui flotte. Entrée en --mvt-entree-s, sortie en --duree-1.
  * Attributs lus : data-ton, data-etat (usePresence).
  */
@@ -25,17 +26,8 @@
   margin-block-start: var(--esp-2);
 }
 
-/* En haut : tout se retourne, le bord est en haut. Les erreurs contre lui, la plus ancienne de chaque pile au plus loin. */
-:root:has(.calque-voile[data-placement='bas']) .notifications {
-  inset-block: var(--esp-4) auto;
-  flex-direction: column-reverse;
-}
-:root:has(.calque-voile[data-placement='bas']) .notifications-pile {
-  flex-direction: column-reverse;
-}
-:root:has(.calque-voile[data-placement='bas']) .notifications-pile:not(:empty) + .notifications-pile:not(:empty) {
-  margin-block: 0 var(--esp-2);
-}
+/* En haut (sous 37,5 rem) : tout se retourne, le bord est en haut. Les erreurs contre lui, la plus ancienne de chaque pile au
+   plus loin. */
 @media (width < 37.5rem) {
   .notifications {
     inset-block: var(--esp-4) auto;
@@ -47,18 +39,51 @@
   .notifications-pile:not(:empty) + .notifications-pile:not(:empty) {
     margin-block: 0 var(--esp-2);
   }
-  :root:has(.calque-voile :is(textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit']))) .notifications {
-    inset-block: auto var(--esp-4);
-    flex-direction: column;
-  }
-  :root:has(.calque-voile :is(textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit']))) .notifications-pile {
-    flex-direction: column;
-  }
-  :root:has(.calque-voile :is(textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit'])))
-    .notifications-pile:not(:empty)
-    + .notifications-pile:not(:empty) {
-    margin-block: var(--esp-2) 0;
-  }
+}
+
+/* Repliée (une fenêtre modale est ouverte) : une ligne en haut de la fenêtre, à toute largeur. La hauteur réservée est celle de
+   la ligne et de ses deux marges : le calque commence sous elle, il ne passe jamais dessous. */
+:root:has(.notifications[data-replie]) {
+  --reserve-notifications: calc(var(--rangee) + var(--esp-2) * 2);
+}
+.notifications[data-replie] {
+  inset-block: var(--esp-2) auto;
+}
+/* Hors de la vue, et chaque notification réduite à un point sur la ligne : aucune boîte, même invisible, ne s'étend sur le
+   panneau (une loupe ou un outil de mesure suit les boîtes). */
+.notifications[data-replie] :is(.notifications-pile, .notification) {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.notifications-compte {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  block-size: var(--rangee);
+  padding: 0 var(--esp-4);
+  border: 1px solid var(--trait-2);
+  border-inline-start: 2px solid var(--ton-trait, var(--trait-2));
+  border-radius: var(--r-flottant);
+  background: var(--surface-1);
+  box-shadow: var(--elev-flottant);
+  font: var(--t-interface);
+  font-weight: var(--graisse-moyenne);
+  color: var(--texte);
+}
+.notifications-compte > .notification-icone {
+  margin-block-start: 0;
+}
+.notifications-compte-texte {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .notification {

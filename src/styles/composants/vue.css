@@ -1,0 +1,32 @@
+/*
+ * Vue : l'ossature commune d'une page, console et présentation (B-plan F4, ARB 1.1 ligne 10 et 2.3, RESP 2).
+ * .vue : une bande sur toute la largeur de la zone de contenu. Elle ne dessine rien : la page lui donne un filet ou un fond.
+ * .vue-contenu : le contenu de la bande, borné à --vue-max, avec la marge latérale --vue-gouttiere. Aligné à gauche dans la
+ * console, centré dans la présentation (data-vue="presentation" sur la bande). C'est le conteneur de requêtes « page » :
+ * sa boîte de contenu mesure la place réelle, marges ôtées.
+ * .vue-bloc : un panneau placé dans une colonne, conteneur « bloc ». Pas de requête ici : les pas de 28, 44 et 56 rem
+ * s'écrivent dans les feuilles de page, de l'étroit vers le large.
+ * Variables lues : --vue-max (défaut --page-max), --vue-gouttiere (défaut --esp-gouttiere).
+ */
+.vue {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.vue[data-vue='presentation'] {
+  --vue-max: var(--page-max-presentation);
+  --vue-gouttiere: var(--esp-gouttiere-presentation);
+}
+.vue-contenu {
+  container: page / inline-size;
+  box-sizing: content-box;
+  max-inline-size: var(--vue-max, var(--page-max));
+  padding-inline: var(--vue-gouttiere, var(--esp-gouttiere));
+  margin-inline: 0 auto;
+}
+.vue[data-vue='presentation'] > .vue-contenu {
+  margin-inline: auto;
+}
+.vue-bloc {
+  container: bloc / inline-size;
+  min-inline-size: 0;
+}

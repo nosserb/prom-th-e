@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "node scripts/dev.ts",
     "build": "npm run typecheck && vite build",
+    "build:statique": "npm run typecheck && vite build --mode statique --base ./ --outDir dist-statique",
     "start": "node server/index.ts",
     "lier": "node scripts/lier.ts",
     "typecheck": "tsc -p tsconfig.web.json && tsc -p tsconfig.server.json && tsc -p tsconfig.e2e.json",

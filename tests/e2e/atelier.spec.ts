@@ -112,7 +112,7 @@ async function libre(bouton: Locator): Promise<{ touche: boolean; chevauche: str
   return bouton.evaluate((el) => {
     const r = el.getBoundingClientRect()
     const ici = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
-    const chevauche = [...document.querySelectorAll('[data-notifications] .notification')]
+    const chevauche = [...document.querySelectorAll('.notifications:not([data-replie]) .notification, .notifications-compte')]
       .filter((n) => {
         const b = n.getBoundingClientRect()
         return b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top
@@ -158,6 +158,84 @@ for (const [width, height] of [
     }
     expect(problems).toEqual([])
   })
+}
+
+/**
+ * Ce qui recouvre un élément : on sonde une grille de 5 × 3 points à 5 px de son bord (le coin cranté du feu fait 4 px), et
+ * chaque point doit répondre à l'élément lui-même ou à l'un de ses enfants. `elementFromPoint` tient compte des plans, du
+ * rognage et de la visibilité.
+ */
+async function recouvert(cible: Locator): Promise<string[]> {
+  return cible.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    const autres: string[] = []
+    for (let i = 0; i < 5; i++) {
+      for (let j = 0; j < 3; j++) {
+        const x = r.left + 5 + ((r.width - 10) * i) / 4
+        const y = r.top + 5 + ((r.height - 10) * j) / 2
+        const ici = document.elementFromPoint(x, y)
+        if (!ici || !(ici === el || el.contains(ici))) autres.push(`${Math.round(x)},${Math.round(y)} : ${ici ? (ici.getAttribute('class') ?? ici.tagName) : 'rien'}`)
+      }
+    }
+    return autres
+  })
+}
+
+// N1 (QA, B-decisions 14) : la confirmation ouverte, « Exécuter » a le focus. Quel que soit le nombre d'erreurs, rien ne
+// recouvre le titre, la commande, la ligne du niveau et sa phrase, ni les deux boutons. Les erreurs restent atteignables.
+for (const [width, height] of [
+  [320, 568],
+  [1280, 600],
+] as const) {
+  for (const n of [3, 5]) {
+    test(`N1 : ${n} erreurs à ${width} × ${height}, rien ne recouvre la commande, son niveau ni les boutons`, async ({ page }) => {
+      const problems = watch(page)
+      await page.setViewportSize({ width, height })
+      await ouvrirAtelier(page)
+      const erreur = page.getByRole('button', { name: 'Notification d’erreur' })
+      for (let i = 0; i < n; i++) await erreur.click()
+      const erreurs = page.locator('.notifications [role="alert"] .notification')
+      await expect(erreurs).toHaveCount(n)
+
+      await page.getByRole('button', { name: 'Confirmation ancrée en bas' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Exécuter cette commande ?' })
+      await expect(page.locator('.calque-voile')).toHaveAttribute('data-etat', 'ouvert')
+      await expect(dialog.getByRole('button', { name: 'Exécuter', exact: true })).toBeFocused()
+      // La pile repliée tient en une ligne, qui dit combien d'erreurs attendent.
+      await expect(page.locator('.notifications-compte')).toHaveText(`${n} erreurs en attente`)
+      await expect(page.locator('.notifications-compte')).toBeInViewport({ ratio: 1 })
+
+      const cibles: [string, Locator][] = [
+        ['titre', dialog.getByRole('heading', { name: 'Exécuter cette commande ?' })],
+        ['commande', dialog.locator('pre[data-commande]')],
+        ['niveau et phrase', dialog.locator('p:has(> .niveau)')],
+        ['Exécuter', dialog.getByRole('button', { name: 'Exécuter', exact: true })],
+        ['Annuler', dialog.getByRole('button', { name: 'Annuler', exact: true })],
+      ]
+      for (const [nom, cible] of cibles) {
+        await expect(cible, nom).toBeInViewport({ ratio: 1 })
+        expect(await recouvert(cible), nom).toEqual([])
+      }
+      // Même hors de la vue, aucune boîte de notification ne s'étend sur le panneau (une loupe suit les boîtes).
+      const surLePanneau = await page.evaluate(() => {
+        const p = document.querySelector('#calques .calque')?.getBoundingClientRect()
+        if (!p) return -1
+        return [...document.querySelectorAll('.notifications .notification')].filter((x) => {
+          const q = x.getBoundingClientRect()
+          return q.left < p.right && q.right > p.left && q.top < p.bottom && q.bottom > p.top
+        }).length
+      })
+      expect(surLePanneau).toBe(0)
+
+      // À la fermeture, les n erreurs reviennent, visibles, chacune avec sa croix.
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
+      await expect(page.locator('.notifications-compte')).toHaveCount(0)
+      await expect(erreurs).toHaveCount(n)
+      for (let i = 0; i < n; i++) await expect(erreurs.nth(i).getByRole('button', { name: 'Fermer la notification' })).toBeVisible()
+      expect(problems).toEqual([])
+    })
+  }
 }
 
 test('hauteur sous 30 rem : à 320 × 256, les deux boutons d’une confirmation restent atteignables (point 7)', async ({ page }) => {

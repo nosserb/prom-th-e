@@ -27,6 +27,18 @@ function LiveStatus() {
     }
   }, [phase])
 
+  // Page publiée seule : aucune valeur, une phrase et le chemin vers l'installation (ARB 3.1.4, critère 28).
+  if (phase === 'statique') {
+    return (
+      <aside className="carte carte-reflet direct" aria-label="État de la console locale">
+        <header>
+          <span className="point" />
+          <b>Console non joignable depuis cette page</b>
+        </header>
+        <p className="t2">{fr('Elle tourne sur ta machine et n’écoute que sur 127.0.0.1 : une page publiée ne peut pas la joindre.')}</p>
+      </aside>
+    )
+  }
   if (phase === 'online' && status) {
     return (
       <aside className="carte carte-reflet direct" aria-label="État de la console locale">
@@ -81,6 +93,7 @@ function LiveStatus() {
 
 export function Hero() {
   const logo = useRef<SVGSVGElement>(null)
+  const { phase } = useConnection()
   return (
     <section className="hero">
       <Embers anchor={logo} />
@@ -95,9 +108,15 @@ export function Hero() {
             {fr('Prométhée lance des commandes PowerShell, lit et modifie tes fichiers, et audite les systèmes que tu as le droit de tester. Le modèle tourne en local avec Ollama. Avant chaque commande, tu vois exactement ce qui va s’exécuter et tu réponds oui ou non.')}
           </p>
           <div className="rangee hero-actions">
-            <a className="btn btn-feu btn-l" href="#console">
-              Ouvrir la console <ArrowRight size={18} />
-            </a>
+            {phase === 'statique' ? (
+              <a className="btn btn-feu btn-l" href="#demarrer">
+                Installer la console <ArrowRight size={18} />
+              </a>
+            ) : (
+              <a className="btn btn-feu btn-l" href="#console">
+                Ouvrir la console <ArrowRight size={18} />
+              </a>
+            )}
             <a className="btn btn-trait btn-l" href="#demo">
               Voir une session
             </a>

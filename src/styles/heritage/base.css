@@ -818,6 +818,11 @@ select.saisie {
   gap: 10px;
   width: min(380px, calc(100vw - 32px));
 }
+/* Une fenêtre modale est ouverte (N1, B-decisions 14) : les notifications héritées passent sous le voile, rien ne recouvre la
+   commande à confirmer ni ses boutons. Elles restent annoncées et reviennent devant à la fermeture. Remplacées en P1. */
+:root:has(#calques > :is(.voile, .calque-voile)) .toasts {
+  z-index: 1;
+}
 .toast {
   display: flex;
   gap: 12px;

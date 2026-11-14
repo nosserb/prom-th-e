@@ -1,8 +1,11 @@
 /**
  * Identité de Prométhée : la flamme sur son pupitre, le nom en capitales antiques, la frise grecque.
  * Les grilles de pixels viennent telles quelles de la TUI (prmt_tui.py).
+ * Tout ce qui vacille bat sur l'horloge du feu (lib/feu.ts) : une minuterie pour toutes les flammes et les braises.
  */
-import { useEffect, useMemo, useRef, type CSSProperties, type Ref, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type Ref, type RefObject } from 'react'
+import { useFeu } from '@/lib/feu.ts'
+import { ALLUMAGE, INSCRIPTION, PAS_FEU, reduit } from '@/lib/mouvement.ts'
 
 const ANTIQUE: Record<string, readonly string[]> = {
   P: ['######.', '.##..##', '.##..##', '.##..##', '.#####.', '.##....', '.##....', '.##....', '.##....', '####...'],
@@ -61,31 +64,75 @@ const FLAME_CELLS: readonly FlameCell[] = FLAME_ART.flatMap((row, y) =>
   }),
 )
 
-const reducedMotion = (): boolean => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+/*
+ * Le foyer du hero (MVT 5, B-decisions 12, B-recette 10). Une fois par chargement, la flamme du logo vacille dès la première
+ * image et les braises montent après l'inscription du nom, pendant l'allumage : tout est fixe à INSCRIPTION + ALLUMAGE
+ * (4,8 s), sous la limite de 5 s. Le survol du logo les rallume tant que le pointeur reste. Le focus, jamais.
+ * Le départ est noté une fois : un remontage (retour de la console, double montage du mode strict) reprend la même fenêtre.
+ */
+interface Foyer {
+  /** Allumage en cours : la flamme vacille. */
+  auto: boolean
+  /** Fin de l'émission des braises (horloge de `performance.now()`), ou null hors de l'allumage. */
+  finBraises: number | null
+  /** Le pointeur est sur le logo. */
+  survol: boolean
+}
+let foyer: Foyer = { auto: false, finBraises: null, survol: false }
+let departAllumage: number | null = null
+const suiveursFoyer = new Set<() => void>()
+const changerFoyer = (p: Partial<Foyer>): void => {
+  foyer = { ...foyer, ...p }
+  for (const f of suiveursFoyer) f()
+}
+const suivreFoyer = (f: () => void): (() => void) => {
+  suiveursFoyer.add(f)
+  return () => {
+    suiveursFoyer.delete(f)
+  }
+}
+const useFoyer = (): Foyer => useSyncExternalStore(suivreFoyer, () => foyer, () => foyer)
 
-/** Fait vaciller les pixels de feu d'un groupe SVG tant qu'il est à l'écran. */
+/** Lance (ou reprend) la fenêtre d'allumage de ce chargement. Rend la fonction qui l'interrompt au démontage. */
+function allumer(): () => void {
+  if (reduit()) return () => undefined
+  const maintenant = performance.now()
+  departAllumage ??= maintenant
+  const debutBraises = departAllumage + INSCRIPTION
+  const fin = debutBraises + ALLUMAGE
+  if (maintenant >= fin) return () => undefined
+  const minuteries: number[] = []
+  changerFoyer({ auto: true, finBraises: maintenant >= debutBraises ? fin : null })
+  if (maintenant < debutBraises) minuteries.push(window.setTimeout(() => changerFoyer({ finBraises: fin }), debutBraises - maintenant))
+  minuteries.push(window.setTimeout(() => changerFoyer({ auto: false, finBraises: null }), fin - maintenant))
+  return () => {
+    for (const t of minuteries) window.clearTimeout(t)
+    changerFoyer({ auto: false, finBraises: null, survol: false })
+  }
+}
+
+/** Fait vaciller les pixels de feu d'un groupe SVG sur l'horloge du feu, tant que `active` et qu'il est à l'écran. */
 function useFlicker(active: boolean) {
   const ref = useRef<SVGGElement>(null)
+  const vaciller = useCallback(() => {
+    const group = ref.current
+    if (!group) return
+    for (const cell of group.querySelectorAll<SVGRectElement>('rect[data-f]')) {
+      const base = Number(cell.dataset.f)
+      const roll = Math.random()
+      if (roll < 0.13) cell.setAttribute('fill', FLAME_COLORS[FIRE.charAt(Math.max(0, Math.min(4, base + (Math.random() < 0.5 ? -1 : 1))))] ?? '')
+      else if (roll < 0.45) cell.setAttribute('fill', FLAME_COLORS[FIRE.charAt(base)] ?? '')
+      if (cell.dataset.tip) cell.style.opacity = Math.random() < 0.18 ? '0.25' : '1'
+    }
+  }, [])
+  useFeu(active, ref, vaciller)
+  // À l'arrêt, la flamme reprend son dessin : teintes de base, pointes allumées.
   useEffect(() => {
     const group = ref.current
-    if (!active || !group || reducedMotion()) return
-    const cells = [...group.querySelectorAll<SVGRectElement>('rect[data-f]')]
-    let visible = true
-    const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(([entry]) => { visible = entry?.isIntersecting ?? true }) : null
-    observer?.observe(group)
-    const timer = window.setInterval(() => {
-      if (document.hidden || !visible) return
-      for (const cell of cells) {
-        const base = Number(cell.dataset.f)
-        const roll = Math.random()
-        if (roll < 0.13) cell.setAttribute('fill', FLAME_COLORS[FIRE.charAt(Math.max(0, Math.min(4, base + (Math.random() < 0.5 ? -1 : 1))))] ?? '')
-        else if (roll < 0.45) cell.setAttribute('fill', FLAME_COLORS[FIRE.charAt(base)] ?? '')
-        if (cell.dataset.tip) cell.style.opacity = Math.random() < 0.18 ? '0.25' : '1'
-      }
-    }, 120)
-    return () => {
-      window.clearInterval(timer)
-      observer?.disconnect()
+    if (active || !group) return
+    for (const cell of group.querySelectorAll<SVGRectElement>('rect[data-f]')) {
+      cell.setAttribute('fill', FLAME_COLORS[FIRE.charAt(Number(cell.dataset.f))] ?? '')
+      cell.style.removeProperty('opacity')
     }
   }, [active])
   return ref
@@ -102,7 +149,7 @@ function FlameCells({ animated }: { animated: boolean }) {
   )
 }
 
-/** La flamme seule, sur son pupitre. */
+/** La flamme seule, sur son pupitre. `animated` : elle vacille sur l'horloge du feu (fixe sous mouvement réduit). */
 export function Flame({ animated = false, className, title }: { animated?: boolean; className?: string; title?: string }) {
   return (
     <svg className={className ? `flamme-ico ${className}` : 'flamme-ico'} viewBox="0 0 18 22" shapeRendering="crispEdges" role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
@@ -111,7 +158,10 @@ export function Flame({ animated = false, className, title }: { animated?: boole
   )
 }
 
-/** Le logo complet : flamme, nom en lettres d'or, frise et nom grec. */
+/**
+ * Le logo complet : flamme, nom en lettres d'or, frise et nom grec. Dessin d'origine, reflet retiré (ARB 1.1, DEC 10).
+ * Sa flamme vacille pendant l'allumage du hero et au survol (le foyer, plus haut).
+ */
 export function Logo({ className, svgRef }: { className?: string; svgRef?: Ref<SVGSVGElement> }) {
   const { name, frieze, width } = useMemo(() => {
     const rows = namePixels()
@@ -131,29 +181,28 @@ export function Logo({ className, svgRef }: { className?: string; svgRef?: Ref<S
       width: 21 + n,
     }
   }, [])
-  const all = useMemo(() => name.map((r) => r.d).join(''), [name])
+  const { auto, survol } = useFoyer()
+  useEffect(() => allumer(), [])
   return (
-    <svg ref={svgRef} className={className} viewBox={`0 0 ${width} 22`} shapeRendering="crispEdges" role="img" aria-label="Prométhée">
-      <defs>
-        <clipPath id="logo-nom">
-          <path d={all} />
-        </clipPath>
-        <linearGradient id="logo-reflet" x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0" stopColor="#fff" stopOpacity="0" />
-          <stop offset="0.5" stopColor="#fff" stopOpacity="0.65" />
-          <stop offset="1" stopColor="#fff" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <FlameCells animated />
+    <svg
+      ref={svgRef}
+      className={className}
+      viewBox={`0 0 ${width} 22`}
+      shapeRendering="crispEdges"
+      role="img"
+      aria-label="Prométhée"
+      onPointerEnter={(e) => {
+        if (e.pointerType !== 'touch') changerFoyer({ survol: true })
+      }}
+      onPointerLeave={() => changerFoyer({ survol: false })}
+    >
+      <FlameCells animated={auto || survol} />
       <g className="logo-grave">
         {name.map((row, i) => (row.d ? <path key={i} d={row.d} fill={row.color} /> : null))}
         <path d={frieze} fill={BRONZE} />
         <text x={21 + (width - 21) / 2} y={21.55} textAnchor="middle" fontSize={2.25} letterSpacing={0.55} fill={NAME_GOLD[5]} fontFamily="Georgia, 'Times New Roman', serif">
           Π Ρ Ο Μ Η Θ Ε Υ Σ
         </text>
-      </g>
-      <g clipPath="url(#logo-nom)">
-        <rect className="logo-reflet" x={5} y={0} width={14} height={12} fill="url(#logo-reflet)" />
       </g>
     </svg>
   )
@@ -193,80 +242,100 @@ export function MeanderGauge({ done, total, label = 'Vérifications faites' }: {
   )
 }
 
-/** Braises qui montent de la flamme (canvas, en pause hors écran). */
+/** Braises : 16 au plus, sur la grille du logo, une colonne au-dessus de la flamme (MVT 5). */
+const BRAISES_MAX = 16
+const BRAISES_TEINTES = ['#ffffaf', '#ffd700', '#ff9900', '#ff6500']
+/** Colonne du canvas, en cellules du logo, comptées depuis le coin haut gauche de la flamme. */
+const COLONNE = { gauche: -3, droite: 21, haut: -34, bas: 6 }
+
+interface Braise {
+  x: number
+  y: number
+  vie: number
+  max: number
+  teinte: string
+}
+
+/**
+ * Braises qui montent de la flamme du logo, pendant l'allumage du hero et au survol du logo (le foyer). Huit images par
+ * seconde sur l'horloge du feu : chaque pas, une braise monte d'une cellule et dérive parfois d'une cellule de côté. Le canvas
+ * ne couvre qu'une colonne au-dessus de la flamme. Hors de l'allumage, sans survol, sous mouvement réduit : rien ne tourne.
+ * Pendant l'allumage, aucune braise ne vit au-delà de sa fin : à 4,8 s, le canvas est vide.
+ */
 export function Embers({ anchor }: { anchor: RefObject<SVGSVGElement | null> }) {
   const ref = useRef<HTMLCanvasElement>(null)
+  const { finBraises, survol } = useFoyer()
+  const braises = useRef<Braise[]>([])
+  const emet = finBraises !== null || survol
+  const [actif, setActif] = useState(false)
+  // Actif tant qu'il émet, puis jusqu'à la mort de la dernière braise.
   useEffect(() => {
+    if (emet) setActif(true)
+  }, [emet])
+
+  const pas = useCallback(() => {
     const canvas = ref.current
+    const logo = anchor.current
     const host = canvas?.parentElement
     const ctx = canvas?.getContext('2d')
-    if (!canvas || !host || !ctx || reducedMotion() || typeof ResizeObserver !== 'function') return
-    let w = 0
-    let h = 0
-    let origin = { x: 0, y: 0, u: 6 }
-    let raf = 0
-    let running = false
-    interface Ember { x: number; y: number; vx: number; vy: number; life: number; max: number; s: number; c: string; ph: number }
-    let parts: Ember[] = []
-    const colors = ['#ffffaf', '#ffd700', '#ff9900', '#ff6500']
-    const size = (): void => {
-      const dpr = Math.min(2, window.devicePixelRatio || 1)
-      const hr = host.getBoundingClientRect()
-      w = hr.width
-      h = hr.height
-      canvas.width = w * dpr
-      canvas.height = h * dpr
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      const logo = anchor.current?.getBoundingClientRect()
-      if (logo) {
-        const u = logo.width / 110
-        origin = { x: logo.left - hr.left + 9.5 * u, y: logo.top - hr.top + 6 * u, u }
-      }
+    if (!canvas || !logo || !host || !ctx) return
+    // Géométrie : une cellule du logo en px CSS, la flamme dans son hôte, le canvas calé dessus.
+    const largeur = logo.viewBox.baseVal?.width || 110
+    const rl = logo.getBoundingClientRect()
+    const rh = host.getBoundingClientRect()
+    const u = rl.width / largeur
+    const ox = rl.left - rh.left
+    const oy = rl.top - rh.top
+    const gauche = ox + COLONNE.gauche * u
+    const haut = Math.max(0, oy + COLONNE.haut * u)
+    const w = (COLONNE.droite - COLONNE.gauche) * u
+    const h = oy + COLONNE.bas * u - haut
+    const dpr = window.devicePixelRatio || 1
+    const pw = Math.round(w * dpr)
+    const ph = Math.round(h * dpr)
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw
+      canvas.height = ph
     }
-    const frame = (): void => {
-      ctx.clearRect(0, 0, w, h)
-      if (parts.length < 64 && Math.random() < 0.5)
-        parts.push({
-          x: origin.x + (Math.random() - 0.5) * 7 * origin.u,
-          y: origin.y + Math.random() * 3 * origin.u,
-          vx: (Math.random() - 0.5) * 0.5,
-          vy: -(0.45 + Math.random() * 1.2),
-          life: 0,
-          max: 100 + Math.random() * 140,
-          s: Math.max(1.5, origin.u * (0.22 + Math.random() * 0.3)),
-          c: colors[Math.floor(Math.random() * colors.length)] ?? '#ff9900',
-          ph: Math.random() * 6.28,
-        })
-      parts = parts.filter((p) => p.life < p.max && p.y > -12)
-      for (const p of parts) {
-        p.life++
-        p.ph += 0.045
-        p.x += p.vx + Math.sin(p.ph) * 0.35
-        p.y += p.vy
-        ctx.globalAlpha = (1 - p.life / p.max) * 0.85
-        ctx.fillStyle = p.c
-        ctx.fillRect(p.x, p.y, p.s, p.s)
-      }
-      ctx.globalAlpha = 1
-      raf = requestAnimationFrame(frame)
+    canvas.style.left = `${gauche}px`
+    canvas.style.top = `${haut}px`
+    canvas.style.width = `${pw / dpr}px`
+    canvas.style.height = `${ph / dpr}px`
+
+    // Naissances : au bout des flammes, tant que le foyer émet. Pendant l'allumage, la vie s'arrête à sa fin.
+    const f = foyer
+    const restant = f.finBraises === null ? Infinity : Math.floor((f.finBraises - performance.now()) / PAS_FEU)
+    let liste = braises.current.filter((b) => b.vie < b.max && b.y > COLONNE.haut)
+    if ((f.finBraises !== null || f.survol) && liste.length < BRAISES_MAX && Math.random() < 0.7) {
+      const max = Math.min(6 + Math.floor(Math.random() * 10), f.survol ? Infinity : restant)
+      if (max >= 3)
+        liste.push({ x: 4 + Math.floor(Math.random() * 10), y: Math.floor(Math.random() * 4), vie: 0, max, teinte: BRAISES_TEINTES[Math.floor(Math.random() * BRAISES_TEINTES.length)] ?? '#ff9900' })
     }
-    const resize = new ResizeObserver(size)
-    resize.observe(host)
-    const visibility = new IntersectionObserver(([entry]) => {
-      if (entry?.isIntersecting && !running) {
-        running = true
-        raf = requestAnimationFrame(frame)
-      } else if (!entry?.isIntersecting && running) {
-        running = false
-        cancelAnimationFrame(raf)
-      }
-    })
-    visibility.observe(host)
-    return () => {
-      resize.disconnect()
-      visibility.disconnect()
-      cancelAnimationFrame(raf)
+    for (const b of liste) {
+      b.vie++
+      b.y--
+      if (Math.random() < 0.25) b.x += Math.random() < 0.5 ? -1 : 1
     }
+    liste = liste.filter((b) => b.vie < b.max)
+    braises.current = liste
+
+    // Dessin, au pixel d'écran près : chaque braise est une cellule du logo.
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    for (const b of liste) {
+      const x0 = Math.round((ox + b.x * u - gauche) * dpr)
+      const y0 = Math.round((oy + b.y * u - haut) * dpr)
+      const x1 = Math.round((ox + (b.x + 1) * u - gauche) * dpr)
+      const y1 = Math.round((oy + (b.y + 1) * u - haut) * dpr)
+      // Trois paliers d'éclat, pas de fondu continu : c'est un pixel qui s'éteint.
+      ctx.globalAlpha = b.vie < b.max / 2 ? 0.9 : b.vie < (b.max * 3) / 4 ? 0.6 : 0.3
+      ctx.fillStyle = b.teinte
+      ctx.fillRect(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0))
+    }
+    ctx.globalAlpha = 1
+    if (!liste.length && f.finBraises === null && !f.survol) setActif(false)
   }, [anchor])
+
+  useFeu(actif, ref, pas)
   return <canvas ref={ref} className="braises" aria-hidden="true" />
 }

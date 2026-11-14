@@ -1,0 +1,65 @@
+/*
+ * Partie d'une page de la présentation (Section.tsx ; ARB T34, U5 et 2.6, A-direction 4.5, RESP 2).
+ * Sous 75 rem de fenêtre, l'ordinal grec et le mot de la partie forment une ligne au-dessus du titre. À partir de 75 rem
+ * (« ample »), ils passent dans une marge de deux colonnes sur douze, et le titre, le chapeau et le contenu occupent les dix
+ * autres. Requête de fenêtre permise ici (echelles.css) : le contenu borné de la présentation (73,75 rem) n'atteint jamais
+ * 75 rem, une requête de conteneur ne verrait pas le seuil. Écrite de l'étroit vers le large : sans elle, la colonne unique.
+ * Deux parties qui se suivent sont séparées par un filet : la seule matière est la grille.
+ */
+.partie {
+  padding-block: var(--esp-section);
+}
+.partie + .partie {
+  border-block-start: 1px solid var(--trait);
+}
+.partie-grille {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: var(--esp-colonnes);
+}
+.partie-marge {
+  display: flex;
+  align-items: baseline;
+  gap: var(--esp-3);
+  margin-block-end: var(--esp-3);
+}
+.partie-mot {
+  font: var(--t-donnee);
+  color: var(--texte-2);
+}
+.partie-corps {
+  min-inline-size: 0;
+}
+.partie-titre {
+  max-inline-size: 22ch;
+  font: var(--t-titre-1);
+  letter-spacing: var(--suivi-serre);
+  color: var(--texte);
+}
+.partie-chapeau {
+  max-inline-size: 40rem;
+  margin-block-start: var(--esp-4);
+  font: var(--t-chapeau);
+  color: var(--texte-2);
+}
+.partie-chapeau + *,
+.partie-titre + :not(.partie-chapeau) {
+  margin-block-start: var(--esp-7);
+}
+
+@media (width >= 75rem) {
+  /* La marge et le corps s'alignent par leur première ligne de base : l'ordinal se lit sur la ligne du titre. */
+  .partie-grille {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: baseline;
+  }
+  .partie-marge {
+    grid-column: 1 / span 2;
+    flex-direction: column;
+    gap: var(--esp-1);
+    margin-block-end: 0;
+  }
+  .partie-corps {
+    grid-column: 3 / -1;
+  }
+}

@@ -28,6 +28,8 @@
 @import './socle/elements.css' layer(socle);
 @import './socle/mouvement.css' layer(socle);
 
+@import './composants/vue.css' layer(composants);
+@import './composants/partie.css' layer(composants);
 @import './composants/texte.css' layer(composants);
 @import './composants/code.css' layer(composants);
 @import './composants/bouton.css' layer(composants);

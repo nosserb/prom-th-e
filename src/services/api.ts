@@ -3,6 +3,7 @@
  *
  * L'interface ne parle qu'à son propre serveur (même origine). Le jeton de session est demandé
  * au démarrage et joint à chaque appel. Si le serveur a redémarré, le jeton est redemandé une fois.
+ * Construction statique (la présentation publiée seule, B-plan 1.6) : aucun appel, connect() rejette sans requête.
  */
 import type { ApiErrorBody } from '@shared/types.ts'
 
@@ -29,6 +30,12 @@ export interface Session {
   dev: boolean
 }
 
+/**
+ * Construction statique de la présentation : `vite build --mode statique` (script build:statique) ou VITE_STATIQUE=1.
+ * La page est servie depuis une autre origine que la console : elle ne l'appelle jamais (DEC 9, critère 28).
+ */
+export const statique = (): boolean => import.meta.env.MODE === 'statique' || import.meta.env.VITE_STATIQUE === '1'
+
 let session: Session | null = null
 let pending: Promise<Session> | null = null
 
@@ -45,6 +52,7 @@ async function parseError(res: Response): Promise<ApiError> {
 }
 
 export function connect(force = false): Promise<Session> {
+  if (statique()) return Promise.reject(new ApiError('statique', 0, 'La console tourne sur ta machine : cette page publiée ne la joint pas.'))
   if (session && !force) return Promise.resolve(session)
   if (pending) return pending
   pending = (async () => {

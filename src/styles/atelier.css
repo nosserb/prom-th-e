@@ -371,4 +371,8 @@
     gap: var(--esp-1);
     padding-inline-start: var(--esp-5);
   }
+  /* L'exemple de partie garde ses propres marges : un filet dessus et dessous le sépare de l'atelier. */
+  .atelier-ossature {
+    border-block: 1px solid var(--trait);
+  }
 }

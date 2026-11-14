@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { cx } from '@/lib/format.ts'
+import { pxParRem, SEUIL_LISTE_REM } from '@/lib/seuils.ts'
 import { Select } from './Field.tsx'
 
 export interface Onglet {
@@ -95,8 +96,6 @@ interface SegmentedProps {
   className?: string
 }
 
-const SEUIL_LISTE_REM = 28
-
 export function Segmented({ label, value, onChange, options, collapse = false, className }: SegmentedProps) {
   const boite = useRef<HTMLDivElement>(null)
   const replie = useEtroit(boite, collapse && options.length > 4)
@@ -126,7 +125,7 @@ export function Segmented({ label, value, onChange, options, collapse = false, c
   )
 }
 
-/** Vrai quand l'élément fait moins de 28 rem de large (sa boîte de contenu). Sans ResizeObserver (jsdom) : faux, les boutons restent. */
+/** Vrai quand l'élément fait moins de SEUIL_LISTE_REM (28 rem, lib/seuils.ts) de large (sa boîte de contenu). Sans ResizeObserver (jsdom) : faux, les boutons restent. */
 function useEtroit(ref: RefObject<HTMLElement | null>, actif: boolean): boolean {
   const [etroit, setEtroit] = useState(false)
   useEffect(() => {
@@ -135,7 +134,7 @@ function useEtroit(ref: RefObject<HTMLElement | null>, actif: boolean): boolean 
       setEtroit(false)
       return
     }
-    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+    const rem = pxParRem()
     const obs = new ResizeObserver(([entree]) => setEtroit((entree?.contentRect.width ?? Infinity) < SEUIL_LISTE_REM * rem))
     obs.observe(el)
     return () => obs.disconnect()

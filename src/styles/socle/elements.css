@@ -13,6 +13,12 @@
   outline-offset: 2px;
 }
 
+/* Défilement immédiat partout (MVT 7.3) : le défilement doux global de l'héritage part. Seul un lien d'ancre de la
+   présentation vers une cible proche défile en douceur, le temps de sa navigation (lib/mouvement.ts, ancreDouce). */
+html {
+  scroll-behavior: auto;
+}
+
 /* Sélection opaque, texte principal : 9,4:1 sur toute surface, y compris un aplat d'ambre (B-decisions 12 : 4,5:1 au moins). */
 ::selection {
   background: color-mix(in srgb, var(--ambre) 32%, var(--fond));

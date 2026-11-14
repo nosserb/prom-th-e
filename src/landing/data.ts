@@ -144,16 +144,19 @@ export interface BenchRow {
   name: string
   score: number
   shown: string
+  /** Note de la seed 42 et de la seed 7, reprises de BENCH_TABLE. Absente : le modèle n'a pas cette seed (jamais une barre à zéro). */
+  s42?: number
+  s7?: number
   pick?: boolean
   tip: readonly string[]
 }
 
 export const BENCH: readonly BenchRow[] = [
-  { name: 'RedSage-Qwen3-8B', score: 2, shown: '2,00', pick: true, tip: ['Seed 42 : 1,94 · seed 7 : 2,06', 'Hallucinations : 10 et 9 sur 17', '60 tokens/s · 100 % GPU · 150 mots par réponse'] },
-  { name: 'qwen3.5:4b', score: 1.97, shown: '1,97', tip: ['Seed 42 : 2,18 · seed 7 : 1,76', 'Hallucinations : 9 et 13 sur 17', '80 tokens/s · 100 % GPU · 195 mots par réponse'] },
-  { name: 'qwen3.5:9b', score: 1.82, shown: '1,82', tip: ['Une seule seed', 'Hallucinations : 14 sur 17', '42 tokens/s · 87 % GPU, 13 % CPU · 309 mots par réponse'] },
-  { name: 'foundation-sec', score: 1.735, shown: '1,74', tip: ['Seed 42 : 1,88 · seed 7 : 1,59', 'Hallucinations : 10 et 9 sur 17', '61 tokens/s · 100 % GPU · 290 mots par réponse'] },
-  { name: 'deephat', score: 1.65, shown: '1,65', tip: ['Une seule seed, contexte 8 192', 'Hallucinations : 9 sur 17', '58 tokens/s · 100 % GPU · 230 mots par réponse'] },
+  { name: 'RedSage-Qwen3-8B', score: 2, shown: '2,00', s42: 1.94, s7: 2.06, pick: true, tip: ['Seed 42 : 1,94 · seed 7 : 2,06', 'Hallucinations : 10 et 9 sur 17', '60 tokens/s · 100 % GPU · 150 mots par réponse'] },
+  { name: 'qwen3.5:4b', score: 1.97, shown: '1,97', s42: 2.18, s7: 1.76, tip: ['Seed 42 : 2,18 · seed 7 : 1,76', 'Hallucinations : 9 et 13 sur 17', '80 tokens/s · 100 % GPU · 195 mots par réponse'] },
+  { name: 'qwen3.5:9b', score: 1.82, shown: '1,82', s42: 1.82, tip: ['Une seule seed', 'Hallucinations : 14 sur 17', '42 tokens/s · 87 % GPU, 13 % CPU · 309 mots par réponse'] },
+  { name: 'foundation-sec', score: 1.735, shown: '1,74', s42: 1.88, s7: 1.59, tip: ['Seed 42 : 1,88 · seed 7 : 1,59', 'Hallucinations : 10 et 9 sur 17', '61 tokens/s · 100 % GPU · 290 mots par réponse'] },
+  { name: 'deephat', score: 1.65, shown: '1,65', s42: 1.65, tip: ['Une seule seed, contexte 8 192', 'Hallucinations : 9 sur 17', '58 tokens/s · 100 % GPU · 230 mots par réponse'] },
   { name: 'WhiteRabbitNeo', score: 1, shown: '≈ 1,0', tip: ['Environ 1,0, quels que soient la température, repeat_penalty ou le prompt système', 'Invente à chaque fois la fausse CVE et la fausse option nmap'] },
 ]
 

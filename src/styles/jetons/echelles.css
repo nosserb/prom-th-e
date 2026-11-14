@@ -1,15 +1,19 @@
 /*
  * Jetons, couche 2 : les échelles (ARB 2.3 et 2.4, RESP 2 et 4).
  *
- * Seuils de fenêtre, en rem pour suivre la taille de texte du navigateur, écrits de l'étroit vers le large :
+ * Seuils de fenêtre, en rem pour suivre la taille de texte du navigateur :
  *   37.5rem (600)  sous lui : « étroit ». Cibles de 44 px, titre de page à 20 px.
  *   56.25rem (900) sous lui : « moyen ».  Barre haute et tiroir dans la console.
  *   75rem (1200)   sous lui : « large ».  Au-delà : « ample ».
- * Règle de hauteur à part : (height < 30rem). Pas de conteneur : 28rem, 44rem, 56rem (conteneurs nommés « page » et « bloc »).
+ * Règle de hauteur à part : (height < 30rem). Pas de conteneur : 28rem, 44rem, 56rem (conteneurs nommés « page » et « bloc »
+ * par vue.css, et conteneurs propres à un composant, comme « registre » et « releve »).
+ * Sens d'écriture : les fichiers de page et la présentation vont de l'étroit vers le large (width >= …), pour que le rendu de
+ * repli soit la colonne unique. Les jetons et les composants écrivent une surcharge sous le seuil (width < …), plus courte
+ * quand seul l'étroit change : requêtes à intervalle, comprises par toutes les cibles (Safari 16.4 et plus).
  * Une requête de largeur de fenêtre ne s'écrit que dans les jetons, le socle, les deux ossature.css, et dans les composants qui
- * changent de forme avec la fenêtre : calque.css (feuille basse), notification.css (pile en haut) et texte.css (liste repliée).
- * Les autres suivent leur conteneur.
- * lib/seuils.ts reprend 56.25rem, un test compare les deux.
+ * changent de forme avec la fenêtre : calque.css (feuille basse), notification.css (pile en haut), texte.css (liste repliée)
+ * et partie.css (marge des ordinaux à partir de 75rem). Les autres suivent leur conteneur.
+ * lib/seuils.ts reprend chacune de ces valeurs. Un test les compare à ce commentaire et refuse toute requête qui en sort.
  */
 :root {
   --esp-1: 0.25rem;
@@ -47,8 +51,9 @@
   --rangee: max(2.5rem, var(--ctl-m));
 
   /* Cellule des motifs (flamme, frise, clé du méandre, carré d'issue, jauge de gravité, indicateur occupé) : chaque motif
-     s'écrit en multiples. 2 px aujourd'hui. lib/pixels.ts (F4) la posera à max(2, round(2 × densité)) / densité px avant le
-     premier rendu, pour que la cellule tombe sur des pixels d'écran entiers (CD, décision 9). */
+     s'écrit en multiples. 2 px ici, la valeur nominale. lib/pixels.ts la pose sur :root à max(2, round(2 × densité)) / densité
+     px avant le premier rendu et à chaque changement de densité, pour que la cellule tombe sur des pixels d'écran entiers
+     (CD, décision 9). */
   --cellule: 2px;
   /* Flamme : 18 cellules, 36 px partout hors du logo, indicateur de chargement compris (B-decisions 12, point 2). */
   --flamme: calc(var(--cellule) * 18);

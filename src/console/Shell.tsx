@@ -59,6 +59,26 @@ function Health() {
 
 function Offline() {
   const { retry, phase } = useConnection()
+  // Page publiée seule : la console n'y est pas, rien à réessayer (B-plan 1.6).
+  if (phase === 'statique') {
+    return (
+      <div className="hors-ligne">
+        <div className="carte carte-reflet hors-ligne-carte">
+          <WifiOff size={28} />
+          <h1>Console non joignable depuis cette page</h1>
+          <p className="t2">La console tourne sur ta machine et n’écoute que sur 127.0.0.1. Une page publiée ne peut pas la joindre.</p>
+          <div className="rangee">
+            <a className="btn btn-feu" href="#demarrer">
+              Installer la console
+            </a>
+            <a className="btn btn-trait" href="#accueil">
+              <ArrowLeft size={16} /> Retour à la présentation
+            </a>
+          </div>
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="hors-ligne">
       <div className="carte carte-reflet hors-ligne-carte">

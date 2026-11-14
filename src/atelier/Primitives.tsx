@@ -12,6 +12,7 @@ import { Checkbox, Field, Input, Range, SearchField, Select, Switch, Textarea } 
 import { Empty, ErrorBlock, Loading, Message, Skeleton } from '@/components/Message.tsx'
 import { ConfirmDialog, Modal, Notification, PanneauCalque, Toasts, Volet } from '@/components/Overlay.tsx'
 import { Band, Cell, DataList, Fact, Register } from '@/components/Register.tsx'
+import { Section } from '@/components/Section.tsx'
 import { Issue, Level, SeverityGauge } from '@/components/Status.tsx'
 import { Table, type Colonne } from '@/components/Table.tsx'
 import { Segmented, TabPanel, Tabs } from '@/components/Tabs.tsx'
@@ -857,25 +858,27 @@ function Tactile() {
 
 function Motifs() {
   const [dpr, setDpr] = useState(1)
-  useEffect(() => setDpr(window.devicePixelRatio || 1), [])
-  const cellule = (cssPx: number): string => {
-    const ecran = cssPx * dpr
-    return `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(ecran)} pixels d’écran${Number.isInteger(ecran) ? '' : ', pas un nombre entier'}`
-  }
+  const [cssPx, setCssPx] = useState(2)
+  useEffect(() => {
+    setDpr(window.devicePixelRatio || 1)
+    setCssPx(Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cellule')) || 2)
+  }, [])
+  const nombre = (n: number): string => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 3 }).format(n)
+  const ecran = Math.round(cssPx * dpr * 1000) / 1000
   return (
     <Partie
       id="atelier-motifs"
       titre="Motifs"
-      chapeau={`Densité de cette fenêtre : ${new Intl.NumberFormat('fr-FR').format(dpr)}. Une cellule de 2 px CSS y fait ${cellule(2)}. Le calage entier arrive en F4.`}
+      chapeau={`Densité de cette fenêtre : ${nombre(dpr)}. La cellule y fait ${nombre(cssPx)} px CSS, soit ${nombre(ecran)} pixels d’écran${Number.isInteger(ecran) ? '' : ', pas un nombre entier'} (lib/pixels.ts).`}
     >
       <div className="atelier-motifs">
         <figure>
           <Flame className="atelier-motif-flamme" />
-          <figcaption className="t-note atelier-emploi">Flamme, 36 px, cellule de 2 px</figcaption>
+          <figcaption className="t-note atelier-emploi">Flamme, 18 cellules</figcaption>
         </figure>
         <figure>
           <Meander className="atelier-motif-frise" opacity={1} />
-          <figcaption className="t-note atelier-emploi">Frise du linteau, 12 px, cellule de 2 px</figcaption>
+          <figcaption className="t-note atelier-emploi">Frise du linteau, 6 cellules de haut</figcaption>
         </figure>
         <figure>
           <MeanderGauge done={3} total={9} />
@@ -903,6 +906,29 @@ function Motifs() {
   )
 }
 
+function Ossature() {
+  return (
+    <Partie
+      id="atelier-ossature"
+      titre="Ossature des pages"
+      chapeau="Une partie de la présentation (Section.tsx, vue.css, partie.css). À partir de 75 rem de fenêtre, l’ordinal et le mot passent en marge, sur deux colonnes de douze. En dessous, ils forment une ligne au-dessus du titre."
+    >
+      <div className="atelier-ossature">
+        <Section
+          id="atelier-exemple-partie"
+          letter="β"
+          name="section 2"
+          word="Validation"
+          title="Rien ne part sans ton accord"
+          lead="Exemple écrit pour l’atelier : le chapeau d’une partie, sous son titre."
+        >
+          <p className="t-interface">Contenu de la partie.</p>
+        </Section>
+      </div>
+    </Partie>
+  )
+}
+
 export default function Primitives() {
   return (
     <>
@@ -917,6 +943,7 @@ export default function Primitives() {
       <Calques />
       <Tactile />
       <Motifs />
+      <Ossature />
     </>
   )
 }

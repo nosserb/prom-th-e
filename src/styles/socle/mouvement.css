@@ -49,9 +49,6 @@
    (pour une déclaration importante, la couche la plus basse gagne) : la variante des indicateurs d'attente, écrite après
    lui en F3, ne vaudra qu'une fois base.css parti, ou passera par l'API Web Animations. */
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
   *,
   *::before,
   *::after {

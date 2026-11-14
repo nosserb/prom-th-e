@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-statique/
 data/
 data-essai/
 test-results/

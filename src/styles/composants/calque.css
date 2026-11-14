@@ -5,21 +5,26 @@
  * Attributs lus : data-placement, data-etat (usePresence), data-taille. Une requête de largeur de fenêtre est permise ici
  * (echelles.css) : sous 37,5 rem, la fenêtre devient une feuille ancrée en bas, ou en haut si elle contient un champ de texte.
  * Sous 30 rem de haut (zoom à 400 %, téléphone couché), le panneau entier défile pour que ses boutons restent atteignables.
+ * Marges du voile : --voile-haut et --voile-bas. En haut, le voile laisse au moins --reserve-notifications, la hauteur de la ligne
+ * de compte des notifications repliées (notification.css, N1) : le panneau ne passe jamais sous elle, et sa hauteur maximale en
+ * tient compte. Hors voile (panneau posé de l'atelier), les valeurs de repli redonnent les marges du voile par défaut.
  */
 .calque-voile {
+  --voile-haut: var(--esp-4);
+  --voile-bas: var(--esp-4);
   position: fixed;
   inset: 0;
   z-index: var(--z-calque);
   display: grid;
   place-items: center;
-  padding: var(--esp-4);
+  padding: max(var(--voile-haut), var(--reserve-notifications, 0px)) var(--esp-4) var(--voile-bas);
   background: var(--voile);
   animation: apparait var(--duree-2) linear;
 }
 .calque-voile[data-placement='bas'] {
+  --voile-bas: var(--esp-5);
   place-items: end center;
   padding-inline-start: calc(var(--calque-colonne, 0px) + var(--esp-4));
-  padding-block-end: var(--esp-5);
 }
 /* Sortie : le voile emporte le panneau. Dès son début, plus rien ne répond (inert est posé par le composant). */
 .calque-voile[data-etat='sortie'] {
@@ -32,7 +37,11 @@
   display: flex;
   flex-direction: column;
   inline-size: min(100%, var(--calque-l));
-  max-block-size: min(88dvh, 53.75rem);
+  max-block-size: min(
+    88dvh,
+    53.75rem,
+    100dvh - max(var(--voile-haut, var(--esp-4)), var(--reserve-notifications, 0px)) - var(--voile-bas, var(--esp-4))
+  );
   overflow: hidden;
   border: 1px solid var(--trait-2);
   border-radius: var(--r-flottant);
@@ -119,17 +128,20 @@
 @media (width < 37.5rem) {
   .calque-voile,
   .calque-voile[data-placement='bas'] {
+    --voile-haut: var(--esp-7);
+    --voile-bas: 0px;
     place-items: end stretch;
-    padding: var(--esp-7) 0 0;
+    padding-inline: 0;
   }
   /* Un champ de texte : la feuille s'ancre en haut, sinon le clavier la recouvre. */
   .calque-voile:has(textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit'])) {
+    --voile-haut: 0px;
+    --voile-bas: var(--esp-7);
     place-items: start stretch;
-    padding: 0 0 var(--esp-7);
   }
   .calque {
     inline-size: 100%;
-    max-block-size: calc(100dvh - var(--esp-7));
+    max-block-size: calc(100dvh - max(var(--voile-haut, var(--esp-7)), var(--reserve-notifications, 0px)) - var(--voile-bas, 0px));
     border-inline: 0;
     border-block-end: 0;
     border-radius: var(--r-flottant) var(--r-flottant) 0 0;
@@ -162,10 +174,12 @@
   .calque-voile,
   .calque-voile[data-placement='bas'],
   .calque-voile:has(textarea, input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit'])) {
-    padding: 0;
+    --voile-haut: 0px;
+    --voile-bas: 0px;
+    padding-inline: 0;
   }
   .calque {
-    max-block-size: 100dvh;
+    max-block-size: calc(100dvh - var(--reserve-notifications, 0px));
     overflow-y: auto;
     overscroll-behavior: contain;
   }

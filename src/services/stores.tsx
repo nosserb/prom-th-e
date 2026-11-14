@@ -1,11 +1,12 @@
-/** États partagés de l'interface : connexion au serveur local, état de la plateforme, notifications. */
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+/** États partagés de l'interface : connexion au serveur local, activité en cours, état de la plateforme, notifications. */
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { PlatformStatus } from '@shared/types.ts'
-import { ApiError, api, connect, errorMessage } from './api.ts'
+import { ApiError, api, connect, errorMessage, statique } from './api.ts'
 
 // ------------------------------------------------------------------ Connexion
 
-export type ConnectionPhase = 'connecting' | 'online' | 'offline'
+/** `statique` : la présentation publiée seule (B-plan 1.6). Aucun appel, aucune nouvelle tentative. */
+export type ConnectionPhase = 'connecting' | 'online' | 'offline' | 'statique'
 
 interface Connection {
   phase: ConnectionPhase
@@ -18,11 +19,12 @@ interface Connection {
 const ConnectionContext = createContext<Connection | null>(null)
 
 export function ConnectionProvider({ children }: { children: ReactNode }) {
-  const [phase, setPhase] = useState<ConnectionPhase>('connecting')
+  const [phase, setPhase] = useState<ConnectionPhase>(() => (statique() ? 'statique' : 'connecting'))
   const [version, setVersion] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
+    if (statique()) return
     let alive = true
     connect(attempt > 0)
       .then((s) => {
@@ -50,6 +52,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
   }, [phase, attempt])
 
   const retry = useCallback(() => {
+    if (statique()) return
     failures.current = 0
     setPhase('connecting')
     setAttempt((n) => n + 1)
@@ -68,7 +71,74 @@ export function useConnection(): Connection {
   return ctx
 }
 
+// ------------------------------------------------------------------ Activité en cours (MVT 18)
+
+/*
+ * Signal d'activité : vrai tant qu'une commande ou le modèle tourne, lancé depuis cette page. La flamme du menu vacille sur ce
+ * signal, et seulement sur lui (ARB 2.6). Synchrone : la flamme part dans l'image qui suit le lancement (moins de 120 ms).
+ */
+let activites = 0
+const suiveursActivite = new Set<() => void>()
+const prevenirActivite = (): void => {
+  for (const f of suiveursActivite) f()
+}
+
+/** Une activité commence. Rend la fonction qui la termine (sans effet au second appel). */
+export function commencerActivite(): () => void {
+  activites++
+  prevenirActivite()
+  let finie = false
+  return () => {
+    if (finie) return
+    finie = true
+    activites--
+    prevenirActivite()
+  }
+}
+
+const suivreActivite = (f: () => void): (() => void) => {
+  suiveursActivite.add(f)
+  return () => {
+    suiveursActivite.delete(f)
+  }
+}
+const enActivite = (): boolean => activites > 0
+
+/** Vrai tant qu'au moins une activité est en cours. */
+export function useActivite(): boolean {
+  return useSyncExternalStore(suivreActivite, enActivite, () => false)
+}
+
+/** Signale une activité tant que `actif` est vrai et que le composant est monté (exécution, réponse du modèle, audit). */
+export function useSignalerActivite(actif: boolean): void {
+  useEffect(() => (actif ? commencerActivite() : undefined), [actif])
+}
+
 // ------------------------------------------------------------------ État de la plateforme
+
+/**
+ * État mémorisé : une réponse identique à la précédente rend l'objet précédent, et chaque partie inchangée garde son identité.
+ * Le relevé toutes les 5 s ne redessine donc que ce qui a changé (lignes mémorisées, liste blanche : ARB 1.1 ligne 11).
+ */
+export function partager<T>(avant: T, apres: T): T {
+  if (Object.is(avant, apres)) return avant
+  if (typeof avant !== 'object' || typeof apres !== 'object' || avant === null || apres === null) return apres
+  if (Array.isArray(avant) !== Array.isArray(apres)) return apres
+  if (Array.isArray(avant) && Array.isArray(apres)) {
+    const lignes = apres.map((v, i) => partager(avant[i], v))
+    return (lignes.length === avant.length && lignes.every((v, i) => v === avant[i]) ? avant : lignes) as T
+  }
+  const a = avant as Record<string, unknown>
+  const b = apres as Record<string, unknown>
+  const cles = Object.keys(b)
+  const out: Record<string, unknown> = {}
+  let pareil = cles.length === Object.keys(a).length
+  for (const k of cles) {
+    out[k] = partager(a[k], b[k])
+    if (out[k] !== a[k] || !(k in a)) pareil = false
+  }
+  return (pareil ? avant : out) as T
+}
 
 interface StatusState {
   status: PlatformStatus | null
@@ -80,6 +150,8 @@ interface StatusState {
 }
 
 const StatusContext = createContext<StatusState | null>(null)
+/** L'état seul, mémorisé : il ne change d'identité que si les données changent, pas à chaque relevé. */
+const PlatformContext = createContext<PlatformStatus | null>(null)
 const REFRESH_MS = 5000
 
 export function StatusProvider({ children }: { children: ReactNode }) {
@@ -99,7 +171,7 @@ export function StatusProvider({ children }: { children: ReactNode }) {
       try {
         const next = await api<PlatformStatus>('GET', '/api/status')
         if (!alive) return
-        setStatus(next)
+        setStatus((avant) => partager(avant, next))
         setError(null)
         setLatency(Math.round(performance.now() - started))
         setUpdatedAt(Date.now())
@@ -122,13 +194,25 @@ export function StatusProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(() => setTick((n) => n + 1), [])
   const value = useMemo(() => ({ status, error, latencyMs, updatedAt, refresh }), [status, error, latencyMs, updatedAt, refresh])
-  return <StatusContext.Provider value={value}>{children}</StatusContext.Provider>
+  return (
+    <StatusContext.Provider value={value}>
+      <PlatformContext.Provider value={status}>{children}</PlatformContext.Provider>
+    </StatusContext.Provider>
+  )
 }
 
 export function useStatus(): StatusState {
   const ctx = useContext(StatusContext)
   if (!ctx) throw new Error('StatusProvider manquant')
   return ctx
+}
+
+/**
+ * L'état de la plateforme seul. Un composant qui ne lit que lui n'est pas redessiné par la latence et l'heure relevées à chaque
+ * rafraîchissement, seulement quand une donnée change.
+ */
+export function usePlatformStatus(): PlatformStatus | null {
+  return useContext(PlatformContext)
 }
 
 // ------------------------------------------------------------------ Notifications

@@ -18,9 +18,15 @@ export function Nav() {
           <a href="#controles">Contrôles</a>
           <a href="#demarrer">Démarrer</a>
         </nav>
-        <a className="btn btn-feu btn-s" href="#console">
-          {phase === 'online' ? 'Ouvrir la console' : 'La console'}
-        </a>
+        {phase === 'statique' ? (
+          <a className="btn btn-feu btn-s" href="#demarrer">
+            Installer la console
+          </a>
+        ) : (
+          <a className="btn btn-feu btn-s" href="#console">
+            {phase === 'online' ? 'Ouvrir la console' : 'La console'}
+          </a>
+        )}
       </div>
     </header>
   )

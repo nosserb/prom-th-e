@@ -11,6 +11,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type AnimationEvent as ReactAnimationEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
@@ -59,7 +60,28 @@ const pile: HTMLElement[] = []
 const marques = new Set<Element>()
 let debordement: string | null = null
 
+/** Ceux qui suivent l'ouverture des fenêtres modales : la pile des notifications (N1). */
+const abonnes = new Set<() => void>()
+const abonner = (f: () => void): (() => void) => {
+  abonnes.add(f)
+  return () => {
+    abonnes.delete(f)
+  }
+}
+/** Une fenêtre modale (Modal ou modale héritée) est ouverte. Un volet n'en est pas une. */
+const modaleOuverte = (): boolean => pile.some((el) => el.classList.contains('calque-voile') || el.classList.contains('voile'))
+
+/** Vrai tant qu'une fenêtre modale est ouverte, quelle qu'elle soit. */
+export function useModaleOuverte(): boolean {
+  return useSyncExternalStore(abonner, modaleOuverte, () => false)
+}
+
 function appliquer(): void {
+  appliquerInertie()
+  for (const f of abonnes) f()
+}
+
+function appliquerInertie(): void {
   for (const el of marques) el.removeAttribute('inert')
   marques.clear()
   const haut = pile.at(-1)
@@ -508,10 +530,16 @@ const TON_NOTIFICATION = { ok: 'sur', erreur: 'danger', info: 'eteint' } as cons
 /**
  * Notifications : pile ancrée en bas, la plus ancienne en haut. Deux régions vivantes toujours présentes : le reste en
  * `role="status"`, puis les erreurs en `role="alert"`, contre le bord. Elles vivent dans `#calques` : un dialogue ouvert ne
- * les rend pas inertes. En étroit, ou quand un calque ancré en bas est ouvert, la pile passe en haut (notification.css).
+ * les rend pas inertes. En étroit, la pile passe en haut (notification.css).
+ * Tant qu'une fenêtre modale est ouverte (N1, B-decisions 14), la pile se replie en une ligne de compte en haut de la fenêtre,
+ * et la fenêtre lui laisse sa place : rien ne recouvre la commande à confirmer, son niveau ni ses boutons, quel que soit le
+ * nombre d'erreurs. Les notifications restent dans le DOM hors de la vue (une erreur qui arrive est annoncée) et reviennent
+ * toutes à la fermeture, puisqu'une erreur n'est jamais évincée.
  */
 export function Toasts() {
   const { toasts, dismiss } = useToastList()
+  const replie = useModaleOuverte() && toasts.length > 0
+  const erreurs = toasts.filter((t) => t.tone === 'erreur').length
   const [pause, setPause] = useState(false)
   const [partantes, setPartantes] = useState<Toast[]>([])
   const [vues, setVues] = useState(toasts)
@@ -531,6 +559,7 @@ export function Toasts() {
     <div
       className="notifications"
       data-notifications=""
+      data-replie={replie ? '' : undefined}
       onPointerEnter={() => setPause(true)}
       onPointerLeave={() => setPause(false)}
       onFocus={() => setPause(true)}
@@ -538,6 +567,7 @@ export function Toasts() {
         if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setPause(false)
       }}
     >
+      {replie ? <CompteDesNotifications erreurs={erreurs} autres={toasts.length - erreurs} /> : null}
       {/* Les succès au-dessus, les erreurs contre le bord : un succès qui part ne fait pas sauter une erreur (MVT 9). */}
       <div className="notifications-pile" role="status">
         {rendre(false)}
@@ -547,6 +577,25 @@ export function Toasts() {
       </div>
     </div>,
     racineCalques(),
+  )
+}
+
+/** « 3 erreurs en attente », « 2 erreurs et 1 autre en attente », « 1 notification en attente ». */
+export function texteDuCompte(erreurs: number, autres: number): string {
+  const s = (n: number): string => (n > 1 ? 's' : '')
+  if (erreurs > 0 && autres > 0) return `${erreurs} erreur${s(erreurs)} et ${autres} autre${s(autres)} en attente`
+  if (erreurs > 0) return `${erreurs} erreur${s(erreurs)} en attente`
+  return `${autres} notification${s(autres)} en attente`
+}
+
+/** La ligne de compte qui tient la place de la pile pendant qu'une fenêtre modale est ouverte. Exportée pour l'atelier. */
+export function CompteDesNotifications({ erreurs, autres }: { erreurs: number; autres: number }) {
+  const Icone = erreurs > 0 ? CircleAlert : Info
+  return (
+    <p className="notifications-compte" data-ton={erreurs > 0 ? 'danger' : 'eteint'}>
+      <Icone className="notification-icone" aria-hidden="true" />
+      <span className="notifications-compte-texte">{texteDuCompte(erreurs, autres)}</span>
+    </p>
   )
 }
 
