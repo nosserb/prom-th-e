@@ -74,7 +74,7 @@ export const SCENARIOS: Record<'ports' | 'code' | 'audit' | 'refus', { label: st
     label: 'Corriger du code',
     ops: [
       { t: 'type', text: '/permissions autoriser cargo' },
-      { t: 'notice', color: 'var(--alerte)', text: '⎿  Ajoutée à ta liste blanche : cargo. Ses arguments ne sont pas contrôlés : chaque exécution te sera montrée.' },
+      { t: 'notice', color: 'var(--tui-alerte)', text: '⎿  Ajoutée à ta liste blanche : cargo. Ses arguments ne sont pas contrôlés : chaque exécution te sera montrée.' },
       { t: 'type', text: 'corrige capitalize_first dans src/lib.rs, test_capitalize_first échoue' },
       { t: 'notice', color: 'var(--tui-code)', text: '⇄ IA de code : qwen3.5:9b prend la main pour cette demande (Prométhée reprend ensuite).' },
       { t: 'model', text: 'qwen3.5:9b (code)', color: 'var(--tui-code)' },
@@ -196,12 +196,12 @@ export const CONTROLS: readonly Control[] = [
 
 // ------------------------------------------------------------------ Modes de saisie et commandes de la TUI
 
-export const MODES: readonly { key: string; char: string; label: string; color: string; example: string; text: string }[] = [
-  { key: '❯', char: '❯', label: 'Demande', color: '#ff9900', example: 'analyse @auth.log', text: 'Une demande normale. @fichier joint le contenu du fichier à ta question : en tapant @, la liste des fichiers du dossier s’affiche. @dossier joint la liste de son contenu.' },
-  { key: '!', char: '!', label: 'Commande directe', color: '#ff5fd7', example: 'ipconfig /all', text: 'Tu tapes la commande PowerShell toi-même. Une lecture part tout de suite. Une commande sensible ou risquée te demande une confirmation, et un refus de la politique vaut aussi pour toi. Sa sortie rejoint la conversation et tu peux demander à Prométhée de l’expliquer.' },
-  { key: '#', char: '#', label: 'Mémoire', color: '#5fafff', example: 'ma VM Kali est en 192.168.56.10', text: 'La note va dans PROMETHEE.md, la mémoire globale ou celle du dossier courant. Prométhée la relit à chaque message, tu n’as plus à répéter ton contexte.' },
-  { key: '⇧⇥', char: '❯', label: 'Mode plan', color: '#5fd7d7', example: 'vérifie la configuration du pare-feu', text: 'Shift+Tab. Prométhée propose un plan numéroté sans rien exécuter. Tu le relis, tu l’affines, puis tu lances l’exécution et la liste des tâches se coche au fil des commandes.' },
-  { key: '@', char: '❯', label: 'Agent', color: '#af87ff', example: '@agent-analyste-logs analyse @auth.log', text: 'L’agent travaille dans son propre contexte : ses longues sorties de commandes n’encombrent pas la conversation, et il renvoie seulement son rapport. Tu valides toujours ses commandes.' },
+export const MODES: readonly { key: string; char: string; label: string; example: string; text: string }[] = [
+  { key: '❯', char: '❯', label: 'Demande', example: 'analyse @auth.log', text: 'Une demande normale. @fichier joint le contenu du fichier à ta question : en tapant @, la liste des fichiers du dossier s’affiche. @dossier joint la liste de son contenu.' },
+  { key: '!', char: '!', label: 'Commande directe', example: 'ipconfig /all', text: 'Tu tapes la commande PowerShell toi-même. Une lecture part tout de suite. Une commande sensible ou risquée te demande une confirmation, et un refus de la politique vaut aussi pour toi. Sa sortie rejoint la conversation et tu peux demander à Prométhée de l’expliquer.' },
+  { key: '#', char: '#', label: 'Mémoire', example: 'ma VM Kali est en 192.168.56.10', text: 'La note va dans PROMETHEE.md, la mémoire globale ou celle du dossier courant. Prométhée la relit à chaque message, tu n’as plus à répéter ton contexte.' },
+  { key: '⇧⇥', char: '❯', label: 'Mode plan', example: 'vérifie la configuration du pare-feu', text: 'Shift+Tab. Prométhée propose un plan numéroté sans rien exécuter. Tu le relis, tu l’affines, puis tu lances l’exécution et la liste des tâches se coche au fil des commandes.' },
+  { key: '@', char: '❯', label: 'Agent', example: '@agent-analyste-logs analyse @auth.log', text: 'L’agent travaille dans son propre contexte : ses longues sorties de commandes n’encombrent pas la conversation, et il renvoie seulement son rapport. Tu valides toujours ses commandes.' },
 ]
 
 /** Les commandes « / » de la TUI, telles que les déclare son registre (promethee/commandes.py). */

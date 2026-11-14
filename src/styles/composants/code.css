@@ -76,10 +76,21 @@
    Un segment de chemin non plus (.chemin, posé par Ps avec la barre oblique inverse qui le suit, RESP R10) : la ligne se coupe
    après une barre, jamais au milieu d'un nom ou d'une date. Bloc en ligne au plus large de la ligne : le nom passe entier à la
    ligne suivante, et overflow-wrap: anywhere ne le coupe que s'il est plus long que la ligne elle-même (nowrap le faisait
-   déborder du bloc). */
-:is(.code, .bloc-code) :is(.k-cmd, .k-param, .k-op, .chemin) {
+   déborder du bloc).
+   La ponctuation reste en ligne : un bloc en ligne s'en sépare à la coupure, et « , Enabled » passait seul à la ligne. Une
+   virgule, un point-virgule ou une parenthèse fermante qui suit un bloc est rendue dedans par Ps : elle part avec lui, à son
+   poids et non à celui de la commande. */
+:is(.code, .bloc-code) :is(.k-cmd, .k-param, .chemin) {
   display: inline-block;
   max-inline-size: 100%;
+}
+:is(.k-cmd, .k-param, .chemin) > .k-op {
+  font-weight: var(--graisse-normale);
+}
+/* La commande lue d'un seul tenant (Ps, recette de P3, 3.9) : hors de la vue par .sr, et hors de la sélection. Copier la commande
+   sélectionnée à la main la donne une fois, celle du dessin. */
+.ps-lu {
+  user-select: none;
 }
 .bloc-code > code {
   padding: 0;
@@ -120,17 +131,19 @@
   white-space: nowrap;
 }
 
-/* « Copier » et « Copié » dans la même case : la plus large fixe la largeur du bouton (MVT 21). */
+/* « Copier », « Copié » et « Échec » dans la même case : le plus large fixe la largeur du bouton (MVT 21). Attribut lu :
+   data-etat (copie, echec), absent au repos. */
 .copier-libelle {
   display: inline-grid;
 }
 .copier-libelle > * {
   grid-area: 1 / 1;
 }
-.copier-libelle > :last-child,
-.copier-libelle[data-copie] > :first-child {
+.copier-libelle > :not(:first-child),
+.copier-libelle[data-etat] > :first-child {
   visibility: hidden;
 }
-.copier-libelle[data-copie] > :last-child {
+.copier-libelle[data-etat='copie'] > :nth-child(2),
+.copier-libelle[data-etat='echec'] > :nth-child(3) {
   visibility: visible;
 }

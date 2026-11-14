@@ -1,0 +1,328 @@
+/*
+ * Présentation, ε : le modèle et son banc d'essai (P9 ; MVP 2 ε ; RESP 5.4 et 6). Importée par Modele.tsx, pour BenchChart.tsx
+ * aussi.
+ * Le graphique : les trois images (seed 42, seed 7, moyenne) ont leur titre et leur phrase empilés dans la même case, la plus
+ * haute fixe la hauteur. Une ligne par modèle, de --ligne-min : le nom, puis la piste. La barre fait sa valeur sur 3 de la
+ * piste (--valeur, posée par le composant) et saute d'une valeur à l'autre, sans transition. La valeur suit le bout de la
+ * barre. Sans mesure (data-mesure="aucune") : ni barre, ni zéro, « une seule seed ». Une seule série (--serie-1).
+ * Le détail : défile de côté sous 44 rem de conteneur, première colonne collante, fondu à droite tant qu'il reste à voir
+ * (data-fin l'ôte, le focus aussi). Colonne lue (data-lue) sur --surface-2 et filet or sous son en-tête, la ligne de
+ * Prométhée (data-choisie) au filet or. Replié en étroit (data-plie).
+ * La fiche et les deux faits, côte à côte à partir de 56 rem. En étroit, le corps de la fiche se replie sous son titre
+ * (data-plie).
+ * Écrite de l'étroit vers le large.
+ * Attributs lus : data-etat (montre), data-choisi, data-mesure, data-plie, data-fin, data-lue, data-choisie, data-pointeur.
+ */
+@layer pages {
+  .modele-banc {
+    display: grid;
+    gap: var(--esp-4);
+    min-inline-size: 0;
+  }
+
+  /* Le graphique */
+  .graphe-banc {
+    --nom-banc: 7.5rem;
+    --reserve-valeur: 3.5rem;
+    display: grid;
+    gap: var(--esp-3);
+    min-inline-size: 0;
+    margin: 0;
+  }
+  .graphe-banc-tete {
+    display: grid;
+  }
+  .graphe-banc-image {
+    grid-area: 1 / 1;
+    visibility: hidden;
+  }
+  .graphe-banc-image[data-etat='montre'] {
+    visibility: visible;
+  }
+  .graphe-banc-titre {
+    margin: 0;
+    color: var(--texte);
+  }
+  .graphe-banc-phrase {
+    max-inline-size: 60ch;
+    margin: var(--esp-1) 0 0;
+    color: var(--texte-2);
+    font: var(--t-note);
+  }
+  .graphe-banc-lignes {
+    display: grid;
+    border-block-start: 1px solid var(--trait);
+  }
+  .graphe-banc-ligne {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--nom-banc) minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--esp-3);
+    min-block-size: var(--ligne-min);
+    padding-block: var(--esp-1);
+    border-block-end: 1px solid var(--trait);
+  }
+  .graphe-banc-nom {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+    color: var(--texte);
+    font: var(--t-interface);
+    overflow-wrap: anywhere;
+  }
+  .graphe-banc-ligne[data-choisi] .graphe-banc-nom {
+    font-weight: var(--graisse-forte);
+  }
+  .graphe-banc-choix {
+    color: var(--or);
+    font: var(--t-note);
+  }
+  /* La piste garde à droite la place de la valeur : une barre à 3 sur 3 ne la pousse pas hors de la ligne. */
+  .graphe-banc-piste {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-block-size: 1.5rem;
+    margin-inline-end: var(--reserve-valeur);
+  }
+  .graphe-banc-barre {
+    display: block;
+    inline-size: calc(var(--valeur) / 3 * 100%);
+    block-size: 0.75rem;
+    border-radius: 0 var(--r-controle) var(--r-controle) 0;
+    background: var(--serie-1);
+  }
+  .graphe-banc-valeur {
+    position: absolute;
+    inset-inline-start: calc(var(--valeur) / 3 * 100% + var(--esp-2));
+    color: var(--texte);
+    font: var(--t-interface);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .graphe-banc-piste[data-mesure='aucune'] .graphe-banc-valeur {
+    inset-inline-start: 0;
+    color: var(--texte-2);
+    font: var(--t-note);
+  }
+  /* L'infobulle, posée sur le haut de sa ligne : du début de la ligne en étroit, de la piste au large. Jamais plus large que la
+     ligne, elle ne sort pas de la page. */
+  .graphe-banc-bulle {
+    position: absolute;
+    inset-block-end: 100%;
+    inset-inline-start: 0;
+    z-index: 1;
+    display: grid;
+    gap: 2px;
+    inline-size: max-content;
+    max-inline-size: 100%;
+    padding: var(--esp-2) var(--esp-3);
+    border: 1px solid var(--trait-2);
+    border-radius: var(--r-controle);
+    background: var(--surface-2);
+    color: var(--texte-2);
+    font: var(--t-note);
+    white-space: normal;
+    pointer-events: none;
+  }
+  .graphe-banc-bulle > b {
+    color: var(--texte);
+    font-weight: var(--graisse-forte);
+  }
+  /* L'axe, sous la piste : 0, 1, 2 et 3, chacun centré sur sa graduation. */
+  .graphe-banc-axe {
+    position: relative;
+    block-size: 1.25rem;
+    margin-inline: calc(var(--nom-banc) + var(--esp-3)) var(--reserve-valeur);
+    color: var(--texte-2);
+    font: var(--t-note);
+  }
+  .graphe-banc-axe > span {
+    position: absolute;
+    inset-block-start: 0;
+    translate: -50% 0;
+  }
+  .graphe-banc-axe > span:nth-child(1) {
+    inset-inline-start: 0;
+    translate: 0 0;
+  }
+  .graphe-banc-axe > span:nth-child(2) {
+    inset-inline-start: calc(100% / 3);
+  }
+  .graphe-banc-axe > span:nth-child(3) {
+    inset-inline-start: calc(200% / 3);
+  }
+  .graphe-banc-axe > span:nth-child(4) {
+    inset-inline-start: 100%;
+  }
+  .graphe-banc-pied {
+    max-inline-size: 60ch;
+    color: var(--texte-2);
+    font: var(--t-note);
+  }
+
+  /* Le détail */
+  .modele-detail {
+    display: grid;
+    justify-items: start;
+    gap: var(--esp-2);
+    min-inline-size: 0;
+  }
+  .modele-detail-legende {
+    margin: 0;
+    color: var(--texte);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+  }
+  .modele-plier {
+    display: inline-flex;
+    justify-self: start;
+    align-items: center;
+    min-block-size: var(--ctl-m);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--or);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+  .modele-tableau-zone {
+    inline-size: 100%;
+    overflow-x: auto;
+  }
+  .modele-tableau-zone[data-plie] {
+    display: none;
+  }
+  .modele-tableau {
+    inline-size: 100%;
+    border-collapse: collapse;
+    color: var(--texte);
+    font: var(--t-interface);
+    font-variant-numeric: tabular-nums;
+  }
+  .modele-tableau :is(th, td) {
+    block-size: var(--ligne-min);
+    padding: var(--esp-2) var(--esp-3);
+    border-block-end: 1px solid var(--trait);
+    text-align: end;
+    white-space: nowrap;
+  }
+  .modele-tableau thead th {
+    border-block-end-color: var(--trait-2);
+    color: var(--texte-2);
+    font: var(--t-note);
+    vertical-align: bottom;
+  }
+  .modele-tableau tbody th {
+    font-weight: var(--graisse-moyenne);
+  }
+  /* La colonne des noms reste à gauche quand le détail défile. */
+  .modele-tableau :is(th, td):first-child {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    background: var(--fond);
+    text-align: start;
+  }
+  .modele-tableau tr[data-choisie] > th {
+    padding-inline-start: calc(var(--esp-3) - 2px);
+    border-inline-start: 2px solid var(--or);
+  }
+  .modele-tableau [data-lue] {
+    background: var(--surface-2);
+  }
+  .modele-tableau thead th[data-lue] {
+    border-block-end: 2px solid var(--or);
+    color: var(--texte);
+  }
+
+  /* La fiche et les deux faits */
+  .modele-suite {
+    display: grid;
+    gap: var(--esp-6) var(--esp-colonnes);
+    align-items: start;
+    margin-block-start: var(--esp-6);
+  }
+  .modele-fiche {
+    display: grid;
+    gap: var(--esp-3);
+    min-inline-size: 0;
+  }
+  .modele-fiche-titre {
+    margin: 0;
+    color: var(--texte);
+  }
+  .modele-fiche-corps {
+    display: grid;
+    gap: var(--esp-4);
+  }
+  .modele-fiche-corps[data-plie] {
+    display: none;
+  }
+  .modele-citation {
+    margin: 0;
+    padding-inline-start: var(--esp-3);
+    border-inline-start: 2px solid var(--trait-2);
+  }
+  .modele-citation > blockquote {
+    margin: 0;
+    color: var(--texte-2);
+    font: var(--t-interface);
+  }
+  .modele-citation > figcaption {
+    margin-block-start: var(--esp-1);
+    color: var(--texte-2);
+    font: var(--t-note);
+  }
+  .modele-constats {
+    margin: 0;
+    padding: 0;
+    border-block-start: 1px solid var(--trait);
+    list-style: none;
+  }
+  .modele-constat {
+    padding-block: var(--esp-3);
+    border-block-end: 1px solid var(--trait);
+    color: var(--texte-2);
+    font: var(--t-interface);
+  }
+  .modele-constat > strong {
+    color: var(--texte);
+    font-weight: var(--graisse-forte);
+  }
+
+  @container page (width < 44rem) {
+    .modele-tableau-zone:not([data-fin], :focus-visible) {
+      mask-image: linear-gradient(to right, var(--fond) calc(100% - 2rem), transparent);
+    }
+  }
+  @container page (width >= 44rem) {
+    .graphe-banc {
+      --nom-banc: 11rem;
+    }
+    .graphe-banc-bulle {
+      inset-inline-start: calc(var(--nom-banc) + var(--esp-3));
+      max-inline-size: 22rem;
+    }
+  }
+  /* L'invite au détail suit le pointeur : on ne survole rien au doigt. */
+  @media (hover: none) {
+    .graphe-banc-aide[data-pointeur='survol'] {
+      display: none;
+    }
+  }
+  @media (hover: hover) {
+    .graphe-banc-aide[data-pointeur='toucher'] {
+      display: none;
+    }
+  }
+  @container page (width >= 56rem) {
+    .modele-suite {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    }
+  }
+}

@@ -1,193 +1,188 @@
-/** Rapports : les constats ouverts de tous les audits, puis l'historique complet. */
-import { Download, FileText, History, Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
-import { SEVERITIES, type AuditRun, type AuditSummary, type ModuleInfo, type Severity } from '@shared/types.ts'
+/**
+ * Rapports (P5) : les constats ouverts de tous les audits, la couverture des huit modules, puis l'historique complet
+ * (ARB 3.4, UX 4.6, RESP 5.3 ligne 6 et 5.4). Constats et couverture côte à côte (3/2) à partir de 44 rem de page. En
+ * dessous, la couverture suit les constats, repliée en une ligne en étroit. Les constats viennent d'abord dans le DOM : au
+ * clavier, le filtre des constats précède les huit liens de la couverture (C-libelles-P5 §4).
+ */
+import { ArrowRight } from 'lucide-react'
+import { useId, useMemo, useState } from 'react'
+import type { AuditRun, AuditSummary, ModuleInfo, Severity } from '@shared/types.ts'
 import { SeverityBar } from '@/components/charts.tsx'
-import { Dot, Empty, ErrorBlock, Modal, PageHead, Skeleton } from '@/components/ui.tsx'
-import { SEVERITY_LABEL, ago, dateTime, duration, fr, plural } from '@/lib/format.ts'
+import { Empty, ErrorBlock, Loading } from '@/components/Message.tsx'
+import { Modal } from '@/components/Overlay.tsx'
+import { Band } from '@/components/Register.tsx'
+import { Segmented } from '@/components/Tabs.tsx'
+import { Ordinal, PageHead, Repli } from '@/components/Text.tsx'
+import { ago, dateTime, fr, plural, SEVERITY_LABEL } from '@/lib/format.ts'
 import { href } from '@/lib/router.ts'
-import { api, apiText, errorMessage, saveText } from '@/services/api.ts'
+import { api, errorMessage } from '@/services/api.ts'
 import { useLoad, useStatus, useToast } from '@/services/stores.tsx'
-import { actionable, countBySeverity } from './auditUtils.ts'
-import { FindingCard, RunResult } from './auditViews.tsx'
+import { actionable, bilan, cibleEnPhrase, countBySeverity, nomDuModule, parGravite } from './auditUtils.ts'
+import { Cible, Constat, Historique, ResultatCourt, ResultatDAudit, SupprimerUnPassage } from './auditViews.tsx'
+import '@/styles/console/rapports.css'
 
-type Filter = Severity | 'all'
+type Filtre = Severity | 'tous'
 
 export default function ReportsPage() {
   const findings = useLoad<{ runs: AuditRun[] }>('/api/audits/findings')
   const history = useLoad<{ runs: AuditSummary[] }>('/api/audits/history')
   const modules = useLoad<{ modules: ModuleInfo[] }>('/api/audits/modules')
-  const { refresh } = useStatus()
+  const { status, refresh } = useStatus()
   const toast = useToast()
-  const [filter, setFilter] = useState<Filter>('all')
-  const [viewing, setViewing] = useState<AuditRun | null>(null)
-  const [removing, setRemoving] = useState<AuditSummary | null>(null)
+  const [filtre, setFiltre] = useState<Filtre>('tous')
+  const [vu, setVu] = useState<AuditRun | null>(null)
+  const [suppression, setSuppression] = useState<AuditSummary | null>(null)
+  const ids = { constats: useId(), couverture: useId(), historique: useId() }
 
-  const titleOf = (id: string): string => modules.data?.modules.find((m) => m.id === id)?.title ?? id
-  const all = useMemo(() => (findings.data?.runs ?? []).flatMap((run) => run.findings.map((finding) => ({ finding, run }))), [findings.data])
-  const counts = useMemo(() => countBySeverity(all.map((x) => x.finding)), [all])
-  const shown = useMemo(() => SEVERITIES.flatMap((s) => all.filter((x) => x.finding.severity === s && (filter === 'all' || filter === s))), [all, filter])
+  const titreDe = (id: string): string => modules.data?.modules.find((m) => m.id === id)?.title ?? id
+  const tous = useMemo(() => (findings.data?.runs ?? []).flatMap((run) => run.findings.map((finding) => ({ finding, run }))), [findings.data])
+  const counts = useMemo(() => countBySeverity(tous.map((x) => x.finding)), [tous])
+  const montres = useMemo(() => parGravite(tous, (x) => x.finding.severity).filter((x) => filtre === 'tous' || x.finding.severity === filtre), [tous, filtre])
+  const derniers = status?.audits ?? []
+  const lances = derniers.filter((a) => a.last).length
+  const total = modules.data?.modules.length ?? derniers.length
+  const aCorriger = actionable(counts)
+  const passages = history.data?.runs ?? []
 
-  const view = async (id: string): Promise<void> => {
+  const voir = async (id: string): Promise<void> => {
     try {
-      setViewing(await api<AuditRun>('GET', `/api/audits/${id}`))
+      setVu(await api<AuditRun>('GET', `/api/audits/${id}`))
     } catch (err) {
-      toast('erreur', 'Audit illisible', errorMessage(err))
+      toast('erreur', 'Passage illisible', errorMessage(err))
     }
   }
-  const download = async (r: AuditSummary): Promise<void> => {
-    try {
-      saveText(`promethee-${r.module}-${r.startedAt.slice(0, 10)}.md`, await apiText(`/api/audits/${r.id}/report`), 'text/markdown')
-    } catch (err) {
-      toast('erreur', 'Export impossible', errorMessage(err))
-    }
-  }
-  const remove = async (r: AuditSummary): Promise<void> => {
-    try {
-      await api('DELETE', `/api/audits/${r.id}`)
-      toast('ok', 'Audit supprimé')
-      findings.reload()
-      history.reload()
-      refresh()
-    } catch (err) {
-      toast('erreur', 'Suppression impossible', errorMessage(err))
-    }
-    setRemoving(null)
-  }
+
+  const options = [
+    { value: 'tous', label: 'Tous', count: tous.length },
+    ...(['critical', 'high', 'medium', 'low', 'info'] as const).filter((s) => counts[s] > 0).map((s) => ({ value: s, label: SEVERITY_LABEL[s], count: counts[s] })),
+  ]
 
   return (
-    <div className="page">
-      <PageHead kicker="Auditer" title="Rapports de vulnérabilités">
-        {fr('Les constats ci-dessous viennent du dernier passage réussi de chaque module sur chaque cible : c’est l’état connu aujourd’hui.')}
-      </PageHead>
+    <div className="vue">
+      <div className="vue-contenu rapports-page">
+        <PageHead title="Rapports de vulnérabilités">
+          {status ? bilan(lances, total, aCorriger, 'points') : null}
+        </PageHead>
 
-      <section className="carte carte-reflet">
-        <div className="carte-tete">
-          <FileText size={17} />
-          <h2>Constats ouverts</h2>
-          <span className="espace" />
-          <span className="t3 num">{plural(actionable(counts), 'point à corriger', 'points à corriger')}</span>
-        </div>
-        <div className="carte-corps pile">
-          {findings.error ? <ErrorBlock message={findings.error} onRetry={findings.reload} /> : null}
-          {findings.loading && !findings.data ? (
-            <Skeleton height={80} />
-          ) : all.length === 0 ? (
-            <Empty title="Aucun constat" action={<a className="btn btn-or btn-s" href={href({ page: 'audits' })}>Choisir un module</a>}>
-              {(history.data?.runs.length ?? 0) === 0 ? 'Aucun audit n’a encore été lancé.' : 'Les derniers audits n’ont rien relevé.'}
-            </Empty>
-          ) : (
-            <>
-              <SeverityBar counts={counts} />
-              <div className="segments" role="group" aria-label="Filtrer par gravité">
-                <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
-                  Tous ({all.length})
-                </button>
-                {SEVERITIES.filter((s) => counts[s] > 0).map((s) => (
-                  <button key={s} type="button" aria-pressed={filter === s} onClick={() => setFilter(s)}>
-                    {SEVERITY_LABEL[s]} ({counts[s]})
-                  </button>
-                ))}
+        <div className="rapports-grille">
+          <Band
+            labelledBy={ids.constats}
+            className="rapports-constats"
+            head={
+              <div className="audits-bande-titre">
+                <h2 id={ids.constats} className="t-titre-3">
+                  Constats ouverts
+                </h2>
+                <p className="phrase-note">{fr('Ils viennent du dernier passage réussi de chaque module sur chaque cible.')}</p>
               </div>
-              <div className="constats">
-                {shown.map(({ finding, run }) => (
-                  <FindingCard key={`${run.id}-${finding.id}`} finding={finding} context={`${titleOf(run.module)} · ${run.target} · ${ago(run.startedAt)}`} />
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-      </section>
+            }
+          >
+            {findings.error ? <ErrorBlock message={findings.error} onRetry={findings.reload} /> : null}
+            {findings.loading && !findings.data ? (
+              <Loading label="Chargement des constats" />
+            ) : tous.length === 0 && findings.data ? (
+              <Empty
+                action={{
+                  label: 'Choisir un module',
+                  href: href({ page: 'audits' }),
+                  icon: <ArrowRight aria-hidden="true" />,
+                }}
+              >
+                {passages.length === 0
+                  ? 'Aucun audit n’a encore été lancé.'
+                  : `Aucun constat sur ${plural(lances, 'module lancé', 'modules lancés')} sur ${total}.`}
+              </Empty>
+            ) : tous.length > 0 ? (
+              <>
+                <SeverityBar counts={counts} />
+                <Segmented label="Filtrer par gravité" value={filtre} onChange={(v) => setFiltre(v as Filtre)} options={options} collapse />
+                <div className="audit-constats">
+                  {montres.map(({ finding, run }) => (
+                    <Constat
+                      key={`${run.id}-${finding.id}`}
+                      finding={finding}
+                      context={
+                        <>
+                          {titreDe(run.module)} sur <Cible target={run.target} enPhrase />, {ago(run.startedAt)}
+                        </>
+                      }
+                    />
+                  ))}
+                </div>
+              </>
+            ) : null}
+          </Band>
 
-      <section className="carte carte-reflet">
-        <div className="carte-tete">
-          <History size={17} />
-          <h2>Historique des audits</h2>
-          <span className="espace" />
-          <span className="t3 num">{plural(history.data?.runs.length ?? 0, 'audit', 'audits')}</span>
+          <Band
+            labelledBy={ids.couverture}
+            className="rapports-couverture"
+            head={
+              <h2 id={ids.couverture} className="t-titre-3">
+                Couverture <span className="audit-compte">{`${lances} sur ${total}`}</span>
+              </h2>
+            }
+          >
+            <Repli shown={0} label="modules" as="ol" className="rapports-modules">
+              {(modules.data?.modules ?? []).map((m) => {
+                const last = derniers.find((a) => a.module === m.id)?.last ?? null
+                return (
+                  // La grille est sur un bloc intérieur : le Repli cache l'élément de liste lui-même (data-replie), et une grille posée
+                  // sur lui, dans la couche des pages, l'emporterait sur ce « display: none ».
+                  <li key={m.id}>
+                    <div className="rapports-module">
+                      <span className="rapports-module-ordinal">
+                        <Ordinal letter={m.letter} name={nomDuModule(m.letter)} />
+                      </span>
+                      <a className="rapports-module-lien" href={href({ page: 'audit', module: m.id })}>
+                        {m.title}
+                      </a>
+                      <span className="rapports-module-etat">{last ? <ResultatCourt run={last} /> : <span className="audit-second">Jamais lancé</span>}</span>
+                      {last ? <span className="audit-second rapports-module-date">{ago(last.startedAt)}</span> : null}
+                    </div>
+                  </li>
+                )
+              })}
+            </Repli>
+          </Band>
         </div>
-        {history.error ? <div className="carte-corps"><ErrorBlock message={history.error} onRetry={history.reload} /></div> : null}
-        {history.data && history.data.runs.length === 0 ? (
-          <Empty title="Historique vide">Chaque audit lancé est conservé ici avec ses résultats, et peut être exporté en Markdown.</Empty>
-        ) : (
-          <div className="tableau-zone">
-            <table className="tableau">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Module</th>
-                  <th>Cible</th>
-                  <th>Résultat</th>
-                  <th>Durée</th>
-                  <th className="droite">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(history.data?.runs ?? []).map((r) => {
-                  const issues = actionable(r.counts)
-                  return (
-                    <tr key={r.id}>
-                      <td className="num" style={{ whiteSpace: 'nowrap' }} title={dateTime(r.startedAt)}>
-                        {ago(r.startedAt)}
-                      </td>
-                      <td>
-                        <a href={href({ page: 'audit', module: r.module })}>{titleOf(r.module)}</a>
-                      </td>
-                      <td className="mono">{r.target}</td>
-                      <td>
-                        <span className="rangee" style={{ gap: 8, flexWrap: 'nowrap' }}>
-                          <Dot state={r.status === 'error' ? 'ko' : issues > 0 ? 'attente' : 'ok'} />
-                          {r.status === 'error' ? 'échec' : issues === 0 ? 'rien à corriger' : plural(issues, 'point', 'points')}
-                        </span>
-                      </td>
-                      <td className="t3 num">{duration(r.durationMs)}</td>
-                      <td className="droite">
-                        <span className="rangee" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap', gap: 4 }}>
-                          <button type="button" className="btn btn-nu btn-s" onClick={() => void view(r.id)}>
-                            Voir
-                          </button>
-                          <button type="button" className="btn btn-nu btn-s btn-carre" onClick={() => void download(r)} aria-label="Télécharger le rapport Markdown">
-                            <Download size={14} />
-                          </button>
-                          <button type="button" className="btn btn-nu btn-s btn-carre" onClick={() => setRemoving(r)} aria-label="Supprimer cet audit">
-                            <Trash2 size={14} />
-                          </button>
-                        </span>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
 
-      {viewing ? (
-        <Modal title={titleOf(viewing.module)} subtitle={`${viewing.target} · ${dateTime(viewing.startedAt)}`} onClose={() => setViewing(null)} width={900} footer={<button type="button" className="btn btn-trait" onClick={() => setViewing(null)}>Fermer</button>}>
-          <RunResult run={viewing} title={titleOf(viewing.module)} />
-        </Modal>
-      ) : null}
-      {removing ? (
-        <Modal
-          title="Supprimer cet audit ?"
-          subtitle={`${titleOf(removing.module)} · ${removing.target} · ${dateTime(removing.startedAt)}`}
-          onClose={() => setRemoving(null)}
-          width={480}
-          footer={
-            <>
-              <button type="button" className="btn btn-trait" onClick={() => setRemoving(null)}>
-                Annuler
-              </button>
-              <button type="button" className="btn btn-danger" onClick={() => void remove(removing)}>
-                Supprimer définitivement
-              </button>
-            </>
+        <Band
+          labelledBy={ids.historique}
+          className="rapports-historique"
+          head={
+            <h2 id={ids.historique} className="t-titre-3">
+              Historique des audits <span className="audit-compte">{plural(passages.length, 'passage', 'passages')}</span>
+            </h2>
           }
         >
-          <p className="t2">Ses résultats seront effacés du disque. La trace de son lancement reste dans le journal.</p>
-        </Modal>
-      ) : null}
+          {history.error ? <ErrorBlock message={history.error} onRetry={history.reload} /> : null}
+          {history.data && passages.length === 0 ? (
+            <Empty>Chaque audit lancé est gardé ici avec ses résultats, et s’exporte en Markdown.</Empty>
+          ) : passages.length > 0 ? (
+            <Historique caption="Historique des audits" runs={passages} titreDuModule={titreDe} onVoir={(r) => void voir(r.id)} onSupprimer={setSuppression} />
+          ) : null}
+        </Band>
+
+        {vu ? (
+          <Modal title={`${titreDe(vu.module)} sur ${cibleEnPhrase(vu.target)}`} subtitle={dateTime(vu.startedAt)} size="xl" onClose={() => setVu(null)}>
+            <ResultatDAudit run={vu} />
+          </Modal>
+        ) : null}
+        {suppression ? (
+          <SupprimerUnPassage
+            run={suppression}
+            titre={titreDe(suppression.module)}
+            onClose={() => setSuppression(null)}
+            onSupprime={(id) => {
+              setSuppression(null)
+              if (vu?.id === id) setVu(null)
+              findings.reload()
+              history.reload()
+              refresh()
+            }}
+          />
+        ) : null}
+      </div>
     </div>
   )
 }

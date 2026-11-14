@@ -1,0 +1,321 @@
+/**
+ * Ossature de la console (P1) : barre latérale à partir de 56,25 rem, barre haute et tiroir en dessous, évitement, focus au
+ * changement de page, état des systèmes, écrans de connexion. Le navigateur simulé n'a pas de feuille de style : on lit la
+ * structure, les noms et le focus. Les tailles se mesurent dans Chrome (notes/C-P1.md).
+ */
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import App from '@/App.tsx'
+import { apiStream } from '@/services/api.ts'
+import { commencerActivite } from '@/services/stores.tsx'
+import { STATUS, fakeApi, offlineApi } from './fakeApi.ts'
+
+const open = (hash: string): void => {
+  window.location.hash = hash
+  render(<App />)
+}
+
+/** Fenêtre large : la requête du seuil du tiroir répond vrai. */
+const large = (): void => {
+  vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => ({
+    matches: query === '(width >= 56.25rem)',
+    media: query,
+    onchange: null,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    dispatchEvent: () => false,
+  }))
+}
+
+/** Un geste a eu lieu dans la page : un appui (lib/geste.ts). setup.ts l'oublie après chaque test. */
+const apresUnGeste = (): void => {
+  fireEvent.pointerDown(document.body)
+}
+
+/** Ce que fait un outil d'automatisation : navigator.userActivation actif sans aucune entrée (chaque évaluation de Playwright). */
+const activationSansEntree = (): void => {
+  Object.defineProperty(navigator, 'userActivation', { value: { hasBeenActive: true, isActive: false }, configurable: true })
+}
+
+afterEach(() => {
+  Reflect.deleteProperty(navigator, 'userActivation')
+})
+
+describe('ossature large', () => {
+  it('une seule navigation, sans intitulé de groupe, le lien courant marqué, aucun bouton de menu', async () => {
+    large()
+    fakeApi()
+    open('#console-journal')
+    const nav = await screen.findByRole('navigation', { name: 'Navigation de la console' })
+    expect(screen.getAllByRole('navigation')).toHaveLength(1)
+    const liens = within(nav).getAllByRole('link')
+    expect(liens.map((l) => l.textContent)).toEqual(['Tableau de bord', 'Terminal', 'Cerveau', 'Audits', 'Rapports', 'Journal', 'Réglages'])
+    expect(within(nav).getByRole('link', { name: 'Journal' })).toHaveAttribute('aria-current', 'page')
+    expect(liens.filter((l) => l.hasAttribute('aria-current'))).toHaveLength(1)
+    // Les pages héritées gardent leur surtitre jusqu'à leur périmètre : on lit la barre latérale seule.
+    const barre = nav.parentElement as HTMLElement
+    for (const groupe of ['Piloter', 'Agir', 'Auditer', 'Tracer', 'Régler']) expect(within(barre).queryByText(groupe)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ouvrir le menu' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Présentation' })).toHaveAttribute('href', '#accueil')
+    expect(document.title).toBe('Journal · Prométhée')
+  })
+
+  it('le module d’audit garde « Audits » comme page courante', async () => {
+    large()
+    fakeApi()
+    open('#console-audit-tls')
+    const nav = await screen.findByRole('navigation', { name: 'Navigation de la console' })
+    expect(within(nav).getByRole('link', { name: 'Audits' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('l’état des systèmes : Ollama et le moteur sur deux lignes, puis l’activité tant qu’elle dure', async () => {
+    large()
+    fakeApi()
+    open('#console-journal')
+    await screen.findByRole('navigation', { name: 'Navigation de la console' })
+    const ligne = async (nom: string): Promise<HTMLElement> => (await screen.findByText(nom, { selector: 'dt' })).parentElement as HTMLElement
+    await waitFor(async () => expect(within(await ligne('Ollama')).getByRole('definition')).toHaveTextContent('promethee:latest'))
+    expect(within(await ligne('Moteur')).getByRole('definition')).toHaveTextContent('PowerShell 5.1')
+    expect(screen.getByText('Prométhée 2.0.0 · 127.0.0.1 uniquement')).toBeInTheDocument()
+    expect(screen.queryByText('Activité', { selector: 'dt' })).not.toBeInTheDocument()
+    let fin = (): void => undefined
+    act(() => {
+      fin = commencerActivite()
+    })
+    expect(within(await ligne('Activité')).getByRole('definition')).toHaveTextContent('en cours')
+    act(() => fin())
+    expect(screen.queryByText('Activité', { selector: 'dt' })).not.toBeInTheDocument()
+  })
+
+  it('une activité qui finit fait relire l’état : « Moteur, 1 en cours » ne reste pas après la commande', async () => {
+    large()
+    const api = fakeApi({ 'GET /api/status': { ...STATUS, engine: { ...STATUS.engine, running: 1 } } })
+    open('#console-journal')
+    const moteur = async (): Promise<HTMLElement> => within((await screen.findByText('Moteur', { selector: 'dt' })).parentElement as HTMLElement).getByRole('definition')
+    await waitFor(async () => expect(await moteur()).toHaveTextContent('1 en cours'))
+    let fin = (): void => undefined
+    act(() => {
+      fin = commencerActivite()
+    })
+    // La commande se termine (ou est annulée) : le serveur l'a retirée, le relevé suivant est dans 5 s.
+    api.set('GET /api/status', STATUS)
+    const lectures = api.calls.filter((c) => c.path === '/api/status').length
+    act(() => fin())
+    // Sans attendre le relevé : waitFor abandonne après 1 s.
+    await waitFor(async () => expect(await moteur()).toHaveTextContent('PowerShell 5.1'))
+    expect(api.calls.filter((c) => c.path === '/api/status').length).toBe(lectures + 1)
+  })
+
+  it('une exécution lancée d’ici : le moteur est « en cours » tout de suite, et rien d’autre ne le dit (un seul état, recette du QA)', async () => {
+    large()
+    // Le serveur, relu toutes les 5 s, ne compte pas encore l'exécution : son relevé dit le moteur au repos.
+    let fermer = (): void => undefined
+    fakeApi({
+      'POST /api/engine/run': () =>
+        new Response(
+          new ReadableStream({
+            start(flux) {
+              fermer = () => flux.close()
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/x-ndjson' } },
+        ),
+    })
+    open('#console-journal')
+    const ligne = async (nom: string): Promise<HTMLElement> => within((await screen.findByText(nom, { selector: 'dt' })).parentElement as HTMLElement).getByRole('definition')
+    await waitFor(async () => expect(await ligne('Moteur')).toHaveTextContent('PowerShell 5.1'))
+
+    // Comme le terminal : l'activité (la flamme), puis le flux de l'exécution.
+    let fin = (): void => undefined
+    let flux: Promise<void> = Promise.resolve()
+    act(() => {
+      fin = commencerActivite()
+      flux = apiStream('/api/engine/run', { ticket: 't' }, () => undefined)
+    })
+    expect(await ligne('Moteur')).toHaveTextContent('1 en cours')
+    expect(screen.queryByText('PowerShell 5.1')).not.toBeInTheDocument()
+    expect(screen.queryByText('Activité', { selector: 'dt' })).not.toBeInTheDocument()
+
+    await act(async () => {
+      fermer()
+      await flux
+      fin()
+    })
+    await waitFor(async () => expect(await ligne('Moteur')).toHaveTextContent('PowerShell 5.1'))
+    expect(screen.queryByText('Activité', { selector: 'dt' })).not.toBeInTheDocument()
+
+    // Une activité qui n'est pas une exécution (un audit) garde sa ligne : le moteur, lui, est au repos.
+    act(() => {
+      fin = commencerActivite()
+    })
+    expect(await ligne('Activité')).toHaveTextContent('en cours')
+    expect(await ligne('Moteur')).toHaveTextContent('PowerShell 5.1')
+    act(() => fin())
+  })
+
+  it('Ollama injoignable et moteur indisponible se lisent sans la marque', async () => {
+    large()
+    fakeApi({
+      'GET /api/status': {
+        ...STATUS,
+        ollama: { ...STATUS.ollama, available: false },
+        models: { installed: [], loaded: [], selected: null },
+        engine: { ...STATUS.engine, available: false, version: null },
+      },
+    })
+    open('#console-journal')
+    const ollama = (await screen.findByText('Ollama', { selector: 'dt' })).parentElement as HTMLElement
+    await waitFor(() => expect(within(ollama).getByRole('definition')).toHaveTextContent('injoignable'))
+    expect(within((screen.getByText('Moteur', { selector: 'dt' }).parentElement as HTMLElement)).getByRole('definition')).toHaveTextContent('indisponible')
+  })
+
+  it('« Aller au contenu » est le premier arrêt et pose le focus sur le titre de la page', async () => {
+    large()
+    fakeApi()
+    open('#console-journal')
+    const titre = await screen.findByRole('heading', { level: 1, name: 'Journal' })
+    const user = userEvent.setup()
+    await user.tab()
+    const evitement = screen.getByRole('button', { name: 'Aller au contenu' })
+    expect(evitement).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(titre).toHaveFocus()
+    expect(titre).toHaveAttribute('tabindex', '-1')
+  })
+})
+
+describe('ossature étroite', () => {
+  it('barre haute : le menu, la flamme et le nom de la page, qui n’est pas un titre', async () => {
+    fakeApi()
+    open('#console-journal')
+    const barre = await screen.findByRole('banner')
+    const menu = within(barre).getByRole('button', { name: 'Ouvrir le menu' })
+    expect(menu).toHaveAttribute('aria-expanded', 'false')
+    expect(menu).toHaveAttribute('aria-haspopup', 'dialog')
+    expect(within(barre).getByText('Journal')).toBeInTheDocument()
+    expect(within(barre).queryByRole('heading')).not.toBeInTheDocument()
+    // Fermé, le tiroir est hors de l'arbre d'accessibilité : aucun dialogue, aucune navigation lisible.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+  })
+
+  it('tiroir : focus sur la page courante, Échap le ferme et rend le focus au bouton', async () => {
+    fakeApi()
+    open('#console-journal')
+    const user = userEvent.setup()
+    const menu = await screen.findByRole('button', { name: 'Ouvrir le menu' })
+    await user.click(menu)
+    const tiroir = screen.getByRole('dialog', { name: 'Menu' })
+    expect(menu).toHaveAttribute('aria-expanded', 'true')
+    const nav = within(tiroir).getByRole('navigation', { name: 'Navigation de la console' })
+    expect(within(nav).getByRole('link', { name: 'Journal' })).toHaveFocus()
+    expect(within(tiroir).getByRole('button', { name: 'Fermer le menu' })).toBeInTheDocument()
+    expect(within(tiroir).getByRole('link', { name: 'Présentation' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(menu).toHaveFocus()
+  })
+
+  it('un choix dans le tiroir le ferme sans transition et pose le focus sur le titre de la nouvelle page', async () => {
+    apresUnGeste()
+    fakeApi()
+    open('#console-journal')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir le menu' }))
+    const tiroir = screen.getByRole('dialog', { name: 'Menu' })
+    const calque = tiroir.closest('.volet-calque')
+    // jsdom ne suit pas les liens d'ancre : le clic ferme le tiroir, l'ancre change comme le ferait le navigateur.
+    await user.click(within(tiroir).getByRole('link', { name: 'Réglages' }))
+    act(() => {
+      window.location.hash = '#console-reglages'
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+    })
+    expect(calque).toHaveAttribute('data-instant')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Réglages' })).toHaveFocus())
+  })
+})
+
+describe('changement de page', () => {
+  const aller = (hash: string): void =>
+    act(() => {
+      window.location.hash = hash
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+    })
+
+  it('après un geste, le focus va sur le h1 de la page qui arrive', async () => {
+    apresUnGeste()
+    large()
+    fakeApi()
+    open('#console-journal')
+    await screen.findByRole('heading', { level: 1, name: 'Journal' })
+    aller('#console-audits')
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Audits de sécurité' })).toHaveFocus())
+    expect(document.title).toBe('Audits · Prométhée')
+  })
+
+  it('au premier chargement, sans geste, le focus ne bouge pas', async () => {
+    large()
+    fakeApi()
+    open('#console-journal')
+    await screen.findByRole('heading', { level: 1, name: 'Journal' })
+    await new Promise((r) => setTimeout(r, 50))
+    expect(document.body).toHaveFocus()
+  })
+
+  it('une activation sans entrée (outil d’automatisation) ne compte pas : à la connexion puis à l’arrivée des données, le focus ne bouge pas', async () => {
+    // Le relevé du Visuel (P2 §10) : chaque évaluation de Playwright active navigator.userActivation, et le h1 du tableau de
+    // bord prenait le focus et son anneau à la connexion, sans aucune touche pressée.
+    activationSansEntree()
+    large()
+    fakeApi()
+    const vrai = globalThis.fetch
+    let donnees = (): void => undefined
+    const porte = new Promise<void>((r) => (donnees = r))
+    vi.stubGlobal('fetch', async (entree: string, init?: RequestInit) => {
+      if (String(entree).includes('/api/status')) await porte
+      return vrai(entree, init)
+    })
+    open('#console')
+    const titre = await screen.findByRole('heading', { level: 1, name: 'Tableau de bord' })
+    await act(() => new Promise((r) => setTimeout(r, 50)))
+    expect(document.body).toHaveFocus()
+    await act(async () => {
+      donnees()
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    expect(await screen.findByRole('heading', { level: 2, name: /À traiter/ })).toBeInTheDocument()
+    expect(titre).toBeInTheDocument()
+    expect(document.body).toHaveFocus()
+    // Un vrai geste, puis un changement de page : là, le focus va sur le h1.
+    apresUnGeste()
+    aller('#console-journal')
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Journal' })).toHaveFocus())
+  })
+})
+
+describe('écrans de connexion', () => {
+  it('hors ligne : ni navigation ni bouton de menu, la commande à lancer, réessayer et le retour', async () => {
+    offlineApi()
+    open('#console-terminal')
+    await screen.findByRole('heading', { level: 1, name: 'Le moteur local n’est pas connecté' })
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ouvrir le menu' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Retour à la présentation' })).toHaveAttribute('href', '#accueil')
+    expect(screen.getByText('Nouvelles tentatives automatiques, de plus en plus espacées.')).toBeInTheDocument()
+  })
+
+  it('hors ligne, en large : la marque et le retour restent, la navigation part', async () => {
+    large()
+    offlineApi()
+    open('#console')
+    await screen.findByRole('heading', { level: 1, name: 'Le moteur local n’est pas connecté' })
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Présentation' })).toBeInTheDocument()
+    expect(screen.queryByText('Ollama', { selector: 'dt' })).not.toBeInTheDocument()
+  })
+})

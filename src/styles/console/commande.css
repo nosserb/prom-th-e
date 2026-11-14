@@ -1,0 +1,47 @@
+/*
+ * Commande hors dialogue (command.tsx), commune au terminal (P3) et au Cerveau (P4).
+ * Le refus de la politique (ARB 3.3 point 5, T18 revu par le CD) : le message tel qu'il est partout, le rouge au bouclier
+ * seul, la raison en --texte. Son action : le lien vers la liste blanche, souligné en or, sa zone d'appui à la hauteur d'un
+ * contrôle (44 px au doigt).
+ * Le détail d'un verdict sous une proposition : la ligne du niveau (le mot et sa phrase sur une même ligne de base), les avis
+ * de la politique, puis les faits.
+ */
+@layer pages {
+  .commande-lien {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--ctl-m);
+    color: var(--or);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .commande-lien:hover {
+    color: var(--texte);
+  }
+
+  .commande-verdict {
+    display: grid;
+    gap: var(--esp-2);
+    font: var(--t-interface);
+    color: var(--texte);
+  }
+  .commande-niveau {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--esp-1) var(--esp-3);
+    margin: 0;
+  }
+  .commande-avis {
+    margin: 0;
+  }
+  .commande-detail {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--esp-2);
+    margin-inline-end: var(--esp-4);
+  }
+}

@@ -27,11 +27,14 @@ export function Band({ head, actions, children, className, labelledBy }: { head?
 /**
  * Registre : des cellules sur `columns` colonnes, séparées par des filets. Deux colonnes sous 56 rem de conteneur,
  * une sous 28 rem : le registre est son propre conteneur, il ne dépend pas de la page qui l'accueille.
+ * `narrowColumns={2}` (CD, arbitrage de P3 et P7) : deux colonnes aussi sous 28 rem, pour des cellules courtes (les repères du
+ * hero en 2 × 2). Mêmes filets, même ordre de lecture, rangée par rangée. Une colonne quand une cellule ferait moins de 10 rem
+ * (sous 20 rem de conteneur), où un littéral se couperait.
  */
-export function Register({ columns = 4, label, children, className }: { columns?: number; label?: string; children: ReactNode; className?: string }) {
+export function Register({ columns = 4, narrowColumns = 1, label, children, className }: { columns?: number; narrowColumns?: 1 | 2; label?: string; children: ReactNode; className?: string }) {
   return (
     <div className={cx('registre', className)} role={label ? 'group' : undefined} aria-label={label}>
-      <div className="registre-grille" data-colonnes={columns} style={{ '--registre-colonnes': columns } as CSSProperties}>
+      <div className="registre-grille" data-colonnes={columns} data-etroit={narrowColumns === 2 ? '2' : undefined} style={{ '--registre-colonnes': columns } as CSSProperties}>
         {children}
       </div>
     </div>

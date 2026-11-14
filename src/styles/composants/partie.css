@@ -30,10 +30,12 @@
 .partie-corps {
   min-inline-size: 0;
 }
+/* L'axe optique de sa taille, comme .t-titre-1 (critère 1 d'ARB, CD, arbitrage de P3 et P7). */
 .partie-titre {
   max-inline-size: 22ch;
   font: var(--t-titre-1);
   letter-spacing: var(--suivi-serre);
+  --opsz: var(--opsz-titre-1);
   color: var(--texte);
 }
 .partie-chapeau {

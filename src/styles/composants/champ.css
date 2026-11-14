@@ -25,19 +25,16 @@
 .champ-erreur {
   display: flex;
   align-items: flex-start;
-  gap: var(--esp-2);
   font: var(--t-note);
   color: var(--danger);
   animation: apparait var(--duree-2) linear;
 }
-.champ-erreur > svg {
-  inline-size: var(--ico-s);
-  block-size: var(--ico-s);
-  margin-block-start: 1px;
-  stroke-width: var(--ico-trait);
-}
-.champ-erreur > svg > * {
-  vector-effect: non-scaling-stroke;
+/* La marque de l'échec dans sa marge de 24 px, centrée sur la première ligne de l'erreur, comme dans un message. */
+.champ-erreur-marge {
+  display: flex;
+  flex: none;
+  align-items: center;
+  block-size: 1lh;
 }
 
 .entree {

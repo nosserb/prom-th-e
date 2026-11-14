@@ -26,16 +26,23 @@
   inline-size: var(--flamme);
   block-size: auto;
 }
+/* Une page entière qui se charge (App.tsx, avant la présentation ou la console) : le chargement au centre de la fenêtre. */
+.attente-page {
+  display: grid;
+  place-items: center;
+  min-block-size: 100dvh;
+}
 
-/* Squelette d'une valeur (CD, décision 15) : une barre --surface-2 de la largeur du littéral attendu (largeur posée en ch par le
-   composant), fixe, sans balayage, dans la structure écrite de sa zone. Elle apparaît après --attente, comme la flamme (MVT 4). */
+/* Squelette d'une valeur (CD, décision 15) : une barre --surface-3 de la largeur du littéral attendu (largeur posée en ch par le
+   composant), fixe, sans balayage, dans la structure écrite de sa zone. Elle apparaît après --attente, comme la flamme (MVT 4).
+   --surface-3 et non --surface-2 : à 1,11:1 du fond, la zone se lisait vide (CD, revue de F4). */
 .squelette {
   display: inline-block;
   max-inline-size: 100%;
   block-size: 1em;
   vertical-align: middle;
   border-radius: var(--r-controle);
-  background: var(--surface-2);
+  background: var(--surface-3);
   animation: apparait var(--duree-2) linear var(--attente) backwards;
 }
 

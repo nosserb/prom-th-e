@@ -1,285 +1,423 @@
-/** Vues partagées des audits : résultat d'un passage, constats, vérifications, périmètre autorisé. */
-import { Check, Download, Info, Minus, Plus, Target, Trash2, TriangleAlert, X } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
-import { SEVERITIES, type AuditCheck, type AuditRun, type Finding, type ScopeTarget } from '@shared/types.ts'
+/**
+ * Vues partagées des audits (P5) : le résultat d'un passage, ses constats et ses vérifications, l'historique des passages,
+ * la suppression d'un passage, le périmètre autorisé et la déclaration d'une cible.
+ * Composition : ARB 2.1 (gravité en jauge et en mot, vérification en marque et en mot), ARB V6 (état vide en phrase), UX 4.5
+ * et 4.6, DEC 6 (suppression confirmée), RESP 5.4 (historiques et vérifications en relevé, un seul DOM), RESP 5.5.
+ */
+import { Download, Eye, Plus, Trash2 } from 'lucide-react'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import type { AuditCheck, AuditRun, AuditSummary, Finding, ScopeTarget } from '@shared/types.ts'
 import { SeverityBar } from '@/components/charts.tsx'
-import { Callout, Empty, ErrorBlock, Modal, SeverityBadge, Spinner } from '@/components/ui.tsx'
-import { ago, dateTime, duration } from '@/lib/format.ts'
+import { Button, IconButton } from '@/components/Button.tsx'
+import { Output } from '@/components/Code.tsx'
+import { Checkbox, Field, Input } from '@/components/Field.tsx'
+import { ErrorBlock, Message } from '@/components/Message.tsx'
+import { ConfirmDialog, Modal } from '@/components/Overlay.tsx'
+import { Band } from '@/components/Register.tsx'
+import { Issue, MarqueIssue, SeverityGauge } from '@/components/Status.tsx'
+import { Table, type Colonne } from '@/components/Table.tsx'
+import { ago, dateTime, duration, fr } from '@/lib/format.ts'
 import { api, apiText, errorMessage, saveText } from '@/services/api.ts'
 import { useLoad, useToast } from '@/services/stores.tsx'
-import { countBySeverity } from './auditUtils.ts'
+import { actionable, CIBLE_LOCALE, cibleEnPhrase, countBySeverity, issueDuPassage, parGravite, resteACorriger, VERIFICATION } from './auditUtils.ts'
+import '@/styles/console/audits.css'
 
-const CHECK = {
-  pass: { label: 'conforme', Icon: Check, tone: 'ok' },
-  fail: { label: 'à corriger', Icon: X, tone: 'ko' },
-  warn: { label: 'à surveiller', Icon: TriangleAlert, tone: 'alerte' },
-  info: { label: 'information', Icon: Info, tone: 'neutre' },
-  skip: { label: 'non vérifié', Icon: Minus, tone: 'neutre' },
-} as const
-
-export function Checks({ checks }: { checks: readonly AuditCheck[] }) {
+/** Ce qu'un passage a donné, en une ligne : l'issue, puis ce qu'il reste à corriger. */
+export function ResultatCourt({ run }: { run: AuditSummary }) {
+  const n = actionable(run.counts)
   return (
-    <div className="tableau-zone">
-      <table className="tableau verifs">
-        <thead>
-          <tr>
-            <th>Vérification</th>
-            <th>État</th>
-            <th>Valeur relevée</th>
-          </tr>
-        </thead>
-        <tbody>
-          {checks.map((c, i) => {
-            const { label, Icon, tone } = CHECK[c.status]
-            return (
-              <tr key={`${c.label}-${i}`}>
-                <td>{c.label}</td>
-                <td>
-                  <span className={`verif verif-${tone}`}>
-                    <Icon size={14} /> {label}
-                  </span>
-                </td>
-                <td className="mono verif-valeur">{c.value}</td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
+    <span className="audit-resultat">
+      <Issue kind={issueDuPassage(run)} />
+      {run.status === 'error' ? null : <span className="audit-reste">{resteACorriger(n)}</span>}
+    </span>
   )
 }
 
-export function FindingCard({ finding, context }: { finding: Finding; context?: string }) {
+/** Télécharge le rapport Markdown d'un passage. Rend une fonction qui dit si le téléchargement a échoué. */
+export function useExport(): (run: Pick<AuditSummary, 'id' | 'module' | 'startedAt'>) => Promise<void> {
+  const toast = useToast()
+  return async (run) => {
+    try {
+      saveText(`promethee-${run.module}-${run.startedAt.slice(0, 10)}.md`, await apiText(`/api/audits/${run.id}/report`), 'text/markdown')
+    } catch (err) {
+      toast('erreur', 'Export impossible', errorMessage(err))
+    }
+  }
+}
+
+/**
+ * La cible d'un passage. Un hôte, une adresse ou un chemin est un littéral (mono). « Cette machine », que le serveur écrit pour
+ * les modules sans cible, est un mot de l'interface : texte courant (critère 19), en minuscule au milieu d'une phrase.
+ * Le littéral garde son corps mono dans une ligne secondaire : la classe de la ligne va sur une boîte autour de lui.
+ */
+export function Cible({ target, className, enPhrase = false }: { target: string; className?: string; enPhrase?: boolean }) {
+  if (CIBLE_LOCALE(target)) return <span className={className}>{enPhrase ? cibleEnPhrase(target) : target}</span>
+  const litteral = <span className="t-donnee">{target}</span>
+  return className ? <span className={className}>{litteral}</span> : litteral
+}
+
+/**
+ * Vérifications d'un passage : un relevé, blocs sous 28 rem (RESP 5.4). La valeur relevée est écrite par le module, tantôt un
+ * littéral (une adresse, une empreinte), tantôt une phrase (« temps réel inactif ») : texte courant, qui revient à la ligne.
+ */
+export function Verifications({ checks }: { checks: readonly AuditCheck[] }) {
+  const colonnes: Colonne<{ c: AuditCheck; i: number }>[] = [
+    { key: 'libelle', label: 'Vérification', render: ({ c }) => c.label },
+    {
+      key: 'etat',
+      label: 'État',
+      render: ({ c }) => (
+        <span className="audit-verif">
+          <MarqueIssue kind={VERIFICATION[c.status].kind} />
+          {VERIFICATION[c.status].mot}
+        </span>
+      ),
+    },
+    { key: 'valeur', label: 'Valeur relevée', render: ({ c }) => <span className="audit-valeur">{c.value}</span> },
+  ]
+  return <Table caption="Vérifications" showCaption columns={colonnes} rows={checks.map((c, i) => ({ c, i }))} rowKey={({ c, i }) => `${i}-${c.label}`} stack="28" />
+}
+
+/** Un constat : sa gravité (jauge et mot), d'où il vient, ce qu'il dit, sa preuve et sa correction. Pas de boîte : un filet. */
+export function Constat({ finding, context }: { finding: Finding; context?: ReactNode }) {
   return (
-    <article className="constat" style={{ '--c': `var(--sev-${finding.severity})` } as React.CSSProperties}>
-      <header>
-        <SeverityBadge severity={finding.severity} />
-        {context ? <span className="t3">{context}</span> : null}
-      </header>
-      <h3>{finding.title}</h3>
-      <p className="t2">{finding.detail}</p>
-      {finding.evidence ? <pre className="ps ps-bloc constat-preuve">{finding.evidence}</pre> : null}
+    <article className="audit-constat">
+      <p className="audit-constat-tete">
+        <SeverityGauge severity={finding.severity} />
+        {context ? <span className="audit-constat-origine">{context}</span> : null}
+      </p>
+      <h3 className="audit-constat-titre">{finding.title}</h3>
+      <p className="audit-constat-detail">{fr(finding.detail)}</p>
+      {finding.evidence ? (
+        <Output label={`Preuve : ${finding.title}`} className="audit-constat-preuve">
+          {finding.evidence}
+        </Output>
+      ) : null}
       {finding.recommendation ? (
-        <p className="constat-correction">
-          <b>Correction.</b> {finding.recommendation}
+        <p className="audit-constat-correction">
+          <span className="audit-constat-mot">Correction.</span> {fr(finding.recommendation)}
         </p>
       ) : null}
     </article>
   )
 }
 
-/** Résultat complet d'un passage : résumé, constats triés par gravité, tableau des vérifications, export. */
-export function RunResult({ run, title }: { run: AuditRun; title: string }) {
-  const toast = useToast()
-  const [exporting, setExporting] = useState(false)
+/**
+ * Le résultat d'un passage : l'issue, la cible, la date et la durée, l'export, le résumé, les constats par gravité et les
+ * vérifications. `titre` : le h2 de la page (« Dernier résultat »). Dans le dialogue « Voir », le titre du dialogue suffit (A6).
+ */
+export function ResultatDAudit({ run, titre, titreId }: { run: AuditRun; titre?: string; titreId?: string }) {
+  const exporter = useExport()
+  const [export_, setExport] = useState(false)
   const counts = countBySeverity(run.findings)
-  const sorted = SEVERITIES.flatMap((s) => run.findings.filter((f) => f.severity === s))
-
-  const exportReport = async (): Promise<void> => {
-    setExporting(true)
-    try {
-      saveText(`promethee-${run.module}-${run.startedAt.slice(0, 10)}.md`, await apiText(`/api/audits/${run.id}/report`), 'text/markdown')
-    } catch (err) {
-      toast('erreur', 'Export impossible', errorMessage(err))
-    } finally {
-      setExporting(false)
-    }
-  }
-
+  const constats = parGravite(run.findings, (f) => f.severity)
+  const tete = (
+    <div className="audit-passage">
+      {titre ? (
+        <h2 id={titreId} className="t-titre-3">
+          {titre}
+        </h2>
+      ) : null}
+      <p className="audit-passage-ligne">
+        <Issue kind={issueDuPassage(run)} />
+        <Cible target={run.target} />
+        <span className="num">{dateTime(run.startedAt)}</span>
+        <span className="num">{duration(run.durationMs)}</span>
+      </p>
+    </div>
+  )
+  const exportBouton = (
+    <Button
+      size="s"
+      icon={<Download aria-hidden="true" />}
+      busy={export_}
+      onClick={() => {
+        setExport(true)
+        void exporter(run).finally(() => setExport(false))
+      }}
+    >
+      Rapport Markdown
+    </Button>
+  )
   return (
-    <section className="carte carte-reflet resultat">
-      <div className="carte-tete">
-        <div>
-          <h2>
-            {title} · <span className="mono">{run.target}</span>
-          </h2>
-          <p className="t3 num">
-            {dateTime(run.startedAt)} · {duration(run.durationMs)}
-          </p>
-        </div>
-        <span className="espace" />
-        <button type="button" className="btn btn-trait btn-s" onClick={() => void exportReport()} disabled={exporting}>
-          {exporting ? <Spinner size={14} /> : <Download size={14} />} Rapport Markdown
-        </button>
+    <div className="audit-resultat-zone">
+      <div className="audit-resultat-tete">
+        {tete}
+        {exportBouton}
       </div>
-      <div className="carte-corps pile">
-        {run.status === 'error' ? <ErrorBlock message={run.error ?? 'Le module a échoué.'} /> : <p className="resultat-resume">{run.summary}</p>}
-        {run.findings.length > 0 ? <SeverityBar counts={counts} /> : null}
-        {sorted.length > 0 ? (
-          <div className="constats">
-            {sorted.map((f) => (
-              <FindingCard key={f.id} finding={f} />
+      {run.status === 'error' ? <ErrorBlock message={run.error ?? 'Le module n’a pas pu aller au bout.'} /> : <p className="audit-resume">{fr(run.summary)}</p>}
+      {run.findings.length > 0 ? (
+        <>
+          <SeverityBar counts={counts} />
+          <div className="audit-constats">
+            {constats.map((f) => (
+              <Constat key={f.id} finding={f} />
             ))}
           </div>
-        ) : null}
-        {run.checks.length > 0 ? <Checks checks={run.checks} /> : null}
-      </div>
-    </section>
+        </>
+      ) : null}
+      {run.checks.length > 0 ? <Verifications checks={run.checks} /> : null}
+    </div>
   )
 }
 
-/** Périmètre autorisé : les seules cibles réseau que les audits et les tests de ports peuvent viser. */
-export function ScopeCard() {
-  const scope = useLoad<{ targets: ScopeTarget[] }>('/api/scope')
+/** Historique de passages (RESP 5.4) : date, module, cible dessous, résultat, durée dessous, actions nommées avec leur objet. */
+export function Historique({
+  runs,
+  titreDuModule,
+  courant,
+  onVoir,
+  onSupprimer,
+  caption,
+}: {
+  runs: readonly AuditSummary[]
+  /** Donné quand l'historique mêle les modules (Rapports) : la colonne « Module » apparaît. */
+  titreDuModule?: (id: string) => string
+  courant?: string
+  onVoir(run: AuditSummary): void
+  onSupprimer(run: AuditSummary): void
+  caption: string
+}) {
+  const exporter = useExport()
+  // « Voir le passage du … » sur la page d'un module. Dans les Rapports, le titre entre comme un nom propre, entre guillemets.
+  const objet = (r: AuditSummary): string => `${titreDuModule ? `« ${titreDuModule(r.module)} » ` : ''}du ${dateTime(r.startedAt)}`
+  const colonnes: Colonne<AuditSummary>[] = [
+    {
+      key: 'date',
+      label: 'Date',
+      render: (r) => (
+        <time className="num audit-date" dateTime={r.startedAt} title={dateTime(r.startedAt)}>
+          {ago(r.startedAt)}
+        </time>
+      ),
+    },
+    ...(titreDuModule
+      ? [
+          {
+            key: 'module',
+            label: 'Module',
+            render: (r: AuditSummary) => (
+              <span className="audit-empile">
+                <span>{titreDuModule(r.module)}</span>
+                <Cible target={r.target} className="audit-second" />
+              </span>
+            ),
+          },
+        ]
+      : [{ key: 'cible', label: 'Cible', render: (r: AuditSummary) => <Cible target={r.target} /> }]),
+    {
+      key: 'resultat',
+      label: 'Résultat',
+      render: (r) => (
+        <span className="audit-empile">
+          <ResultatCourt run={r} />
+          <span className="num audit-second">{duration(r.durationMs)}</span>
+        </span>
+      ),
+    },
+    {
+      key: 'actions',
+      label: 'Actions',
+      align: 'fin',
+      render: (r) => (
+        <span className="audit-actions">
+          <Button size="s" variant="nu" icon={<Eye aria-hidden="true" />} aria-label={`Voir le passage ${objet(r)}`} aria-current={r.id === courant ? 'true' : undefined} onClick={() => onVoir(r)}>
+            Voir
+          </Button>
+          <IconButton size="s" label={`Télécharger le rapport ${objet(r)}`} icon={<Download aria-hidden="true" />} onClick={() => void exporter(r)} />
+          <IconButton size="s" label={`Supprimer le passage ${objet(r)}`} icon={<Trash2 aria-hidden="true" />} onClick={() => onSupprimer(r)} />
+        </span>
+      ),
+    },
+  ]
+  return <Table caption={caption} columns={colonnes} rows={runs} rowKey={(r) => r.id} stack="28" selected={courant ? (r) => r.id === courant : undefined} className="audit-historique" />
+}
+
+/**
+ * Suppression d'un passage, confirmée (DEC 6, UX I1). L'objet d'abord, puis ce qui disparaît et ce qui reste. Le serveur efface
+ * le fichier du passage, le journal garde sa ligne (module, cible, résumé, nombre de constats) : `server/audits/registry.ts`.
+ */
+export function SupprimerUnPassage({ run, titre, onClose, onSupprime }: { run: AuditSummary; titre: string; onClose(): void; onSupprime(id: string): void }) {
   const toast = useToast()
-  const [adding, setAdding] = useState(false)
-  const [removing, setRemoving] = useState<ScopeTarget | null>(null)
-
-  const remove = async (target: ScopeTarget): Promise<void> => {
+  const [busy, setBusy] = useState(false)
+  const supprimer = async (): Promise<void> => {
+    setBusy(true)
     try {
-      await api('DELETE', `/api/scope/${target.id}`)
-      toast('ok', 'Cible retirée', target.host)
-      scope.reload()
+      await api('DELETE', `/api/audits/${run.id}`)
+      toast('ok', 'Passage supprimé', `${titre}, ${dateTime(run.startedAt)}`)
+      onSupprime(run.id)
     } catch (err) {
-      toast('erreur', 'Retrait impossible', errorMessage(err))
+      toast('erreur', 'Suppression impossible', errorMessage(err))
+      setBusy(false)
+      onClose()
     }
-    setRemoving(null)
   }
-
   return (
-    <section className="carte carte-reflet">
-      <div className="carte-tete">
-        <Target size={17} />
-        <div>
-          <h2>Périmètre autorisé</h2>
-          <p className="t3">Les audits réseau refusent toute cible qui n’est pas déclarée ici.</p>
+    <ConfirmDialog title="Supprimer ce passage ?" tone="danger" confirmLabel="Supprimer" confirmIcon={<Trash2 aria-hidden="true" />} busy={busy} onConfirm={() => void supprimer()} onCancel={onClose}>
+      <p className="audit-objet">
+        {titre} sur <Cible target={run.target} enPhrase />, {dateTime(run.startedAt)}.
+      </p>
+      <p>Ses constats et ses vérifications sont effacés du disque. Le journal garde la ligne de ce passage, avec son résumé.</p>
+    </ConfirmDialog>
+  )
+}
+
+/**
+ * Périmètre autorisé : les seules cibles réseau que les audits peuvent viser. 127.0.0.1 toujours, puis les cibles déclarées,
+ * chacune avec sa date d'attestation. Le refus du serveur renvoie ici (« Audits › Périmètre »).
+ */
+export function Perimetre({ titreId }: { titreId: string }) {
+  const scope = useLoad<{ targets: ScopeTarget[] }>('/api/scope')
+  const [ajout, setAjout] = useState(false)
+  const [retrait, setRetrait] = useState<ScopeTarget | null>(null)
+  const cibles = scope.data?.targets ?? []
+  return (
+    <Band
+      labelledBy={titreId}
+      className="audits-perimetre"
+      head={
+        <div className="audits-bande-titre">
+          <h2 id={titreId} className="t-titre-3">
+            Périmètre autorisé
+          </h2>
+          <p className="phrase-note">Hors de cette machine, un audit refuse toute cible qui n’est pas déclarée ici.</p>
         </div>
-        <span className="espace" />
-        <button type="button" className="btn btn-or btn-s" onClick={() => setAdding(true)}>
-          <Plus size={14} /> Déclarer une cible
-        </button>
-      </div>
-      <div className="carte-corps pile">
-        {scope.error ? <ErrorBlock message={scope.error} onRetry={scope.reload} /> : null}
-        <ul className="perimetre">
-          <li>
-            <span className="mono">localhost · 127.0.0.1</span>
-            <span className="t3">cette machine, toujours autorisée</span>
+      }
+      actions={
+        <Button icon={<Plus aria-hidden="true" />} className="audits-declarer" onClick={() => setAjout(true)}>
+          Déclarer une cible
+        </Button>
+      }
+    >
+      {scope.error ? <ErrorBlock message={scope.error} onRetry={scope.reload} /> : null}
+      <ul className="audits-cibles">
+        <li className="audits-cible">
+          <span className="t-donnee">127.0.0.1</span>
+          <span className="audits-cible-note">cette machine, toujours autorisée</span>
+        </li>
+        {cibles.map((t) => (
+          <li key={t.id} className="audits-cible">
+            <span className="t-donnee">
+              {t.includeSubdomains ? '*.' : ''}
+              {t.host}
+            </span>
+            <span className="audits-cible-note">
+              {t.note ? `${t.note}, ` : ''}attestée {ago(t.attestedAt)}
+            </span>
+            <IconButton size="s" className="audits-cible-retirer" label={`Retirer ${t.host} du périmètre`} icon={<Trash2 aria-hidden="true" />} onClick={() => setRetrait(t)} />
           </li>
-          {(scope.data?.targets ?? []).map((t) => (
-            <li key={t.id}>
-              <span className="mono">
-                {t.includeSubdomains ? '*.' : ''}
-                {t.host}
-              </span>
-              <span className="t3">
-                {t.note ? `${t.note} · ` : ''}attestée {ago(t.attestedAt)}
-              </span>
-              <span className="espace" />
-              <button type="button" className="btn btn-nu btn-s btn-carre" onClick={() => setRemoving(t)} aria-label={`Retirer ${t.host} du périmètre`}>
-                <Trash2 size={14} />
-              </button>
-            </li>
-          ))}
-        </ul>
-        {scope.data && scope.data.targets.length === 0 ? <p className="t3">Aucune cible extérieure déclarée : seuls les audits de cette machine sont possibles.</p> : null}
-      </div>
-      {adding ? (
-        <AddTarget
-          onClose={() => setAdding(false)}
-          onAdded={() => {
-            setAdding(false)
+        ))}
+      </ul>
+      {scope.data && cibles.length === 0 ? <p className="phrase-note audits-perimetre-note">Aucune cible extérieure : les audits ne peuvent viser que cette machine.</p> : null}
+      {ajout ? (
+        <DeclarerUneCible
+          onClose={() => setAjout(false)}
+          onAjoutee={() => {
+            setAjout(false)
             scope.reload()
           }}
         />
       ) : null}
-      {removing ? (
-        <Modal
-          title="Retirer cette cible ?"
-          subtitle={<span className="mono">{removing.host}</span>}
-          onClose={() => setRemoving(null)}
-          width={480}
-          footer={
-            <>
-              <button type="button" className="btn btn-trait" onClick={() => setRemoving(null)}>
-                Annuler
-              </button>
-              <button type="button" className="btn btn-danger" onClick={() => void remove(removing)}>
-                Retirer du périmètre
-              </button>
-            </>
-          }
-        >
-          <p className="t2">Les audits et les tests de ports vers cette cible seront refusés. L’historique de ses audits est conservé.</p>
-        </Modal>
+      {retrait ? (
+        <RetirerUneCible
+          cible={retrait}
+          onClose={() => setRetrait(null)}
+          onRetiree={() => {
+            setRetrait(null)
+            scope.reload()
+          }}
+        />
       ) : null}
-    </section>
+    </Band>
   )
 }
 
-function AddTarget({ onClose, onAdded }: { onClose(): void; onAdded(): void }) {
+function RetirerUneCible({ cible, onClose, onRetiree }: { cible: ScopeTarget; onClose(): void; onRetiree(): void }) {
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const retirer = async (): Promise<void> => {
+    setBusy(true)
+    try {
+      await api('DELETE', `/api/scope/${cible.id}`)
+      toast('ok', 'Cible retirée', cible.host)
+      onRetiree()
+    } catch (err) {
+      toast('erreur', 'Retrait impossible', errorMessage(err))
+      setBusy(false)
+      onClose()
+    }
+  }
+  return (
+    <ConfirmDialog title="Retirer cette cible ?" tone="danger" confirmLabel="Retirer du périmètre" confirmIcon={<Trash2 aria-hidden="true" />} busy={busy} onConfirm={() => void retirer()} onCancel={onClose}>
+      <p className="audit-objet">
+        <span className="t-donnee">{cible.host}</span>
+      </p>
+      <p>Les audits vers cette cible seront refusés. L’historique de ses audits est conservé.</p>
+    </ConfirmDialog>
+  )
+}
+
+/**
+ * Déclarer une cible (UX C2 : le champ prend le focus, la croix en dernier). L'avertissement de la loi et l'attestation restent
+ * au-dessus du bouton, « Ajouter au périmètre » reste éteint tant que la case est vide. Dialogue à champ : ancré en haut en étroit.
+ */
+function DeclarerUneCible({ onClose, onAjoutee }: { onClose(): void; onAjoutee(): void }) {
   const toast = useToast()
   const [host, setHost] = useState('')
   const [note, setNote] = useState('')
-  const [sub, setSub] = useState(false)
-  const [attest, setAttest] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
-
+  const [sous, setSous] = useState(false)
+  const [atteste, setAtteste] = useState(false)
+  const [erreur, setErreur] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
   const submit = async (e: FormEvent): Promise<void> => {
     e.preventDefault()
-    if (!attest) return
-    setSaving(true)
-    setError(null)
+    if (!atteste || !host.trim() || busy) return
+    setBusy(true)
+    setErreur(null)
     try {
-      const target = await api<ScopeTarget>('POST', '/api/scope', { host: host.trim().replace(/^https?:\/\//i, '').replace(/[/:].*$/, ''), note, includeSubdomains: sub, attest: true })
-      toast('ok', 'Cible ajoutée au périmètre', target.host)
-      onAdded()
+      const cible = await api<ScopeTarget>('POST', '/api/scope', { host: host.trim().replace(/^https?:\/\//i, '').replace(/[/:].*$/, ''), note, includeSubdomains: sous, attest: true })
+      toast('ok', 'Cible ajoutée au périmètre', cible.host)
+      onAjoutee()
     } catch (err) {
-      setError(errorMessage(err))
-    } finally {
-      setSaving(false)
+      setErreur(errorMessage(err))
+      setBusy(false)
     }
   }
-
   return (
     <Modal
       title="Déclarer une cible"
       subtitle="Un nom d’hôte ou une adresse IP que tu as le droit de tester."
       onClose={onClose}
-      width={540}
       footer={
         <>
-          <button type="button" className="btn btn-trait" onClick={onClose}>
-            Annuler
-          </button>
-          <button type="submit" form="form-cible" className="btn btn-feu" disabled={!attest || !host.trim() || saving}>
-            {saving ? <Spinner /> : null} Ajouter au périmètre
-          </button>
+          <Button type="submit" form="form-cible" variant="feu" icon={<Plus aria-hidden="true" />} busy={busy} disabled={!atteste || !host.trim()}>
+            Ajouter au périmètre
+          </Button>
+          <Button onClick={onClose}>Annuler</Button>
         </>
       }
     >
-      <form id="form-cible" className="pile" onSubmit={(e) => void submit(e)}>
-        <label className="champ">
-          <span>Nom d’hôte ou adresse IP</span>
-          <input className="saisie mono" value={host} onChange={(e) => setHost(e.target.value)} placeholder="exemple.fr" data-autofocus="" autoComplete="off" spellCheck={false} aria-invalid={error ? true : undefined} />
-          <small>Une cible à la fois : ni plage d’adresses, ni masque.</small>
-        </label>
-        <label className="champ">
-          <span>Note (facultatif)</span>
-          <input className="saisie" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Mon site personnel, labo du cours, autorisation du 12/11…" maxLength={200} />
-        </label>
-        <label className="coche">
-          <input type="checkbox" checked={sub} onChange={(e) => setSub(e.target.checked)} />
-          <span>Inclure aussi ses sous-domaines</span>
-        </label>
-        <Callout tone="alerte">Accéder à un système sans autorisation est un délit (article 323-1 du Code pénal). Cette déclaration est écrite au journal.</Callout>
-        <label className="coche">
-          <input type="checkbox" checked={attest} onChange={(e) => setAttest(e.target.checked)} />
-          <span>
-            <b>J’atteste</b> que cette cible m’appartient, ou que j’ai une autorisation écrite de son propriétaire pour la tester.
-          </span>
-        </label>
-        {error ? <ErrorBlock message={error} /> : null}
+      <form id="form-cible" className="audits-declaration" onSubmit={(e) => void submit(e)}>
+        <Field label="Nom d’hôte ou adresse IP" help="Une cible à la fois : ni plage d’adresses, ni masque." error={erreur}>
+          <Input mono value={host} onChange={(e) => setHost(e.target.value)} placeholder="exemple.fr" data-autofocus="" autoComplete="off" spellCheck={false} />
+        </Field>
+        <Field label="Note" optional>
+          <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Mon site personnel, labo du cours, autorisation du 12/11…" maxLength={200} />
+        </Field>
+        <Checkbox label="Inclure aussi ses sous-domaines" checked={sous} onChange={setSous} />
+        <Message issue="a-toi" word="Attention" variant="securite">
+          Accéder à un système sans autorisation est un délit (article 323-1 du Code pénal). Cette déclaration est écrite au journal.
+        </Message>
+        <Checkbox
+          label={
+            <>
+              <span className="audits-atteste">J’atteste</span> que cette cible m’appartient, ou que j’ai une autorisation écrite de son propriétaire pour la tester.
+            </>
+          }
+          checked={atteste}
+          onChange={setAtteste}
+        />
       </form>
     </Modal>
-  )
-}
-
-export function NoRun() {
-  return (
-    <Empty title="Pas encore de résultat">
-      Lance le module pour voir ici ses constats et le détail de chaque vérification.
-    </Empty>
   )
 }

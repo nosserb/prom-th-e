@@ -1,7 +1,7 @@
 /** États partagés de l'interface : connexion au serveur local, activité en cours, état de la plateforme, notifications. */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { PlatformStatus } from '@shared/types.ts'
-import { ApiError, api, connect, errorMessage, statique } from './api.ts'
+import { ApiError, api, connect, errorMessage, executionsEnVol, statique, suivreExecutions } from './api.ts'
 
 // ------------------------------------------------------------------ Connexion
 
@@ -109,6 +109,17 @@ export function useActivite(): boolean {
   return useSyncExternalStore(suivreActivite, enActivite, () => false)
 }
 
+const nombreDActivites = (): number => activites
+/** Nombre d'activités en cours (une exécution du terminal en est une). */
+export function useNombreDActivites(): number {
+  return useSyncExternalStore(suivreActivite, nombreDActivites, () => 0)
+}
+
+/** Nombre d'exécutions en vol depuis cette page (services/api.ts), avant que l'état du serveur ne les compte. */
+export function useExecutionsEnVol(): number {
+  return useSyncExternalStore(suivreExecutions, executionsEnVol, () => 0)
+}
+
 /** Signale une activité tant que `actif` est vrai et que le composant est monté (exécution, réponse du modèle, audit). */
 export function useSignalerActivite(actif: boolean): void {
   useEffect(() => (actif ? commencerActivite() : undefined), [actif])
@@ -191,6 +202,17 @@ export function StatusProvider({ children }: { children: ReactNode }) {
       document.removeEventListener('visibilitychange', onVisible)
     }
   }, [phase, tick, report])
+
+  // Une activité finit (commande terminée ou annulée, réponse du modèle, audit) : l'état est relu tout de suite. Sans cela, le
+  // relevé pris pendant l'exécution laissait « Moteur, 1 en cours » jusqu'à 5 s après la fin. Le serveur a déjà retiré
+  // l'exécution quand le flux se ferme, et une réponse plus ancienne arrivée après est ignorée (alive).
+  useEffect(() => {
+    let avant = activites
+    return suivreActivite(() => {
+      if (activites < avant) setTick((n) => n + 1)
+      avant = activites
+    })
+  }, [])
 
   const refresh = useCallback(() => setTick((n) => n + 1), [])
   const value = useMemo(() => ({ status, error, latencyMs, updatedAt, refresh }), [status, error, latencyMs, updatedAt, refresh])

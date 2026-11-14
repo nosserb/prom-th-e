@@ -1,29 +1,35 @@
-/** Page d'un module d'audit : ce qu'il fait, son formulaire, son exécution et ses résultats. */
-import { ArrowLeft, Crosshair, Eye, ListChecks, Play, Trash2 } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+/**
+ * Page d'un module d'audit (P5) : le lancer, relire son dernier passage, son historique, ce qu'il fait (ARB 3.4, UX 4.5,
+ * RESP 5.3 ligne 5). Un seul DOM, dans l'ordre de lecture en étroit : lancer, résultat et historique, explication. À partir de
+ * 44 rem de page : le résultat à gauche (3/2, puis 2/3 et 1/3 à partir de 56 rem), le lancement et l'explication à droite.
+ * Confirmation (DEC 6) : la cible, ce que le module envoie ou lit, et la liste de ses commandes. Le refus d'une cible hors
+ * périmètre : la raison du serveur sous le bouton, en message « Refusée », et le champ de la cible marqué en erreur.
+ * Début et fin d'un passage annoncés dans une région `status` (UX C17).
+ */
+import { ArrowLeft, Play, Plus } from 'lucide-react'
+import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import type { AuditEvent, AuditRun, AuditSummary, ModuleId, ModuleInfo, ScopeTarget } from '@shared/types.ts'
-import { Callout, Dot, Empty, ErrorBlock, Loading, Modal, PageHead, Ps, Skeleton, useArmement } from '@/components/ui.tsx'
-import { ago, dateTime, duration, fr, plural } from '@/lib/format.ts'
+import { Button, ButtonLink } from '@/components/Button.tsx'
+import { Ps } from '@/components/Code.tsx'
+import { Field, Input } from '@/components/Field.tsx'
+import { Empty, ErrorBlock, Loading, Message } from '@/components/Message.tsx'
+import { ConfirmDialog } from '@/components/Overlay.tsx'
+import { Band, DataList, Fact } from '@/components/Register.tsx'
+import { Ordinal, PageHead } from '@/components/Text.tsx'
+import { MeanderGauge } from '@/components/brand.tsx'
+import { dateTime, fr, plural } from '@/lib/format.ts'
 import { href } from '@/lib/router.ts'
-import { api, apiStream, errorMessage } from '@/services/api.ts'
-import { useConnection, useLoad, useStatus, useToast } from '@/services/stores.tsx'
-import { actionable } from './auditUtils.ts'
-import { RunResult } from './auditViews.tsx'
+import { SEUILS_FENETRE_REM, useAuMoins } from '@/lib/seuils.ts'
+import { api, ApiError, apiStream, errorMessage } from '@/services/api.ts'
+import { commencerActivite, useConnection, useLoad, useStatus, useToast } from '@/services/stores.tsx'
+import { actionable, champsManquants, countBySeverity, nomDuModule, resteACorriger, TYPE_DE_CIBLE, VISE_LE_RESEAU } from './auditUtils.ts'
+import { Cible, Historique, ResultatDAudit, SupprimerUnPassage } from './auditViews.tsx'
+import '@/styles/console/audits.css'
 
 interface Progress {
   label: string
   done: number
   total: number
-}
-
-/** « Lancer » du dialogue de confirmation, armé : une touche maintenue sur le bouton du formulaire ne lance pas l'audit. */
-function LaunchButton({ onLaunch }: { onLaunch(): void }) {
-  const armement = useArmement(onLaunch)
-  return (
-    <button type="button" className="btn btn-feu" data-autofocus="" {...armement}>
-      <Play size={16} /> Lancer
-    </button>
-  )
 }
 
 export default function AuditModulePage({ module }: { module: ModuleId }) {
@@ -39,6 +45,23 @@ export default function AuditModulePage({ module }: { module: ModuleId }) {
   const [progress, setProgress] = useState<Progress | null>(null)
   const [run, setRun] = useState<AuditRun | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [refus, setRefus] = useState<string | null>(null)
+  const [annonce, setAnnonce] = useState('')
+  const [suppression, setSuppression] = useState<AuditSummary | null>(null)
+  // En étroit, la confirmation est une feuille dont le corps défile : la liste des commandes n'y fait pas un bloc dans le bloc (RESP 5.5).
+  const listeEnBloc = useAuMoins(SEUILS_FENETRE_REM.etroit)
+  const ids = { lancer: useId(), resultat: useId(), historique: useId(), explication: useId(), manque: useId(), commandes: useId(), refus: useId() }
+
+  // Fin d'un passage. Pendant qu'il tournait, la jauge a remplacé « Lancer » : le focus, tombé sur la page, revient au bouton.
+  // Un refus s'écrit sous le bouton : on l'amène dans la vue (à 1280 × 600, il naît sous la ligne de flottaison).
+  const boutonLancer = useRef<HTMLButtonElement>(null)
+  const [finDePassage, setFinDePassage] = useState(0)
+  useEffect(() => {
+    if (!finDePassage) return
+    if (!document.activeElement || document.activeElement === document.body) boutonLancer.current?.focus()
+    if (refus) document.getElementById(ids.refus)?.scrollIntoView({ block: 'nearest' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finDePassage])
 
   // À l'ouverture, on montre le dernier passage enregistré.
   const lastId = history.data?.runs[0]?.id
@@ -52,35 +75,61 @@ export default function AuditModulePage({ module }: { module: ModuleId }) {
 
   if (!info) {
     return (
-      <div className="page">
-        <PageHead kicker="Auditer" title="Module d’audit" />
-        {modules.error ? <ErrorBlock message={modules.error} onRetry={modules.reload} /> : <div className="carte carte-pad pile"><Skeleton height={22} width="40%" /><Skeleton height={90} /></div>}
+      <div className="vue">
+        <div className="vue-contenu audit-page">
+          <PageHead title="Module d’audit" />
+          {modules.error ? <ErrorBlock message={modules.error} onRetry={modules.reload} /> : <Loading label="Chargement du module" />}
+        </div>
       </div>
     )
   }
 
+  const reseau = VISE_LE_RESEAU(info.input)
+  const premier = info.fields[0]
   const missing = info.fields.filter((f) => f.required && !(input[f.key] ?? '').trim())
-  const targetLabel = info.input === 'none' ? 'cette machine' : (input[info.fields[0]?.key ?? ''] ?? '').trim()
+  const cible = info.input === 'none' ? 'cette machine' : (input[premier?.key ?? ''] ?? '').trim()
+  const hosts = scope.data?.targets ?? []
+  const puces = reseau ? [info.input === 'url' ? 'http://127.0.0.1' : '127.0.0.1', ...hosts.map((t) => (info.input === 'url' ? `https://${t.host}` : t.host))] : []
 
   const launch = async (): Promise<void> => {
     setConfirming(false)
     setError(null)
-    setRun(null)
+    setRefus(null)
+    // Le passage affiché reste en mémoire : un refus ou un échec le rend, un passage réussi le remplace.
     setProgress({ label: 'Démarrage', done: 0, total: 1 })
+    setAnnonce(`Audit « ${info.title} » lancé sur ${cible}.`)
+    const fin = commencerActivite()
+    let resultat: AuditRun | null = null
+    let echec: string | null = null
     try {
       await apiStream<AuditEvent>('/api/audits/run', { module, input, confirm: true }, (event) => {
         if (event.type === 'progress') setProgress({ label: event.label, done: event.done, total: event.total })
-        else if (event.type === 'result') setRun(event.run)
-        else setError(event.message)
+        else if (event.type === 'result') {
+          resultat = event.run
+          setRun(event.run)
+        } else {
+          echec = event.message
+          setError(event.message)
+        }
       })
     } catch (err) {
       report(err)
-      setError(errorMessage(err))
+      if (err instanceof ApiError && err.code === 'target_out_of_scope') setRefus(err.message)
+      else {
+        echec = errorMessage(err)
+        setError(echec)
+      }
     } finally {
+      fin()
       setProgress(null)
+      setFinDePassage((n) => n + 1)
       history.reload()
       refresh()
     }
+    const r = resultat as AuditRun | null
+    if (r) setAnnonce(r.status === 'error' ? `Audit « ${info.title} » en échec : ${r.error ?? r.summary}` : `Audit « ${info.title} » terminé. ${resteACorriger(actionable(countBySeverity(r.findings)))}.`)
+    else if (echec) setAnnonce(`Audit « ${info.title} » en échec : ${echec}`)
+    else setAnnonce('')
   }
 
   const open = async (id: string): Promise<void> => {
@@ -88,18 +137,7 @@ export default function AuditModulePage({ module }: { module: ModuleId }) {
       setRun(await api<AuditRun>('GET', `/api/audits/${id}`))
       setError(null)
     } catch (err) {
-      toast('erreur', 'Audit illisible', errorMessage(err))
-    }
-  }
-
-  const remove = async (id: string): Promise<void> => {
-    try {
-      await api('DELETE', `/api/audits/${id}`)
-      if (run?.id === id) setRun(null)
-      history.reload()
-      refresh()
-    } catch (err) {
-      toast('erreur', 'Suppression impossible', errorMessage(err))
+      toast('erreur', 'Passage illisible', errorMessage(err))
     }
   }
 
@@ -108,198 +146,228 @@ export default function AuditModulePage({ module }: { module: ModuleId }) {
     if (missing.length === 0 && !progress) setConfirming(true)
   }
 
-  const hosts = scope.data?.targets ?? []
+  const titreDuResultat = run && run.id !== lastId ? `Passage du ${dateTime(run.startedAt)}` : 'Dernier résultat'
+  const runs = history.data?.runs ?? []
 
   return (
-    <div className="page">
-      <PageHead
-        kicker={`Module ${info.letter}`}
-        title={info.title}
-        actions={
-          <a className="btn btn-trait btn-s" href={href({ page: 'audits' })}>
-            <ArrowLeft size={15} /> Tous les modules
-          </a>
-        }
-      >
-        {fr(info.objective)}
-      </PageHead>
-
-      <div className="grille-1-1 module-page">
-        <section className="carte carte-reflet">
-          <div className="carte-corps pile explications">
-            <div>
-              <h3>
-                <Crosshair size={15} /> Objectif
-              </h3>
-              <p className="t2">{fr(info.objective)}</p>
-            </div>
-            <div>
-              <h3>
-                <Eye size={15} /> Périmètre du test
-              </h3>
-              <p className="t2">{fr(info.perimeter)}</p>
-            </div>
-            <div>
-              <h3>
-                <ListChecks size={15} /> Résultats
-              </h3>
-              <p className="t2">{fr(info.results)}</p>
-            </div>
-            {info.commands ? (
-              <details>
-                <summary>Voir les {info.commands.length} commandes exécutées</summary>
-                <div className="pile" style={{ marginTop: 10 }}>
-                  {info.commands.map((c) => (
-                    <Ps key={c} code={c} block />
-                  ))}
-                </div>
-              </details>
-            ) : null}
-          </div>
-        </section>
-
-        <section className="carte carte-reflet">
-          <div className="carte-tete">
-            <Play size={16} />
-            <h2>Lancer le module</h2>
-          </div>
-          <form className="carte-corps pile" onSubmit={onSubmit}>
-            {info.fields.map((f) => (
-              <label key={f.key} className="champ">
-                <span>
-                  {f.label}
-                  {f.required ? '' : ' (facultatif)'}
-                </span>
-                <input
-                  className="saisie mono"
-                  value={input[f.key] ?? ''}
-                  onChange={(e) => setInput((v) => ({ ...v, [f.key]: e.target.value }))}
-                  placeholder={f.placeholder}
-                  autoComplete="off"
-                  spellCheck={false}
-                  disabled={progress !== null}
-                  {...(f.key === 'target' || f.key === 'url' ? { list: 'cibles-autorisees' } : {})}
-                />
-                <small>{fr(f.help)}</small>
-              </label>
-            ))}
-            {info.input === 'target' || info.input === 'url' ? (
-              <>
-                <datalist id="cibles-autorisees">
-                  <option value={info.input === 'url' ? 'http://127.0.0.1' : '127.0.0.1'} />
-                  {hosts.map((t) => (
-                    <option key={t.id} value={info.input === 'url' ? `https://${t.host}` : t.host} />
-                  ))}
-                </datalist>
-                {hosts.length === 0 ? (
-                  <Callout>
-                    Aucune cible extérieure dans ton périmètre : seul <span className="mono">127.0.0.1</span> est accepté. <a href={href({ page: 'audits' })}>Déclarer une cible</a>
-                  </Callout>
-                ) : null}
-              </>
-            ) : null}
-            {info.input === 'none' ? <Callout>Ce module ne demande rien : il lit la configuration de cette machine. Certaines vérifications exigent des droits administrateur et seront marquées « non vérifié » sans eux.</Callout> : null}
-            {progress ? (
-              <div className="pile" role="status">
-                <div className="rangee">
-                  <Loading label={progress.label} />
-                  <span className="espace" />
-                  <span className="t3 num">
-                    {progress.done} / {progress.total}
-                  </span>
-                </div>
-                <div className="barre">
-                  <i style={{ width: `${progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0}%` }} />
-                </div>
-              </div>
-            ) : (
-              <button type="submit" className="btn btn-feu" disabled={missing.length > 0}>
-                <Play size={16} /> Lancer {info.title.toLowerCase()}
-              </button>
-            )}
-            {error ? <ErrorBlock message={error} /> : null}
-          </form>
-        </section>
-      </div>
-
-      {run ? <RunResult run={run} title={info.title} /> : !progress && !history.loading && (history.data?.runs.length ?? 0) === 0 ? <div className="carte"><Empty title="Pas encore de résultat">Lance le module pour voir ici ses constats et le détail de chaque vérification.</Empty></div> : null}
-
-      {history.data && history.data.runs.length > 0 ? (
-        <section className="carte carte-reflet">
-          <div className="carte-tete">
-            <h2>Historique de ce module</h2>
-            <span className="espace" />
-            <span className="t3">{plural(history.data.runs.length, 'passage', 'passages')}</span>
-          </div>
-          <div className="tableau-zone">
-            <table className="tableau">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Cible</th>
-                  <th>Résultat</th>
-                  <th>Durée</th>
-                  <th className="droite">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {history.data.runs.map((r) => {
-                  const issues = actionable(r.counts)
-                  return (
-                    <tr key={r.id} className={r.id === run?.id ? 'ligne-active' : undefined}>
-                      <td className="num" style={{ whiteSpace: 'nowrap' }} title={dateTime(r.startedAt)}>
-                        {ago(r.startedAt)}
-                      </td>
-                      <td className="mono">{r.target}</td>
-                      <td>
-                        <span className="rangee" style={{ gap: 8, flexWrap: 'nowrap' }}>
-                          <Dot state={r.status === 'error' ? 'ko' : issues > 0 ? 'attente' : 'ok'} />
-                          {r.status === 'error' ? 'échec' : issues === 0 ? 'rien à corriger' : plural(issues, 'point', 'points')}
-                        </span>
-                      </td>
-                      <td className="t3 num">{duration(r.durationMs)}</td>
-                      <td className="droite">
-                        <span className="rangee" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap', gap: 4 }}>
-                          <button type="button" className="btn btn-nu btn-s" onClick={() => void open(r.id)}>
-                            Voir
-                          </button>
-                          <button type="button" className="btn btn-nu btn-s btn-carre" onClick={() => void remove(r.id)} aria-label={`Supprimer l’audit du ${dateTime(r.startedAt)}`}>
-                            <Trash2 size={14} />
-                          </button>
-                        </span>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      ) : null}
-
-      {confirming ? (
-        <Modal
-          title={`Lancer « ${info.title} » ?`}
-          subtitle={
-            <>
-              Cible : <span className="mono">{targetLabel}</span>
-            </>
-          }
-          onClose={() => setConfirming(false)}
-          width={560}
-          footer={
-            <>
-              <button type="button" className="btn btn-trait" onClick={() => setConfirming(false)}>
-                Annuler
-              </button>
-              <LaunchButton onLaunch={() => void launch()} />
-            </>
+    <div className="vue">
+      <div className="vue-contenu audit-page">
+        <PageHead
+          title={info.title}
+          actions={
+            <ButtonLink size="s" variant="nu" href={href({ page: 'audits' })} icon={<ArrowLeft aria-hidden="true" />}>
+              Tous les modules
+            </ButtonLink>
           }
         >
-          <p className="t2">{fr(info.perimeter)}</p>
-          {info.input === 'target' || info.input === 'url' ? <Callout tone="alerte">Ce test envoie du trafic vers la cible. Il sera refusé si elle n’est pas dans ton périmètre autorisé.</Callout> : <Callout>Lecture seule : rien n’est modifié sur ta machine.</Callout>}
-        </Modal>
-      ) : null}
+          <Ordinal letter={info.letter} name={nomDuModule(info.letter)} /> {fr(info.objective)}
+        </PageHead>
+        <p className="sr" role="status">
+          {annonce}
+        </p>
+
+        <div className="audit-grille">
+          <Band
+            labelledBy={ids.lancer}
+            className="audit-lancer"
+            head={
+              <h2 id={ids.lancer} className="t-titre-3">
+                Lancer
+              </h2>
+            }
+          >
+            <form className="audit-formulaire" onSubmit={onSubmit}>
+              {info.fields.map((f, i) => (
+                <Fragment key={f.key}>
+                  <Field label={f.label} optional={!f.required} help={fr(f.help)} error={i === 0 && refus ? 'Hors de ton périmètre autorisé.' : undefined}>
+                    <Input
+                      mono
+                      value={input[f.key] ?? ''}
+                      onChange={(e) => {
+                        setInput((v) => ({ ...v, [f.key]: e.target.value }))
+                        if (i === 0) setRefus(null)
+                      }}
+                      placeholder={f.placeholder}
+                      autoComplete="off"
+                      spellCheck={false}
+                      disabled={progress !== null}
+                    />
+                  </Field>
+                  {i === 0 && puces.length > 0 ? (
+                    <div className="audit-puces" role="group" aria-label="Choisir dans le périmètre">
+                      {puces.map((p) => (
+                        <Button
+                          key={p}
+                          size="s"
+                          variant="nu"
+                          className="audit-puce"
+                          aria-pressed={(input[premier?.key ?? ''] ?? '') === p}
+                          disabled={progress !== null}
+                          onClick={() => {
+                            if (!premier) return
+                            setInput((v) => ({ ...v, [premier.key]: p }))
+                            setRefus(null)
+                          }}
+                        >
+                          {p}
+                        </Button>
+                      ))}
+                    </div>
+                  ) : null}
+                </Fragment>
+              ))}
+              {reseau ? (
+                <p className="phrase-note">
+                  Ce module envoie du trafic vers la cible. Le serveur refuse toute cible hors de ton périmètre autorisé
+                  {hosts.length === 0 ? ', qui ne contient que cette machine.' : '.'}
+                </p>
+              ) : null}
+              {info.input === 'none' ? (
+                <p className="phrase-note">Ce module n’a rien à remplir : il lit la configuration de cette machine. Sans les droits administrateur, certaines vérifications sont marquées « Non vérifié ».</p>
+              ) : null}
+              {progress ? (
+                <div className="audit-progression">
+                  <MeanderGauge done={progress.done} total={progress.total} label={progress.label} />
+                  <span className="audit-progression-etape">{progress.label}</span>
+                </div>
+              ) : (
+                <div className="audit-envoi">
+                  <Button ref={boutonLancer} type="submit" variant="feu" icon={<Play aria-hidden="true" />} disabled={missing.length > 0} aria-label={`Lancer le module ${info.title}`} aria-describedby={missing.length > 0 ? ids.manque : undefined}>
+                    Lancer le module
+                  </Button>
+                  {missing.length > 0 ? (
+                    <p id={ids.manque} className="phrase-note">
+                      {champsManquants(missing)}
+                    </p>
+                  ) : null}
+                </div>
+              )}
+              {refus ? (
+                <Message
+                  id={ids.refus}
+                  className="audit-refus"
+                  issue="refusee"
+                  word="Refusée"
+                  role="alert"
+                  fresh
+                  action={
+                    <ButtonLink size="s" href={href({ page: 'audits' })} icon={<Plus aria-hidden="true" />}>
+                      Déclarer une cible
+                    </ButtonLink>
+                  }
+                >
+                  {refus}
+                </Message>
+              ) : null}
+              {error ? <ErrorBlock message={error} /> : null}
+            </form>
+          </Band>
+
+          <div className="audit-principal">
+            <Band labelledBy={ids.resultat} className="audit-dernier">
+              {run && !progress ? (
+                <ResultatDAudit run={run} titre={titreDuResultat} titreId={ids.resultat} />
+              ) : (
+                <>
+                  <h2 id={ids.resultat} className="t-titre-3">
+                    Dernier résultat
+                  </h2>
+                  {progress ? <p className="phrase-note">Le résultat s’affiche ici à la fin du passage.</p> : history.loading && !history.data ? <Loading label="Chargement du dernier passage" /> : runs.length === 0 ? <Empty>Pas encore de résultat. Lance le module pour voir ici ses constats et le détail de chaque vérification.</Empty> : null}
+                </>
+              )}
+            </Band>
+
+            {runs.length > 0 ? (
+              <Band
+                labelledBy={ids.historique}
+                className="audit-historique-bande"
+                head={
+                  <h2 id={ids.historique} className="t-titre-3">
+                    Historique de ce module <span className="audit-compte">{plural(runs.length, 'passage', 'passages')}</span>
+                  </h2>
+                }
+              >
+                <Historique caption={`Historique du module ${info.title}`} runs={runs} courant={progress ? undefined : run?.id} onVoir={(r) => void open(r.id)} onSupprimer={setSuppression} />
+              </Band>
+            ) : null}
+          </div>
+
+          <Band
+            labelledBy={ids.explication}
+            className="audit-explication"
+            head={
+              <h2 id={ids.explication} className="t-titre-3">
+                Ce que fait ce module
+              </h2>
+            }
+          >
+            <DataList layout="pile">
+              <Fact label="Cible">{TYPE_DE_CIBLE[info.input]}</Fact>
+              <Fact label="Périmètre du test">{fr(info.perimeter)}</Fact>
+              <Fact label="Résultats">{fr(info.results)}</Fact>
+            </DataList>
+            {info.commands ? (
+              <details className="audit-details">
+                <summary>Voir les {info.commands.length} commandes du module</summary>
+                <ol className="audit-commandes-liste">
+                  {info.commands.map((c) => (
+                    <li key={c}>
+                      <Ps code={c} as="bloc" />
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            ) : null}
+          </Band>
+        </div>
+
+        {confirming ? (
+          <ConfirmDialog
+            title={`Lancer « ${info.title} » ?`}
+            confirmLabel="Lancer"
+            confirmIcon={<Play aria-hidden="true" />}
+            initialFocus={reseau ? 'cancel' : 'confirm'}
+            size="l"
+            onConfirm={() => void launch()}
+            onCancel={() => setConfirming(false)}
+          >
+            <p className="audit-objet">
+              Cible : <Cible target={cible} />
+            </p>
+            <p>{fr(info.perimeter)}</p>
+            {info.commands ? (
+              <div className="audit-commandes">
+                <p id={ids.commandes} className="audit-commandes-titre">
+                  Le module exécute {plural(info.commands.length, 'commande', 'commandes')}, dans cet ordre :
+                </p>
+                <div className="audit-commandes-defile" data-bloc={listeEnBloc ? '' : undefined} {...(listeEnBloc ? { role: 'region', tabIndex: 0, 'aria-labelledby': ids.commandes } : {})}>
+                  <ol className="audit-commandes-liste" aria-labelledby={ids.commandes}>
+                    {info.commands.map((c) => (
+                      <li key={c}>
+                        <Ps code={c} as="bloc" />
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              </div>
+            ) : null}
+            {reseau ? <p>Le serveur refuse toute cible hors de ton périmètre autorisé.</p> : <p>Lecture seule : rien n’est modifié sur ta machine.</p>}
+          </ConfirmDialog>
+        ) : null}
+        {suppression ? (
+          <SupprimerUnPassage
+            run={suppression}
+            titre={info.title}
+            onClose={() => setSuppression(null)}
+            onSupprime={(id) => {
+              setSuppression(null)
+              if (run?.id === id) setRun(null)
+              history.reload()
+              refresh()
+            }}
+          />
+        ) : null}
+      </div>
     </div>
   )
 }

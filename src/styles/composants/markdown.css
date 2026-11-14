@@ -1,0 +1,86 @@
+/*
+ * Réponse du modèle rendue par lib/markdown.tsx (P4) : paragraphes, listes, gras, code en ligne, blocs de code, liens.
+ * Aucun objet ici : la réponse est du texte dans le fil, sans boîte. Un bloc PowerShell est le bloc de code de Ps (code.css),
+ * un bloc d'un autre langage a la même boîte, sans couleur. Un titre du modèle est une ligne en 600, pas un titre de la page :
+ * la réponse ne change pas le plan de la page.
+ * Le curseur (data-curseur, MVT 19) : un pavé ambre plein à la fin du dernier texte tant que la réponse s'écrit, sans
+ * clignotement. La page le retire à la fin.
+ * Importée par markdown.tsx, dans la couche composants : la démo de la présentation (P8) et le Cerveau la reçoivent avec le
+ * composant. Une page l'ajuste par ses variables, pas par ses sélecteurs.
+ * Variables lues (valeur par défaut) :
+ *   --md-ecart (--esp-3) entre deux blocs, --md-ecart-liste (--esp-1) entre deux éléments d'une liste,
+ *   --md-retrait (--esp-5) retrait d'une liste, --md-puce (--texte-2) puce et numéro,
+ *   --md-fort (--texte) texte en gras, --md-code (--texte) code en ligne, --md-lien (--or) lien.
+ */
+@layer composants {
+  .markdown {
+    display: grid;
+    gap: var(--md-ecart, var(--esp-3));
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .markdown > * {
+    min-inline-size: 0;
+    margin: 0;
+  }
+  .markdown-titre {
+    color: var(--md-fort, var(--texte));
+    font-weight: var(--graisse-forte);
+  }
+  .markdown :is(ul, ol) {
+    display: grid;
+    gap: var(--md-ecart-liste, var(--esp-1));
+    padding-inline-start: var(--md-retrait, var(--esp-5));
+  }
+  .markdown li::marker {
+    color: var(--md-puce, var(--texte-2));
+  }
+  .markdown strong {
+    color: var(--md-fort, var(--texte));
+    font-weight: var(--graisse-forte);
+  }
+  /* Code en ligne : le littéral en mono, sans boîte (ARB V2, critère 19). Les règles de l'héritage sur l'élément sont remises à plat. */
+  .markdown :is(p, li) code {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--md-code, var(--texte));
+    font: var(--t-code);
+    font-variant-ligatures: none;
+    overflow-wrap: anywhere;
+  }
+  /* Lien dans une phrase : souligné (critère 31). */
+  .markdown a {
+    color: var(--md-lien, var(--or));
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .markdown a:hover {
+    color: var(--texte);
+  }
+  /* Bloc d'un langage autre que PowerShell : la boîte du bloc de code, le texte tel quel. */
+  .markdown-brut {
+    padding: var(--esp-3) var(--esp-4);
+    border: 1px solid var(--trait-2);
+    border-radius: var(--r-controle);
+    background: var(--creux);
+    color: var(--texte);
+    font: var(--t-code);
+    font-variant-ligatures: none;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  /* Curseur de fin de réponse : après le dernier texte, dans sa ligne. Dans une liste, après son dernier élément. */
+  .markdown[data-curseur] > :last-child:not(ul, ol)::after,
+  .markdown[data-curseur] > :is(ul, ol):last-child > li:last-child::after {
+    content: '';
+    display: inline-block;
+    inline-size: 0.55em;
+    block-size: 1.1em;
+    margin-inline-start: 2px;
+    background: var(--ambre);
+    vertical-align: text-bottom;
+  }
+}

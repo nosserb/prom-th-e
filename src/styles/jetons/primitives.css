@@ -52,6 +52,20 @@
   --p-code-mot: #ff9d5c;
   --p-code-type: #d9b36a;
 
+  /* TUI (promethee/theme.py, CD : C-jetons-tui), lues seulement par semantiques.css, sous le cadre de la TUI. L'orange, le gris
+     et le rouge de la TUI n'ont pas de primitive : ce sont --marque-ambre, --p-pierre-7 et --p-rouge, à l'œil près. */
+  --p-tui-vert: #58b97a;
+  --p-tui-jaune: #f2c230;
+  --p-tui-vert-vif: #5fd787;
+  --p-tui-rose: #ff5fd7;
+  --p-tui-bleu: #5fafff;
+  --p-tui-cyan: #5fd7d7;
+  --p-tui-violet: #af87ff;
+  --p-tui-moins-fond: #5f1f1f;
+  --p-tui-moins: #ffd7d7;
+  --p-tui-plus-fond: #1f4f1f;
+  --p-tui-plus: #d7ffd7;
+
   /* Valeurs d'avant la refonte sans équivalent, lues seulement par alias.css. Elles partent avec la dernière page héritée. */
   --p-ancien-panneau-2: #181410;
   --p-ancien-panneau-3: #201a14;

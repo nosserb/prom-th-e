@@ -1,6 +1,6 @@
 /**
  * Hooks de mouvement de la présentation (B-plan 1.7) et horloge du feu (MVT 5), avec minuterie simulée.
- * jsdom n'a pas d'IntersectionObserver : un faux, piloté à la main, le remplace quand le test en a besoin.
+ * jsdom n'a pas d'IntersectionObserver : un faux, piloté à la main (fauxObservateur.ts), le remplace quand le test en a besoin.
  */
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useRef } from 'react'
@@ -9,6 +9,7 @@ import { abonnerAuFeu, feuEnMarche, useFeu } from '@/lib/feu.ts'
 import { ALLUMAGE, INSCRIPTION, LIMITE_HERO, PAS_FEU, TENUE } from '@/lib/mouvement.ts'
 import { oublierLesEntrees, useEntree } from '@/lib/useEntree.ts'
 import { useSequence } from '@/lib/useSequence.ts'
+import { avecObservateur, mouvementReduit, observateurs, voir } from './fauxObservateur.ts'
 
 /** Le programme de types de l'interface n'a pas les types de Node : fs par le module intégré (comme garde.test.tsx). */
 interface Fs {
@@ -18,64 +19,6 @@ interface Fs {
 const fs = (globalThis as unknown as { process: { getBuiltinModule(id: 'node:fs'): Fs } }).process.getBuiltinModule('node:fs')
 const here = import.meta.url
 const STYLES = new URL('../../src/styles/', here)
-
-// ------------------------------------------------------------------ Faux IntersectionObserver
-
-interface Faux {
-  cible: Element | null
-  rappel: IntersectionObserverCallback
-  coupe: boolean
-}
-let observateurs: Faux[] = []
-
-class FauxObservateur {
-  private faux: Faux
-  constructor(rappel: IntersectionObserverCallback) {
-    this.faux = { cible: null, rappel, coupe: false }
-    observateurs.push(this.faux)
-  }
-  observe(el: Element): void {
-    this.faux.cible = el
-  }
-  disconnect(): void {
-    this.faux.coupe = true
-  }
-  unobserve(): void {}
-  takeRecords(): IntersectionObserverEntry[] {
-    return []
-  }
-}
-
-/** Fait répondre les observateurs actifs : part visible, hauteur de l'élément et de la fenêtre. */
-function voir(part: number, haut = 400, fenetre = 800): void {
-  act(() => {
-    for (const o of observateurs.filter((x) => !x.coupe && x.cible)) {
-      const visible = Math.min(haut, part * haut)
-      const entree = {
-        isIntersecting: part > 0,
-        intersectionRatio: part,
-        boundingClientRect: { height: haut } as DOMRectReadOnly,
-        intersectionRect: { height: visible } as DOMRectReadOnly,
-        rootBounds: { height: fenetre } as DOMRectReadOnly,
-        target: o.cible,
-        time: 0,
-      } as unknown as IntersectionObserverEntry
-      o.rappel([entree], {} as IntersectionObserver)
-    }
-  })
-}
-
-const avecObservateur = (): void => {
-  observateurs = []
-  vi.stubGlobal('IntersectionObserver', FauxObservateur)
-}
-
-const mouvementReduit = (oui: boolean): void => {
-  vi.spyOn(window, 'matchMedia').mockImplementation(
-    (query: string) =>
-      ({ matches: oui && query.includes('reduce'), media: query, onchange: null, addEventListener: () => undefined, removeEventListener: () => undefined, addListener: () => undefined, removeListener: () => undefined, dispatchEvent: () => false }) as MediaQueryList,
-  )
-}
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -89,9 +32,10 @@ describe('lib/mouvement', () => {
     const css = fs.readFileSync(new URL('jetons/mouvement.css', STYLES), 'utf8')
     expect(css).toContain(`--pas-feu: ${PAS_FEU}ms;`)
     expect(css).toContain(`--allumage: ${ALLUMAGE}ms;`)
-    for (const d of [INSCRIPTION, ALLUMAGE]) expect(d % PAS_FEU).toBe(0)
-    // La tenue de 1,6 s (MVP 1) n'est pas un multiple de 120 : écart signalé au Motion et au CD (note C-F4).
-    expect(TENUE).toBe(1600)
+    for (const d of [INSCRIPTION, ALLUMAGE, TENUE]) expect(d % PAS_FEU).toBe(0)
+    // La tenue : 14 pas, 1 680 ms (décision du Motion, l'écart de 1 600 ms signalé dans la note C-F4 est fermé).
+    expect(TENUE).toBe(1680)
+    expect(TENUE / PAS_FEU).toBe(14)
     expect(INSCRIPTION + ALLUMAGE).toBeLessThanOrEqual(LIMITE_HERO)
   })
 })
@@ -120,12 +64,12 @@ describe('useEntree', () => {
     expect(screen.getByTestId('cadre')).toHaveTextContent('attente')
     voir(0.6)
     expect(screen.getByTestId('cadre')).toHaveTextContent('entrée')
-    expect(observateurs.every((o) => o.coupe)).toBe(true)
+    expect(observateurs().every((o) => o.coupe)).toBe(true)
     // Retour de la console : la même clé ne se déclenche plus, aucun observateur n'est posé.
     unmount()
-    observateurs = []
+    avecObservateur()
     render(<Entree cle="beta" />)
-    expect(observateurs).toHaveLength(0)
+    expect(observateurs()).toHaveLength(0)
     voir(1)
     expect(screen.getByTestId('cadre')).toHaveTextContent('attente')
   })
@@ -146,7 +90,7 @@ describe('useEntree', () => {
     avecObservateur()
     mouvementReduit(true)
     render(<Entree cle="reduit" />)
-    expect(observateurs).toHaveLength(0)
+    expect(observateurs()).toHaveLength(0)
   })
 })
 

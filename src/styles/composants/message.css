@@ -3,12 +3,15 @@
  * du système (carré d'issue, bouclier du refus, icône d'un niveau), un mot de tête en 500 suivi d'un point, puis la phrase, sur
  * une ligne quand elle tient. Le mot d'un niveau garde sa couleur (« Sensible. » en ambre), les autres sont en --texte. Aucun
  * fond au repos, aucune icône ronde. data-frais : la marque d'arrivée, le ton à 16 % qui retombe en 400 ms (absente sous
- * prefers-reduced-motion). Attributs lus : data-ton (le ton de retombe), data-niveau, data-frais.
+ * prefers-reduced-motion). Seuls les deux messages de sécurité changent ces règles (variante securite) : le refus, mot de tête en
+ * --danger 600 et filet de tête en --danger, et l'avertissement de la loi, filet de tête en --ambre.
+ * Attributs lus : data-ton (le ton de retombe et du filet de sécurité), data-niveau, data-issue, data-variante, data-frais.
+ * L'action (CD, revue de F4) : sur la ligne de base de la phrase, à droite. Sous 28 rem de conteneur, sous la phrase, dans la
+ * colonne du texte. Le message est son propre conteneur : il se pose toujours en bloc, sur la largeur que sa zone lui donne
+ * (jamais dans une piste ou une boîte qui prend la largeur de son contenu, que l'endiguement réduirait à zéro).
  */
 .message {
-  display: grid;
-  grid-template-columns: var(--esp-5) minmax(0, 1fr) auto;
-  align-items: start;
+  container-type: inline-size;
   padding-block: var(--esp-2);
   border-block-start: 1px solid var(--trait);
   font: var(--t-interface);
@@ -17,12 +20,21 @@
 .message[data-frais] {
   animation: retombe var(--duree-4) linear;
 }
-/* La marge : la marque centrée sur la première ligne. */
+.message-ligne {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: first baseline;
+  column-gap: var(--esp-3);
+}
+/* La marge : 24 px en retrait suspendu, la marque centrée sur la première ligne. Elle est dans la phrase : quand l'alignement
+   sur la ligne de base fait descendre la phrase, la marque descend avec elle. */
 .message-marge {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  inline-size: var(--esp-5);
   block-size: 1lh;
+  vertical-align: top;
 }
 .message-icone {
   flex: none;
@@ -36,7 +48,14 @@
 .message-texte {
   margin: 0;
   min-inline-size: 0;
+  padding-inline-start: var(--esp-5);
+  text-indent: calc(var(--esp-5) * -1);
   text-wrap: pretty;
+}
+/* Le retrait suspendu s'hérite : une boîte en ligne-bloc de la phrase (un mot de commande, coupé en blocs par Code.tsx) le
+   reprendrait, et son texte partirait 24 px à gauche, sur le mot de tête. */
+.message-texte * {
+  text-indent: 0;
 }
 .message-mot {
   font-weight: var(--graisse-moyenne);
@@ -56,7 +75,25 @@
 .message:is([data-niveau='destructive'], [data-niveau='forbidden']) .message-mot {
   font-weight: var(--graisse-forte);
 }
-.message-action {
-  align-self: center;
-  margin-inline-start: var(--esp-3);
+/* Les deux messages de sécurité (CD, arbitrage de P3 et P7 point 1, arbitrage de P5 §2) : le refus de la politique et
+   l'avertissement de la loi. Leur filet de tête prend le ton de leur marque, --danger pour le refus (data-ton danger), --ambre
+   pour la loi (data-ton attention). Message pose data-variante='securite' sur tout refus, et sur l'avertissement de la loi, qui
+   la demande. Tous les autres messages gardent le filet --trait. */
+.message[data-variante='securite'] {
+  border-block-start-color: var(--ton-trait);
+}
+/* Le mot du refus (critère 24 réécrit) : « Refusée » est le verdict de la politique, il prend la couleur et la graisse des niveaux
+   qu'elle refuse. Seul le refus porte ce signe : les autres issues, et « Attention. » de la loi, gardent leur mot en --texte 500. */
+.message[data-issue='refusee'] .message-mot {
+  color: var(--danger);
+  font-weight: var(--graisse-forte);
+}
+@container (width < 28rem) {
+  .message-ligne {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--esp-2);
+  }
+  .message-action {
+    padding-inline-start: var(--esp-5);
+  }
 }

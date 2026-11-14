@@ -3,8 +3,12 @@
  * (après sa sortie) et inert, posé par le composant. Ouvert : glissement en --mvt-entree, sortie en --mvt-sortie.
  * Le volet garde son ombre pendant toute sa sortie (CD, décision 20) : fermé, il est caché, son ombre avec (critère 9).
  * Sous 37,5 rem, le calque prend 100vw : il reste dans l'écran même si la page déborde (RESP R4). Volet bas : sa marge basse
- * tient compte de la zone sûre de l'écran, comme le pied d'une feuille (RESP R13).
- * Attributs lus : data-ouvert (sur .volet-calque), data-cote, data-cache.
+ * tient compte de la zone sûre de l'écran, comme le pied d'une feuille (RESP R13). Sa hauteur va jusqu'à 100dvh - 3rem
+ * (--esp-7) : budget relevé par P3 et accepté par le CD à la place des 70dvh de RESP 5.2 (B-decisions §17).
+ * Un volet est un calque : tant qu'il est ouvert, la pile des notifications se replie en une ligne de compte en haut de la
+ * fenêtre (notification.css). Son panneau lui laisse --reserve-notifications : un volet latéral commence sous la ligne, un volet
+ * bas s'arrête sous elle. Rien ne couvre sa navigation ni son contenu (recette de P1, §2).
+ * Attributs lus : data-ouvert et data-instant (sur .volet-calque), data-cote, data-cache.
  */
 .volet-calque {
   position: fixed;
@@ -47,14 +51,14 @@
   transition: translate var(--mvt-sortie);
 }
 .volet[data-cote='gauche'] {
-  inset-block: 0;
+  inset-block: var(--reserve-notifications, 0px) 0;
   inset-inline-start: 0;
   inline-size: min(20rem, 100% - var(--esp-7));
   border-inline-end-width: 1px;
   translate: -100% 0;
 }
 .volet[data-cote='droite'] {
-  inset-block: 0;
+  inset-block: var(--reserve-notifications, 0px) 0;
   inset-inline-end: 0;
   inline-size: min(22.5rem, 100% - var(--esp-7));
   border-inline-start-width: 1px;
@@ -63,7 +67,7 @@
 .volet[data-cote='bas'] {
   inset-inline: 0;
   inset-block-end: 0;
-  max-block-size: calc(100dvh - var(--esp-7));
+  max-block-size: calc(100dvh - max(var(--esp-7), var(--reserve-notifications, 0px)));
   border-block-start-width: 1px;
   border-radius: var(--r-flottant) var(--r-flottant) 0 0;
   translate: 0 100%;
@@ -71,6 +75,11 @@
 .volet-calque[data-ouvert] .volet {
   translate: 0 0;
   transition: translate var(--mvt-entree);
+}
+/* Fermé après un choix dans le menu (MVT 10) : la page change dessous, le tiroir, son voile et son ombre partent d'un coup. */
+.volet-calque[data-instant],
+.volet-calque[data-instant] :is(.volet, .volet-voile) {
+  transition: none;
 }
 /* Anneau rentré (CD, décision 18), forcé pareil dans l'atelier. */
 .volet:is(:focus-visible, [data-force~='focus']) {

@@ -1,7 +1,9 @@
 /*
- * Motifs hors du logo (ARB 2.6). La flamme, la frise et le logo gardent leurs couleurs dans brand.tsx (critère 18).
+ * Motifs (ARB 2.6). La flamme, la frise et le logo gardent leurs couleurs dans brand.tsx (critère 18).
  * Jauge de méandre : la frise rognée à une clé par vérification. Clés faites en or, à faire en --trait-2 (CD, décision 6).
  * Taille en cellules (--cellule, décision 9) : 6 de haut, 8 par clé. --cles (posée par le composant) : le nombre de clés.
+ * Entrée du logo (CD, arbitrage de P3 et P7) : un mouvement de la primitive, choisi par sa propriété `entrance`, jamais éteint
+ * depuis la page. Attribut lu : data-entree. Variable : --logo-retard (posée par le composant, négative pour reprendre).
  */
 .jauge-meandre {
   display: inline-flex;
@@ -21,4 +23,55 @@
 }
 .jauge-meandre-reste {
   fill: var(--trait-2);
+}
+
+/* Par défaut, le logo est là, gravé, sans mouvement : le volet continu d'origine (grave, 1,5 s, dans l'héritage) est retiré
+   (ARB 2.6 « ni volet continu », MVT 1). */
+.logo-entree {
+  animation: none;
+}
+/* Inscription du hero (MVT 5), la seule exception hors de l'échelle du mouvement : le nom en 9 pas de 120 ms, calés sur le bord
+   droit des lettres (cellules 7 à 89 d'un nom de 89), la frise et la ligne grecque au dixième pas. Le groupe gravé commence à
+   la cellule 21 et finit à 110 : le bord droit du rognage est compté depuis là, en unités du dessin. Le bas rogne tout ce qui
+   est sous la ligne 12,5 (frise, grec). Écrite par le Visuel dans hero.css, reprise telle quelle. */
+@media (prefers-reduced-motion: no-preference) {
+  .logo-entree[data-entree='inscription'] {
+    animation-name: logo-inscription;
+    animation-duration: calc(var(--pas-feu) * 10);
+    animation-timing-function: step-end;
+    animation-delay: var(--logo-retard, 0ms);
+    animation-fill-mode: backwards;
+  }
+}
+@keyframes logo-inscription {
+  0% {
+    clip-path: inset(-1px 89px 9.5px -1px);
+  }
+  10% {
+    clip-path: inset(-1px 82px 9.5px -1px);
+  }
+  20% {
+    clip-path: inset(-1px 72px 9.5px -1px);
+  }
+  30% {
+    clip-path: inset(-1px 62px 9.5px -1px);
+  }
+  40% {
+    clip-path: inset(-1px 51px 9.5px -1px);
+  }
+  50% {
+    clip-path: inset(-1px 41px 9.5px -1px);
+  }
+  60% {
+    clip-path: inset(-1px 31px 9.5px -1px);
+  }
+  70% {
+    clip-path: inset(-1px 20px 9.5px -1px);
+  }
+  80% {
+    clip-path: inset(-1px 10px 9.5px -1px);
+  }
+  90% {
+    clip-path: inset(-1px 0 9.5px -1px);
+  }
 }

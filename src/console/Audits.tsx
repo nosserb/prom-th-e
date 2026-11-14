@@ -1,56 +1,94 @@
-/** Audits : le périmètre autorisé, puis les huit modules. */
+/**
+ * Audits (P5) : le périmètre autorisé, puis les huit modules en liste, de α à θ (ARB 3.4 et T36, UX 4.4, RESP 5.3).
+ * Chaque ligne est un lien entier : son nom est le titre du module, l'ordinal, la cible, l'objectif et le dernier passage sont
+ * sa description (UX A10). 64 px sur une ligne à partir de 44 rem de page, deux lignes de 28 à 44 rem, trois en dessous.
+ */
 import { ArrowRight } from 'lucide-react'
+import { useId } from 'react'
 import type { ModuleInfo } from '@shared/types.ts'
-import { Dot, ErrorBlock, PageHead, Skeleton, glow } from '@/components/ui.tsx'
-import { ago, fr, plural } from '@/lib/format.ts'
+import { ButtonLink } from '@/components/Button.tsx'
+import { ErrorBlock, Loading } from '@/components/Message.tsx'
+import { Band } from '@/components/Register.tsx'
+import { Ordinal, PageHead } from '@/components/Text.tsx'
+import { ago, fr } from '@/lib/format.ts'
 import { href } from '@/lib/router.ts'
 import { useLoad, useStatus } from '@/services/stores.tsx'
-import { actionable } from './auditUtils.ts'
-import { ScopeCard } from './auditViews.tsx'
-
-const INPUT_LABEL = { target: 'cible réseau', url: 'site web', path: 'fichier local', none: 'cette machine' } as const
+import { actionable, bilan, nomDuModule, TYPE_DE_CIBLE } from './auditUtils.ts'
+import { Perimetre, ResultatCourt } from './auditViews.tsx'
+import '@/styles/console/audits.css'
 
 export default function AuditsPage() {
   const modules = useLoad<{ modules: ModuleInfo[] }>('/api/audits/modules')
   const { status } = useStatus()
+  const perimetre = useId()
+  const liste = useId()
+  const derniers = status?.audits ?? []
+  const lances = derniers.filter((a) => a.last).length
+  const aCorriger = derniers.reduce((n, a) => n + (a.last && a.last.status === 'done' ? actionable(a.last.counts) : 0), 0)
+  const total = modules.data?.modules.length ?? 8
 
   return (
-    <div className="page">
-      <PageHead kicker="Auditer" title="Audits de sécurité" actions={<a className="btn btn-trait btn-s" href={href({ page: 'reports' })}>Rapports et historique <ArrowRight size={15} /></a>}>
-        {fr('Huit modules, chacun avec un objectif, un périmètre et des résultats expliqués. Les tests ne visent que tes systèmes, ou ceux pour lesquels tu as une autorisation.')}
-      </PageHead>
+    <div className="vue">
+      <div className="vue-contenu audits-page">
+        <PageHead
+          title="Audits de sécurité"
+          actions={
+            <ButtonLink size="s" href={href({ page: 'reports' })} iconEnd={<ArrowRight aria-hidden="true" />}>
+              Rapports et historique
+            </ButtonLink>
+          }
+        >
+          {status ? bilan(lances, total, aCorriger, 'modules') : fr('Chaque module vise cette machine ou une cible de ton périmètre autorisé.')}
+        </PageHead>
 
-      <ScopeCard />
+        <Perimetre titreId={perimetre} />
 
-      {modules.error ? <ErrorBlock message={modules.error} onRetry={modules.reload} /> : null}
-      <div className="modules">
-        {modules.loading && !modules.data
-          ? [0, 1, 2, 3].map((i) => (
-              <div key={i} className="carte carte-pad pile">
-                <Skeleton height={22} width="55%" />
-                <Skeleton height={54} />
-              </div>
-            ))
-          : (modules.data?.modules ?? []).map((m, i) => {
-              const last = status?.audits.find((a) => a.module === m.id)?.last ?? null
-              const issues = last ? actionable(last.counts) : 0
+        <Band
+          labelledBy={liste}
+          head={
+            <h2 id={liste} className="t-titre-3">
+              Modules
+            </h2>
+          }
+        >
+          {modules.error ? <ErrorBlock message={modules.error} onRetry={modules.reload} /> : null}
+          {modules.loading && !modules.data ? <Loading label="Chargement des modules" /> : null}
+          <ol className="audits-liste">
+            {(modules.data?.modules ?? []).map((m) => {
+              const last = derniers.find((a) => a.module === m.id)?.last ?? null
+              const id = `module-${m.id}`
               return (
-                <a key={m.id} className="carte carte-reflet carte-survol lueur module monte" style={{ '--i': i } as React.CSSProperties} href={href({ page: 'audit', module: m.id })} onPointerMove={glow}>
-                  <span className="module-lettre" aria-hidden="true">
-                    {m.letter}
-                  </span>
-                  <span className="badge">{INPUT_LABEL[m.input]}</span>
-                  <h2>{m.title}</h2>
-                  <p className="t2">{m.objective}</p>
-                  <span className="module-etat">
-                    <Dot state={!last ? 'neutre' : last.status === 'error' ? 'ko' : issues > 0 ? 'attente' : 'ok'} />
-                    {!last ? 'Jamais lancé' : last.status === 'error' ? `Échec ${ago(last.startedAt)}` : `${issues === 0 ? 'Rien à corriger' : plural(issues, 'point à corriger', 'points à corriger')} · ${ago(last.startedAt)}`}
-                    <span className="espace" />
-                    <ArrowRight size={16} />
-                  </span>
-                </a>
+                <li key={m.id}>
+                  <a className="audits-module" href={href({ page: 'audit', module: m.id })} aria-labelledby={`${id}-titre`} aria-describedby={`${id}-ordinal ${id}-type ${id}-etat ${id}-objectif`}>
+                    <span id={`${id}-ordinal`} className="audits-module-ordinal">
+                      <Ordinal letter={m.letter} name={nomDuModule(m.letter)} />
+                    </span>
+                    <span id={`${id}-titre`} className="audits-module-titre">
+                      {m.title}
+                    </span>
+                    <span id={`${id}-type`} className="audits-module-type">
+                      {TYPE_DE_CIBLE[m.input]}
+                    </span>
+                    <span id={`${id}-objectif`} className="audits-module-objectif">
+                      {fr(m.objective)}
+                    </span>
+                    <span id={`${id}-etat`} className="audits-module-etat">
+                      {last ? (
+                        <>
+                          <ResultatCourt run={last} />
+                          <span className="audits-module-date">{ago(last.startedAt)}</span>
+                        </>
+                      ) : (
+                        <span className="audits-module-jamais">Jamais lancé</span>
+                      )}
+                    </span>
+                    <ArrowRight className="audits-module-fleche" aria-hidden="true" />
+                  </a>
+                </li>
               )
             })}
+          </ol>
+        </Band>
       </div>
     </div>
   )

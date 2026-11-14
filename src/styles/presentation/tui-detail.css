@@ -1,0 +1,188 @@
+/*
+ * Présentation, η et θ : la TUI en détail (P8 ; MVP 2 η et θ ; critère 18 ; RESP 6). Importée par TuiDetail.tsx,
+ * ModeSwitcher.tsx et CommandPalette.tsx, avec tui.css.
+ * η : les modes en segments (contrôles de la page, sans couleur), le cadre de la zone de saisie (invite et ligne d'aide aux
+ * couleurs du mode, dans le cadre), le texte du mode (les cinq dans la même case : la plus haute fixe la hauteur), puis les
+ * raccourcis. Deux colonnes à partir de 56 rem de conteneur.
+ * θ : les cinq outils en filets, sans liseré ni clé colorée (deux colonnes à partir de 44 rem), puis la palette : « Essaie »
+ * et ses trois alias, le champ (16 px en étroit et au doigt, 44 px de haut), la liste qui défile dans sa hauteur.
+ * Aucune animation. Écrite de l'étroit vers le large. Attributs lus : data-etat (texte du mode : montre), aria-selected.
+ */
+@layer pages {
+  /* η */
+  .modes-section {
+    display: grid;
+    gap: var(--esp-6) var(--esp-colonnes);
+    align-items: start;
+  }
+  .modes-demo {
+    display: grid;
+    gap: var(--esp-3);
+    min-inline-size: 0;
+  }
+  .modes-cadre {
+    padding: var(--esp-2);
+  }
+  .modes-textes {
+    display: grid;
+  }
+  .modes-texte {
+    grid-area: 1 / 1;
+    max-inline-size: 60ch;
+    margin: 0;
+    color: var(--texte-2);
+    font: var(--t-interface);
+    visibility: hidden;
+  }
+  .modes-texte[data-etat='montre'] {
+    visibility: visible;
+  }
+  .modes-raccourcis {
+    min-inline-size: 0;
+  }
+  .modes-raccourcis-titre {
+    color: var(--texte);
+  }
+  .modes-raccourcis-liste {
+    margin: var(--esp-3) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* Aucun display sur l'élément de liste : la règle de Repli qui le cache (composants) doit l'emporter. La ligne est dedans. */
+  .modes-raccourci {
+    padding-block: var(--esp-2);
+    border-block-start: 1px solid var(--trait);
+    color: var(--texte-2);
+    font: var(--t-interface);
+  }
+  .modes-raccourci-ligne {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: baseline;
+    gap: var(--esp-3);
+  }
+  .modes-touches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--esp-1);
+  }
+
+  /* θ */
+  .commandes-outils {
+    display: grid;
+    gap: 0 var(--esp-colonnes);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* Aucun display sur l'élément de liste (Repli). */
+  .commandes-outil {
+    padding-block: var(--esp-3);
+    border-block-start: 1px solid var(--trait);
+  }
+  .commandes-outil-titre {
+    color: var(--texte);
+  }
+  .commandes-outil-cles {
+    margin: var(--esp-1) 0 0;
+    color: var(--texte-2);
+  }
+  .commandes-outil-texte {
+    max-inline-size: 60ch;
+    margin: var(--esp-1) 0 0;
+    color: var(--texte-2);
+    font: var(--t-interface);
+  }
+
+  .palette-bloc {
+    display: grid;
+    gap: var(--esp-3);
+    margin-block-start: var(--esp-6);
+  }
+  .palette-essais {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--esp-2);
+  }
+  .palette-essais-titre {
+    color: var(--texte-2);
+    font: var(--t-interface);
+  }
+  /* Un alias court (« log ») garde une cible carrée : --ligne-min de large aussi (RESP 7, mesure 3). */
+  .palette-essai {
+    min-inline-size: var(--ligne-min);
+    font-family: var(--f-code);
+  }
+  .palette-cadre {
+    display: grid;
+    gap: var(--esp-2);
+    padding: var(--esp-2);
+  }
+  .palette-cadre .palette-boite {
+    align-items: center;
+    padding-block: 0;
+  }
+  /* La cible est le champ lui-même, de --ctl-m de haut (44 px en étroit et au doigt), pas la hauteur de sa ligne. */
+  .palette-champ {
+    flex: 1;
+    min-inline-size: 0;
+    min-block-size: var(--ctl-m);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--texte);
+    font: var(--t-saisie);
+  }
+  .palette-liste {
+    max-block-size: 15rem;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+  /* Une option est une cible : --ligne-min, 44 px en étroit et au doigt (RESP 7, mesure 3). */
+  .palette-option {
+    display: grid;
+    align-content: center;
+    gap: 0 var(--esp-3);
+    min-block-size: var(--ligne-min);
+    padding: var(--esp-1) var(--esp-2);
+    border-radius: var(--r-controle);
+    color: var(--tui-dim);
+    cursor: pointer;
+  }
+  .palette-option[aria-selected='true'] {
+    background: var(--surface-2);
+    color: var(--texte-2);
+  }
+  .palette-nom {
+    color: var(--texte);
+  }
+  .palette-vide {
+    margin: 0;
+    padding: var(--esp-1) var(--esp-2);
+  }
+
+  @container page (width >= 28rem) {
+    .palette-option {
+      grid-template-columns: 12ch minmax(0, 1fr);
+    }
+  }
+  @container page (width >= 44rem) {
+    .commandes-outils {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .palette-liste {
+      max-block-size: 24rem;
+    }
+  }
+  @container page (width >= 56rem) {
+    .modes-section {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    }
+    .commandes-outils {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+}

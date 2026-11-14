@@ -1,0 +1,361 @@
+/*
+ * Console, ossature (P1 ; ARB T15, T26, T27, T35, 2.6 ; UX 4.0 ; RESP 5.1 ; MVT 10, 11, 18). Importée par Shell.tsx. Couche
+ * « pages ». Deux formes, choisies par le script au seuil de lib/seuils.ts (data-forme) : « large » à partir de 56,25 rem, barre
+ * latérale de 232 px, collante, haute de la fenêtre, qui défile seule ; « etroite » en dessous, barre haute de 56 px, collante,
+ * et tiroir (Volet). Sous 30 rem de haut, rien ne colle (RESP R6).
+ * Fond uni, aucune frise (T26), aucun intitulé de groupe (T35), texte à 14 px. Lien courant : filet or de 2 px à gauche, texte
+ * principal, fond --surface-2 (T15, comme le menu « Sections » de la présentation). Les liens et le retour touchent le bord de
+ * la zone qui défile : leur anneau rentre (CD, décision 18).
+ * Variables posées. Sur .ossature : --ossature-barre, la hauteur de l'habillage collant au-dessus d'une page (0 en large,
+ * --barre-h en étroit), pour les pages « application » du terminal et du cerveau (RESP 5.2). Sur :root : --calque-colonne, le
+ * bord gauche de la colonne de contenu (calque.css), et --notifications-haut, sous la barre haute (notification.css).
+ * Attributs lus : data-forme, data-tiroir, data-ecart, aria-current.
+ */
+@layer pages {
+  /* En large, rien ne colle au-dessus de la page : la marge de défilement héritée (84 px, la barre de l'ancienne présentation)
+     n'a rien à protéger. */
+  :root:has(.ossature[data-forme='large']) {
+    --calque-colonne: var(--lat-l);
+    scroll-padding-block-start: 0;
+  }
+  /* Sous la barre haute : la pièce des notifications ne couvre jamais le bouton du menu, et un élément qui prend le focus en
+     défilant s'arrête sous elle. */
+  :root:has(.ossature-barre) {
+    --notifications-haut: calc(var(--barre-h) + var(--esp-2));
+    scroll-padding-block-start: var(--barre-h);
+  }
+
+  .ossature {
+    --ossature-barre: 0px;
+    min-block-size: 100dvh;
+    background: var(--fond);
+    color: var(--texte);
+    font: var(--t-interface);
+  }
+  .ossature[data-forme='large'] {
+    display: grid;
+    grid-template-columns: var(--lat-l) minmax(0, 1fr);
+    align-items: start;
+  }
+  .ossature[data-forme='etroite'] {
+    --ossature-barre: var(--barre-h);
+  }
+  /* La pile des notifications en haut (sous 37,5 rem, data-notifications-haut et --notifications-bas posés par Toasts) : le
+     contenu ne commence jamais sous elle, puisqu'en haut de la page aucune marge de défilement ne peut l'en sortir (recette de
+     P1, §3.1). Sa hauteur et ses deux marges, --ossature-pile, s'ajoutent à l'habillage collant : le contenu commence sous la
+     pile, ce qui colle sous la barre (filtres du journal, réglages) s'arrête sous elle, et une page « application » (terminal,
+     cerveau) la retire de sa hauteur. Repliée sous un calque, la pile garde sa réserve : la page ne bouge pas dessous. */
+  :root[data-notifications-haut] .ossature[data-forme='etroite'] {
+    --ossature-pile: max(0px, var(--notifications-bas) + var(--esp-2) - var(--barre-h));
+    --ossature-barre: calc(var(--barre-h) + var(--ossature-pile));
+  }
+  :root[data-notifications-haut] .ossature[data-forme='etroite'] > .ossature-contenu {
+    padding-block-start: var(--ossature-pile);
+  }
+
+  /* Évitement : hors de vue jusqu'au focus, puis au-dessus de tout l'habillage. Un bouton : il pose le focus par script. */
+  .ossature-evitement {
+    position: fixed;
+    inset-block-start: var(--esp-2);
+    inset-inline-start: var(--esp-2);
+    z-index: var(--z-calque);
+    min-block-size: var(--ctl-m);
+    padding: 0 var(--esp-3);
+    border: 1px solid var(--trait-2);
+    border-radius: var(--r-controle);
+    background: var(--surface-2);
+    color: var(--texte);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+    cursor: pointer;
+  }
+  .ossature-evitement:not(:focus) {
+    inline-size: 1px;
+    block-size: 1px;
+    min-block-size: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Barre latérale. Collante, elle se pose en haut de sa piste (align-items: start) : étirée, elle ne collerait pas. */
+  .ossature-lat {
+    position: sticky;
+    inset-block-start: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--esp-5);
+    block-size: 100dvh;
+    padding-block: var(--esp-4);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-inline-end: 1px solid var(--trait);
+  }
+  .ossature-marque {
+    display: flex;
+    align-items: center;
+    gap: var(--esp-3);
+    margin: 0;
+    padding-inline: var(--esp-4);
+  }
+  /* La flamme : 18 cellules de large (--flamme, 36 px), dans la barre latérale comme dans la barre haute (ARB 2.6). */
+  .ossature-flamme {
+    display: block;
+    flex: none;
+    inline-size: var(--flamme);
+    block-size: auto;
+  }
+  .ossature-nom {
+    display: grid;
+    color: var(--texte);
+  }
+  .ossature-sous-nom {
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+
+  /* Navigation : une liste, des espacements là où commençaient les groupes. */
+  .ossature-liens {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ossature-liens > li[data-ecart] {
+    margin-block-start: var(--esp-3);
+  }
+  .ossature-lien {
+    display: flex;
+    align-items: center;
+    gap: var(--esp-3);
+    min-block-size: var(--ligne-min);
+    padding-inline: calc(var(--esp-4) - 2px) var(--esp-4);
+    border-inline-start: 2px solid transparent;
+    color: var(--texte-2);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+    text-decoration: none;
+    transition:
+      color var(--mvt-survol),
+      background-color var(--mvt-survol);
+  }
+  .ossature-lien > svg {
+    flex: none;
+    inline-size: var(--ico-s);
+    block-size: var(--ico-s);
+    stroke-width: var(--ico-trait);
+  }
+  .ossature-lien > svg > * {
+    vector-effect: non-scaling-stroke;
+  }
+  .ossature-lien[aria-current] {
+    border-inline-start-color: var(--or);
+    background-color: var(--surface-2);
+    color: var(--texte);
+  }
+  .ossature-lien:focus-visible {
+    outline-offset: -2px;
+  }
+  /* Dans le tiroir, au doigt comme au pointeur fin : 44 px (RESP 5.1, UX 4.0). */
+  .ossature-nav[data-tiroir] .ossature-lien {
+    min-block-size: var(--cible-min);
+  }
+
+  /* Pied : l'état des systèmes, puis le retour, en bas de la barre ou du tiroir. */
+  .ossature-pied {
+    display: grid;
+    gap: var(--esp-2);
+    margin-block-start: auto;
+  }
+  /* La marque d'un système se centre sous les icônes des liens, son nom s'aligne sur leur texte. */
+  .ossature-etat {
+    display: grid;
+    gap: var(--esp-2);
+    padding: var(--esp-3) var(--esp-4) 0 calc(var(--esp-4) - (var(--esp-5) - var(--ico-s)) / 2);
+    border-block-start: 1px solid var(--trait);
+  }
+  .ossature-systemes {
+    display: grid;
+    gap: var(--esp-1);
+    margin: 0;
+  }
+  .ossature-systeme {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: var(--esp-3);
+  }
+  .ossature-systeme-nom {
+    display: flex;
+    align-items: center;
+    gap: var(--esp-2);
+    font: var(--t-note);
+    font-weight: var(--graisse-moyenne);
+    color: var(--texte);
+  }
+  .ossature-systeme-valeur {
+    margin: 0;
+    overflow: hidden;
+    text-align: end;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  .ossature-version {
+    margin: 0;
+    padding-inline-start: calc(var(--esp-5) + var(--esp-2));
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  .ossature-retour {
+    display: flex;
+    align-items: center;
+    gap: var(--esp-3);
+    min-block-size: var(--ligne-min);
+    padding-inline: var(--esp-4);
+    color: var(--texte-2);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+    text-decoration: none;
+    transition:
+      color var(--mvt-survol),
+      background-color var(--mvt-survol);
+  }
+  .ossature-retour > svg {
+    flex: none;
+    inline-size: var(--ico-s);
+    block-size: var(--ico-s);
+    stroke-width: var(--ico-trait);
+  }
+  .ossature-retour:focus-visible {
+    outline-offset: -2px;
+  }
+  .ossature-tiroir .ossature-retour {
+    min-block-size: var(--cible-min);
+  }
+  @media (hover: hover) {
+    :is(.ossature-lien, .ossature-retour):hover {
+      background-color: color-mix(in srgb, var(--texte) 4%, transparent);
+      color: var(--texte);
+    }
+  }
+
+  /* Le contenu du tiroir : la marge du volet rendue, pour que les liens touchent ses bords comme dans la barre latérale. */
+  .ossature-tiroir {
+    display: flex;
+    flex-direction: column;
+    gap: var(--esp-5);
+    min-block-size: calc(100% + var(--esp-4) * 2);
+    margin: calc(var(--esp-4) * -1);
+    padding-block: 0 var(--esp-4);
+  }
+
+  /* Barre haute : bouton du menu (44 px, son icône sur la marge de la page), flamme, nom de la page, place d'action. */
+  .ossature-barre {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: var(--z-barre);
+    display: flex;
+    align-items: center;
+    gap: var(--esp-2);
+    block-size: var(--barre-h);
+    padding-inline: calc(var(--esp-gouttiere) - (var(--cible-min) - var(--ico-m)) / 2) var(--esp-gouttiere);
+    border-block-end: 1px solid var(--trait);
+    background: var(--fond);
+  }
+  .ossature-menu {
+    --bouton-h: var(--cible-min);
+    flex: none;
+  }
+  .ossature-barre-page {
+    flex: 1;
+    min-inline-size: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+    color: var(--texte);
+  }
+  .ossature-barre-action {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--esp-2);
+  }
+  .ossature-barre-action:empty {
+    display: none;
+  }
+  /* L'action d'une page (ActionDeBarre) : un bouton de 44 px, comme celui du menu. La variable ne sert qu'à un .bouton, et une
+     classe n'est définie que dans un fichier (test de garde) : d'où l'enfant quelconque. */
+  .ossature-barre-action > * {
+    --bouton-h: var(--cible-min);
+  }
+
+  .ossature-contenu {
+    min-inline-size: 0;
+  }
+  /* La zone ne prend le focus qu'à défaut de titre : son anneau rentre. */
+  .ossature-contenu:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* Écrans de la connexion : hors ligne, page publiée seule, attente. */
+  .ossature-ecran {
+    --vue-max: 40rem;
+    display: grid;
+    justify-items: start;
+    gap: var(--esp-4);
+    padding-block: var(--esp-7);
+  }
+  .ossature-ecran > h1 {
+    margin: 0;
+    color: var(--texte);
+  }
+  .ossature-ecran > h1:focus-visible {
+    outline-offset: 4px;
+  }
+  .ossature-ecran-texte {
+    margin: 0;
+    max-inline-size: 60ch;
+    color: var(--texte-2);
+    text-wrap: pretty;
+  }
+  .ossature-ecran-pas {
+    display: grid;
+    gap: var(--esp-2);
+    justify-self: stretch;
+    color: var(--texte-2);
+  }
+  .ossature-ecran-pas > p {
+    margin: 0;
+  }
+  .ossature-ecran-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--esp-3);
+  }
+  .ossature-attente {
+    padding-block: var(--esp-7);
+  }
+
+  /* Fenêtre basse (RESP R6) : plus rien ne colle. La barre latérale suit la page, la barre haute part avec elle. */
+  @media (height < 30rem) {
+    .ossature-lat,
+    .ossature-barre {
+      position: static;
+    }
+    .ossature-lat {
+      block-size: auto;
+      min-block-size: 100dvh;
+      overflow: visible;
+    }
+    :root:has(.ossature-barre) {
+      scroll-padding-block-start: 0;
+    }
+  }
+}

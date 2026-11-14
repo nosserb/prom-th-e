@@ -5,7 +5,8 @@
  * utilitaires.css lit --opsz sur chaque élément.
  */
 :root {
-  --f-titre: 'Bricolage Grotesque Variable', 'Segoe UI', system-ui, sans-serif;
+  /* 'Repli Bricolage' : Segoe UI recalé sur Bricolage, le temps qu'elle arrive (socle/polices.css). */
+  --f-titre: 'Bricolage Grotesque Variable', 'Repli Bricolage', 'Segoe UI', system-ui, sans-serif;
   --f-texte: 'Geist Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --f-code: 'JetBrains Mono Variable', 'Cascadia Mono', Consolas, ui-monospace, monospace;
 

@@ -1,9 +1,14 @@
 /**
  * Rendu des réponses du modèle : un sous-ensemble de Markdown, construit en éléments React.
- * Aucun HTML venant du modèle n'est injecté : tout passe par du texte.
+ * Aucun HTML venant du modèle n'est injecté : tout passe par du texte. Un lien n'est rendu que vers http ou https.
+ * Mémorisé : le Cerveau redessine le fil à chaque jeton et à chaque relevé de l'état (toutes les 5 s), seule la réponse dont la
+ * source change est recalculée (B-plan P4).
+ * La mise en forme est dans composants/markdown.css, réglable par ses variables --md-* (la démo de la présentation, P8).
  */
-import type { ReactNode } from 'react'
-import { Ps } from '@/components/ui.tsx'
+import { memo, type ReactNode } from 'react'
+import { Ps } from '@/components/Code.tsx'
+import { cx } from '@/lib/format.ts'
+import '@/styles/composants/markdown.css'
 
 const INLINE = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\))/g
 
@@ -25,7 +30,11 @@ function inline(text: string, keyBase: string): ReactNode[] {
 
 const SHELL_LANGS = new Set(['powershell', 'ps1', 'ps', 'pwsh', 'shell', 'console', 'cmd', 'bat', 'bash', 'sh'])
 
-export function Markdown({ source }: { source: string }) {
+/**
+ * `curseur` : la réponse s'écrit encore. Le curseur ambre plein suit le dernier texte (MVT 19), posé par la feuille, sans
+ * clignoter : la page le retire à la fin de la réponse.
+ */
+export const Markdown = memo(function Markdown({ source, curseur = false, className }: { source: string; curseur?: boolean; className?: string }) {
   const blocks: ReactNode[] = []
   const lines = source.replace(/\r\n/g, '\n').split('\n')
   let i = 0
@@ -40,11 +49,13 @@ export function Markdown({ source }: { source: string }) {
       while (i < lines.length && !/^\s*```\s*$/.test(lines[i] ?? '')) body.push(lines[i++] ?? '')
       i++
       const code = body.join('\n')
+      // Un bloc PowerShell (ou sans langue) est coloré par Ps, le même dessin qu'au terminal. Un autre langage reste du texte
+      // brut dans la même boîte : Ps le colorerait comme du PowerShell.
       blocks.push(
         SHELL_LANGS.has(lang) || lang === '' ? (
-          <Ps key={key++} code={code} block />
+          <Ps key={key++} as="bloc" code={code} className="markdown-code" />
         ) : (
-          <pre key={key++} className="ps ps-bloc" style={{ margin: 0 }}>
+          <pre key={key++} className="markdown-brut">
             {code}
           </pre>
         ),
@@ -57,7 +68,11 @@ export function Markdown({ source }: { source: string }) {
     }
     const heading = /^(#{1,4})\s+(.*)$/.exec(line)
     if (heading) {
-      blocks.push(<h4 key={key++}>{inline(heading[2] ?? '', `h${key}`)}</h4>)
+      blocks.push(
+        <p key={key++} className="markdown-titre">
+          {inline(heading[2] ?? '', `h${key}`)}
+        </p>,
+      )
       i++
       continue
     }
@@ -80,5 +95,9 @@ export function Markdown({ source }: { source: string }) {
       </p>,
     )
   }
-  return <div className="md">{blocks}</div>
-}
+  return (
+    <div className={cx('markdown', className)} data-curseur={curseur ? '' : undefined}>
+      {blocks}
+    </div>
+  )
+})

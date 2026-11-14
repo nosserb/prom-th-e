@@ -8,6 +8,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -62,7 +63,7 @@ const pile: HTMLElement[] = []
 const marques = new Set<Element>()
 let debordement: string | null = null
 
-/** Ceux qui suivent l'ouverture des fenêtres modales : la pile des notifications (N1). */
+/** Ceux qui suivent l'ouverture des calques : la pile des notifications (N1). */
 const abonnes = new Set<() => void>()
 const abonner = (f: () => void): (() => void) => {
   abonnes.add(f)
@@ -70,12 +71,15 @@ const abonner = (f: () => void): (() => void) => {
     abonnes.delete(f)
   }
 }
-/** Une fenêtre modale (Modal ou modale héritée) est ouverte. Un volet n'en est pas une. */
-const modaleOuverte = (): boolean => pile.some((el) => el.classList.contains('calque-voile') || el.classList.contains('voile'))
+/**
+ * Un calque est ouvert : fenêtre modale, modale héritée ou volet. Tous passent par useCalque : ils gardent le focus, se ferment
+ * par Échap et rendent le reste inerte. Le tiroir de la console en est un, comme une fenêtre (recette de P1, §2).
+ */
+const calqueOuvert = (): boolean => pile.length > 0
 
-/** Vrai tant qu'une fenêtre modale est ouverte, quelle qu'elle soit. */
-export function useModaleOuverte(): boolean {
-  return useSyncExternalStore(abonner, modaleOuverte, () => false)
+/** Vrai tant qu'un calque est ouvert, quel qu'il soit. */
+export function useCalqueOuvert(): boolean {
+  return useSyncExternalStore(abonner, calqueOuvert, () => false)
 }
 
 function appliquer(): void {
@@ -508,23 +512,33 @@ export interface VoletProps {
   hideTitle?: boolean
   /** Élément focalisé à l'ouverture (UX C14) : pour le tiroir, le lien de la page courante. Sinon l'ordre de premierFocus, la croix en dernier. */
   initialFocus?: RefObject<HTMLElement | null>
+  /** Nom de la croix : « Fermer » par défaut, « Fermer le menu » pour le tiroir de navigation (RESP 5.1). */
+  closeLabel?: string
+  /**
+   * Fermé sans transition (MVT 10) : après un choix dans le menu, la page change dessous, le tiroir disparaît d'un coup. Lu
+   * seulement fermé : la prochaine ouverture glisse.
+   */
+  instant?: boolean
 }
 
-/** Volet latéral ou bas (tiroir, « Sections », exemples, conversations). Toujours monté, fermé en `visibility: hidden` et `inert`. */
-export function Volet({ side, title, open, onClose, children, hideTitle = false, initialFocus }: VoletProps) {
+/**
+ * Volet latéral ou bas (tiroir, « Sections », exemples, conversations). Toujours monté, fermé en `visibility: hidden` et `inert`,
+ * et aria-hidden : hors de l'arbre d'accessibilité même là où la feuille ne s'applique pas (jsdom), comme dans le navigateur.
+ */
+export function Volet({ side, title, open, onClose, children, hideTitle = false, initialFocus, closeLabel = 'Fermer', instant = false }: VoletProps) {
   const racine = useRef<HTMLDivElement>(null)
   const panneau = useRef<HTMLDivElement>(null)
   const titleId = useId()
   useCalque({ racine, panneau, actif: open, onEchap: onClose, focus: () => initialFocus?.current })
   return createPortal(
-    <div ref={racine} className="volet-calque" data-ouvert={open ? '' : undefined} inert={!open}>
+    <div ref={racine} className="volet-calque" data-ouvert={open ? '' : undefined} data-instant={!open && instant ? '' : undefined} inert={!open} aria-hidden={open ? undefined : true}>
       <div className="volet-voile" onMouseDown={onClose} />
       <div ref={panneau} className="volet" data-cote={side} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <div className="volet-tete" data-cache={hideTitle ? '' : undefined}>
           <h2 id={titleId} className={hideTitle ? 'sr' : 't-titre-3'}>
             {title}
           </h2>
-          <IconButton className="volet-fermer" label="Fermer" icon={<X />} onClick={onClose} data-fermer="" />
+          <IconButton className="volet-fermer" label={closeLabel} icon={<X />} onClick={onClose} data-fermer="" />
         </div>
         <div className="volet-corps">{children}</div>
       </div>
@@ -547,14 +561,53 @@ const ISSUE_NOTIFICATION: Record<ToastTone, IssueKind> = { ok: 'reussie', erreur
  * le bord. Elles vivent dans `#calques` : un dialogue ouvert ne les rend pas inertes. En étroit, la pièce passe en haut.
  * Fermer une notification au clavier rend le focus à la suivante, sinon à l'élément qui l'avait avant d'entrer dans la pile
  * (UX C12).
- * Tant qu'une fenêtre modale est ouverte (N1, B-decisions 14), la pile se replie en une ligne de compte en haut de la fenêtre,
- * et la fenêtre lui laisse sa place : rien ne recouvre la commande à confirmer, son niveau ni ses boutons, quel que soit le
- * nombre d'erreurs. Les notifications restent dans le DOM hors de la vue (une erreur qui arrive est annoncée) et reviennent
+ * Tant qu'un calque est ouvert, fenêtre modale ou volet (N1, B-decisions 14, recette de P1 §2), la pile se replie en une ligne
+ * de compte en haut de la fenêtre, et le calque lui laisse sa place : rien ne recouvre la commande à confirmer, son niveau ni
+ * ses boutons, ni la navigation du tiroir, quel que soit le nombre d'erreurs. Les notifications restent dans le DOM hors de la vue (une erreur qui arrive est annoncée) et reviennent
  * toutes à la fermeture, puisqu'une erreur n'est jamais évincée.
  */
+/**
+ * Tant que la pile est en haut de la fenêtre (sous 37,5 rem, ou repliée) et porte une ligne, elle réserve sa hauteur au
+ * défilement : un élément qui prend le focus en défilant s'arrête sous elle, jamais dessous (WCAG 2.4.11, recette du QA). Pose
+ * sur la racine data-notifications-haut et --notifications-bas (le bas de la pile, en px), que lit utilitaires.css, au-dessus
+ * des marges des ossatures. Mesure de mise en page (top calculé et offsetHeight) : ni le défilement ni le glissement d'entrée
+ * ne la faussent. Relue quand la pile change de taille, quand la fenêtre change, quand le nombre de lignes change, et quand
+ * elle se replie ou se déplie.
+ * La console lit la même réserve pour faire commencer son contenu sous la pile (ossature.css). Repliée, la pile ne la change
+ * pas : la page sous le calque ne bouge pas à son ouverture ni à sa fermeture. Elle est relue au dépli.
+ */
+function useReserveDeDefilement(pile: RefObject<HTMLElement | null>, lignes: number, replie: boolean): void {
+  const mesurer = useCallback(() => {
+    const el = pile.current
+    if (el?.hasAttribute('data-replie')) return
+    const racine = document.documentElement
+    const haut = el ? Number.parseFloat(getComputedStyle(el).top) : Number.NaN
+    if (el && el.querySelector('.notification, .notifications-compte') && Number.isFinite(haut) && haut < window.innerHeight / 2) {
+      racine.style.setProperty('--notifications-bas', `${Math.ceil(haut + el.offsetHeight)}px`)
+      racine.setAttribute('data-notifications-haut', '')
+    } else {
+      racine.style.removeProperty('--notifications-bas')
+      racine.removeAttribute('data-notifications-haut')
+    }
+  }, [pile])
+  useLayoutEffect(() => {
+    const el = pile.current
+    const observateur = el && typeof ResizeObserver === 'function' ? new ResizeObserver(mesurer) : null
+    if (el) observateur?.observe(el)
+    window.addEventListener('resize', mesurer)
+    return () => {
+      observateur?.disconnect()
+      window.removeEventListener('resize', mesurer)
+      document.documentElement.style.removeProperty('--notifications-bas')
+      document.documentElement.removeAttribute('data-notifications-haut')
+    }
+  }, [pile, mesurer])
+  useLayoutEffect(mesurer, [mesurer, lignes, replie])
+}
+
 export function Toasts() {
   const { toasts, dismiss } = useToastList()
-  const replie = useModaleOuverte() && toasts.length > 0
+  const replie = useCalqueOuvert() && toasts.length > 0
   const erreurs = toasts.filter((t) => t.tone === 'erreur').length
   const [pause, setPause] = useState(false)
   const [partantes, setPartantes] = useState<Toast[]>([])
@@ -566,6 +619,7 @@ export function Toasts() {
   }
   const oublier = useCallback((id: number) => setPartantes((p) => p.filter((t) => t.id !== id)), [])
   const pileRef = useRef<HTMLDivElement>(null)
+  useReserveDeDefilement(pileRef, partantes.length + toasts.length, replie)
   const avant = useRef<HTMLElement | null>(null)
   /** Ferme une notification. Si le focus était dans la pile, il passe à la suivante (dans l'ordre du DOM), sinon à celle d'avant, sinon là où il était avant d'y entrer. */
   const fermer = (id: number): void => {
@@ -615,15 +669,18 @@ export function Toasts() {
   )
 }
 
-/** « 3 erreurs en attente », « 2 erreurs et 1 autre en attente », « 1 notification en attente ». */
+/**
+ * « 3 erreurs en attente », « 2 erreurs et 1 notification en attente », « 1 notification en attente ». Les autres se nomment :
+ * « et 2 autres » se lisait « 4 erreurs » (CD, revue de F4).
+ */
 export function texteDuCompte(erreurs: number, autres: number): string {
   const s = (n: number): string => (n > 1 ? 's' : '')
-  if (erreurs > 0 && autres > 0) return `${erreurs} erreur${s(erreurs)} et ${autres} autre${s(autres)} en attente`
+  if (erreurs > 0 && autres > 0) return `${erreurs} erreur${s(erreurs)} et ${autres} notification${s(autres)} en attente`
   if (erreurs > 0) return `${erreurs} erreur${s(erreurs)} en attente`
   return `${autres} notification${s(autres)} en attente`
 }
 
-/** La ligne de compte qui tient la place de la pile pendant qu'une fenêtre modale est ouverte. Exportée pour l'atelier. */
+/** La ligne de compte qui tient la place de la pile pendant qu'un calque est ouvert. Exportée pour l'atelier. */
 export function CompteDesNotifications({ erreurs, autres }: { erreurs: number; autres: number }) {
   return (
     <p className="notifications-compte">

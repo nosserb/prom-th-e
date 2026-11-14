@@ -1,10 +1,13 @@
 /**
  * Champs (B-plan 1.4). `Field` pose le libellé, l'aide et l'erreur, et les relie à son enfant : `id`, `aria-describedby`,
  * `aria-invalid`. L'aide n'est plus dans le libellé. Le texte saisi passe à 16 px sous 37,5 rem ou au doigt (--t-saisie).
+ * L'erreur porte la marque de l'échec, le carré rouge, centrée sur sa première ligne : le même signe que l'échec partout
+ * ailleurs (CD, revue de F4). Plus d'icône ronde.
  */
-import { ChevronDown, CircleAlert, Search } from 'lucide-react'
+import { ChevronDown, Search } from 'lucide-react'
 import { cloneElement, isValidElement, useId, type ComponentPropsWithRef, type ReactElement, type ReactNode } from 'react'
 import { cx } from '@/lib/format.ts'
+import { MarqueIssue } from './Status.tsx'
 
 interface EnfantDeChamp {
   id?: string
@@ -46,8 +49,10 @@ export function Field({ label, help, error, optional = false, hideLabel = false,
       ) : null}
       {error ? (
         <p id={faute ?? undefined} className="champ-erreur">
-          <CircleAlert aria-hidden="true" />
-          {error}
+          <span className="champ-erreur-marge">
+            <MarqueIssue kind="echec" />
+          </span>
+          <span>{error}</span>
         </p>
       ) : null}
     </div>

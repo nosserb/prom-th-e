@@ -70,6 +70,30 @@ describe('lib/seuils', () => {
     expect(vues).toBeGreaterThan(10)
     expect(fautes).toEqual([])
   })
+
+  it('aucune feuille ne met un mot-clé intrinsèque dans min(), max() ou clamp() : le navigateur rejetterait la déclaration (P2 §10)', () => {
+    const fautes: string[] = []
+    let vues = 0
+    for (const f of feuilles()) {
+      const css = fs.readFileSync(new URL(f, STYLES), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+      // min( ou max( isolés : minmax( n'en est pas un.
+      for (const m of css.matchAll(/(?<![\w-])(min|max|clamp)\(/g)) {
+        let profondeur = 1
+        let i = (m.index ?? 0) + m[0].length
+        const debut = i
+        for (; i < css.length && profondeur > 0; i++) profondeur += css[i] === '(' ? 1 : css[i] === ')' ? -1 : 0
+        const dedans = css.slice(debut, i - 1)
+        vues++
+        if (/(?<![\w-])(min-content|max-content|fit-content|auto)(?![\w-])/.test(dedans)) fautes.push(`${f} : ${m[1]}(${dedans})`)
+      }
+    }
+    expect(vues).toBeGreaterThan(20)
+    expect(fautes).toEqual([])
+    // La liste de faits en ligne : la colonne des libellés suit leur largeur, au plus 40 %, au moins 7 rem.
+    const faits = fs.readFileSync(new URL('composants/faits.css', STYLES), 'utf8')
+    expect(faits).toMatch(/\.liste-faits\[data-disposition='ligne'\] \{\s*grid-template-columns: fit-content\(40%\) minmax\(0, 1fr\);/)
+    expect(faits).toMatch(/\.liste-faits\[data-disposition='ligne'\] \.fait > dt \{\s*min-inline-size: 7rem;/)
+  })
 })
 
 // ------------------------------------------------------------------ Cellule des motifs

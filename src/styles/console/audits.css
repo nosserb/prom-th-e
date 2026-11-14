@@ -1,0 +1,396 @@
+/*
+ * Audits, module d'audit et vues partagées avec les rapports (P5 : ARB 3.4, T36, 2.1, 2.6, V6, UX 4.4 à 4.6, RESP 5.3 à 5.5,
+ * MVT 12 et 20). Pas de boîte : des bandes à filet de tête, des lignes séparées par --trait.
+ * Écrit de l'étroit vers le large, par requêtes du conteneur « page » (.vue-contenu) aux pas de 28, 44 et 56 rem.
+ * Liste des modules : trois lignes et 88 px au moins sous 28 rem, deux lignes avec l'état à droite de 28 à 44 rem, une ligne de
+ * 64 px au-delà, objectif coupé en fin de ligne (le texte entier reste lu : il est dans la description du lien).
+ * Page d'un module : une colonne, puis le résultat à gauche à partir de 44 rem (3/2, puis 2/3 et 1/3 à partir de 56 rem).
+ * Attributs lus : data-bloc (liste des commandes d'une confirmation, bloc défilant hors de la feuille basse), aria-pressed.
+ */
+@layer pages {
+  .audits-page,
+  .audit-page {
+    display: grid;
+    align-content: start;
+    row-gap: var(--esp-5);
+    padding-block-end: var(--esp-8);
+  }
+  .audits-bande-titre {
+    display: grid;
+    gap: var(--esp-1);
+  }
+  .audits-bande-titre > :is(h2, p),
+  .audit-page :is(h2, h3) {
+    margin: 0;
+  }
+  .audit-compte {
+    margin-inline-start: var(--esp-2);
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  .audit-second {
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  .audit-empile {
+    display: grid;
+    gap: var(--esp-1);
+  }
+
+  /* Périmètre : 127.0.0.1, puis les cibles déclarées, une par ligne ; « Déclarer une cible » pleine largeur sous 28 rem. */
+  .audits-cibles {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .audits-cible {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--esp-1) var(--esp-3);
+    min-block-size: var(--ligne-min);
+    padding-block: var(--esp-1);
+    border-block-end: 1px solid var(--trait);
+  }
+  .audits-cible-note {
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  .audits-cible-retirer {
+    margin-inline-start: auto;
+  }
+  .audits-perimetre-note {
+    margin-block: var(--esp-3) 0;
+  }
+  .audits-declarer {
+    inline-size: 100%;
+  }
+  @container page (width >= 28rem) {
+    .audits-declarer {
+      inline-size: auto;
+    }
+  }
+
+  /* Déclarer une cible. */
+  .audits-declaration {
+    display: grid;
+    gap: var(--esp-4);
+  }
+  .audits-atteste {
+    font-weight: var(--graisse-forte);
+  }
+  /* L'avertissement de la loi n'a pas de règle ici : il porte la variante `securite` de Message, filet de tête ambre
+     (C-arbitrage-P5 §2). Aucun cadre ni fond au repos (T21). */
+
+  /* Liste des modules : chaque ligne est un lien entier. */
+  .audits-liste {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-block-start: 1px solid var(--trait);
+  }
+  .audits-liste > li {
+    border-block-end: 1px solid var(--trait);
+  }
+  .audits-module {
+    display: grid;
+    grid-template-columns: var(--esp-5) auto minmax(0, 1fr) var(--ico-s);
+    grid-template-areas:
+      'ordinal titre titre fleche'
+      '. etat etat fleche'
+      '. type objectif fleche';
+    align-items: baseline;
+    gap: var(--esp-1) var(--esp-3);
+    min-block-size: 5.5rem;
+    padding: var(--esp-3) var(--esp-2);
+    color: var(--texte);
+    text-decoration: none;
+    transition: background-color var(--mvt-survol);
+  }
+  .audits-module:focus-visible {
+    outline-offset: -2px;
+  }
+  @media (hover: hover) {
+    .audits-module:hover {
+      background-color: color-mix(in srgb, var(--texte) 4%, transparent);
+    }
+  }
+  .audits-module-ordinal {
+    grid-area: ordinal;
+  }
+  .audits-module-titre {
+    grid-area: titre;
+    font-weight: var(--graisse-forte);
+  }
+  .audits-module-type {
+    grid-area: type;
+    font: var(--t-note);
+    color: var(--texte-2);
+    white-space: nowrap;
+  }
+  .audits-module-objectif {
+    grid-area: objectif;
+    min-inline-size: 0;
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  .audits-module-etat {
+    display: flex;
+    flex-wrap: wrap;
+    grid-area: etat;
+    align-items: baseline;
+    gap: var(--esp-1) var(--esp-3);
+  }
+  .audits-module-date,
+  .audits-module-jamais {
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  .audits-module-fleche {
+    grid-area: fleche;
+    align-self: center;
+    inline-size: var(--ico-s);
+    block-size: var(--ico-s);
+    stroke-width: var(--ico-trait);
+    color: var(--texte-3);
+  }
+  @container page (width >= 28rem) {
+    .audits-module {
+      grid-template-columns: var(--esp-5) minmax(0, 1fr) auto var(--ico-s);
+      grid-template-areas:
+        'ordinal titre etat fleche'
+        '. objectif type fleche';
+      min-block-size: 4.5rem;
+    }
+    .audits-module-etat,
+    .audits-module-type {
+      justify-self: end;
+    }
+  }
+  @container page (width >= 44rem) {
+    .audits-module {
+      grid-template-columns: var(--esp-5) minmax(10rem, max-content) minmax(0, 1fr) 7.5rem 16rem var(--ico-s);
+      grid-template-areas: 'ordinal titre objectif type etat fleche';
+      align-items: center;
+      min-block-size: 4rem;
+      padding-block: var(--esp-2);
+    }
+    .audits-module-etat,
+    .audits-module-type {
+      justify-self: start;
+    }
+    .audits-module-objectif {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  /* L'état d'un passage : l'issue, puis ce qu'il reste à corriger. */
+  .audit-resultat {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--esp-2);
+  }
+  .audit-reste {
+    color: var(--texte);
+  }
+
+  /* Page d'un module. */
+  .audit-grille {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: var(--esp-5) var(--esp-6);
+  }
+  .audit-principal {
+    display: grid;
+    min-inline-size: 0;
+    row-gap: var(--esp-5);
+  }
+  @container page (width >= 44rem) {
+    .audit-grille {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+      grid-template-rows: auto 1fr;
+      grid-template-areas:
+        'principal lancer'
+        'principal explication';
+    }
+    .audit-lancer {
+      grid-area: lancer;
+    }
+    .audit-principal {
+      grid-area: principal;
+    }
+    .audit-explication {
+      grid-area: explication;
+    }
+  }
+  @container page (width >= 56rem) {
+    .audit-grille {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+  }
+  .audit-formulaire {
+    display: grid;
+    gap: var(--esp-4);
+  }
+  /* Un arrêt du clavier amené dans la vue garde de l'air autour de son anneau (sans marge, Chrome le pose au ras du bas). */
+  :is(.audits-page, .audit-page) :is(a[href], button, summary, input, [tabindex='0']) {
+    scroll-margin-block: var(--esp-4);
+  }
+  /* Le refus amené dans la vue ne s'y pose pas au ras du bord. */
+  .audit-refus {
+    scroll-margin-block: var(--esp-4);
+  }
+  .audit-formulaire > p {
+    margin: 0;
+  }
+  .audit-puces {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--esp-2);
+    margin-block-start: calc(var(--esp-2) * -1);
+  }
+  .audit-puce {
+    font-family: var(--f-code);
+  }
+  .audit-envoi,
+  .audit-progression {
+    display: grid;
+    justify-items: start;
+    gap: var(--esp-2);
+  }
+  .audit-progression-etape {
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+
+  /* Un passage. */
+  .audit-resultat-zone {
+    display: grid;
+    gap: var(--esp-4);
+    min-inline-size: 0;
+  }
+  .audit-resultat-tete {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--esp-3);
+  }
+  .audit-passage {
+    display: grid;
+    gap: var(--esp-1);
+  }
+  .audit-passage-ligne {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--esp-1) var(--esp-3);
+    margin: 0;
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  .audit-resume {
+    margin: 0;
+  }
+  .audit-date {
+    white-space: nowrap;
+  }
+  .audit-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--esp-3);
+  }
+
+  /* Constats : un filet par constat, la jauge et le mot de la gravité en tête. */
+  .audit-constats {
+    display: grid;
+  }
+  .audit-constat {
+    display: grid;
+    gap: var(--esp-2);
+    min-inline-size: 0;
+    padding-block: var(--esp-4);
+    border-block-start: 1px solid var(--trait);
+  }
+  .audit-constat > * {
+    margin: 0;
+  }
+  .audit-constat-tete {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--esp-1) var(--esp-4);
+  }
+  .audit-constat-origine {
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  .audit-constat-titre {
+    font: var(--t-interface);
+    font-weight: var(--graisse-forte);
+  }
+  .audit-constat-detail {
+    color: var(--texte-2);
+  }
+  .audit-constat-mot {
+    font-weight: var(--graisse-moyenne);
+  }
+
+  /* Vérifications : la marque de l'état dans sa marge, le mot en texte principal. */
+  .audit-verif {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .audit-valeur {
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Ce que fait le module, et ses commandes. */
+  .audit-details {
+    margin-block-start: var(--esp-3);
+  }
+  .audit-details > summary {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--ctl-m);
+    color: var(--texte);
+    cursor: pointer;
+  }
+  .audit-commandes-liste {
+    display: grid;
+    gap: var(--esp-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .audit-details .audit-commandes-liste {
+    margin-block-start: var(--esp-2);
+  }
+
+  /* Confirmation d'un lancement : la cible, ce qui part, les commandes. Hors de la feuille basse, la liste est un bloc défilant. */
+  .audit-objet {
+    margin: 0;
+    font-weight: var(--graisse-moyenne);
+  }
+  .audit-commandes {
+    display: grid;
+    gap: var(--esp-2);
+  }
+  .audit-commandes-titre {
+    margin: 0;
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  .audit-commandes-defile[data-bloc] {
+    max-block-size: min(15rem, 35dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}

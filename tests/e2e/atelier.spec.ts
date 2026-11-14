@@ -163,6 +163,64 @@ for (const [width, height] of [
 }
 
 /**
+ * Plafond de la pièce (CD, revue de F4) : à 320 × 568, cinq erreurs, aucun dialogue. La pièce tient dans un tiers de la fenêtre
+ * et défile en elle-même. Aucune erreur n'est évincée : les cinq restent dans la région alert. La plus récente est entière à
+ * l'écran contre le bord d'ancrage, et la plus ancienne s'atteint en défilant la pièce, au clavier comme au doigt.
+ */
+test('notifications : à 320 × 568, cinq erreurs tiennent dans un tiers de la fenêtre, sans en perdre une', async ({ page }) => {
+  const problems = watch(page)
+  await page.setViewportSize({ width: 320, height: 568 })
+  await ouvrirAtelier(page)
+  const erreur = page.getByRole('button', { name: 'Notification d’erreur' })
+  for (let i = 0; i < 5; i++) await erreur.click()
+  const piece = page.locator('.notifications')
+  const alerte = piece.getByRole('alert')
+  await expect(alerte.locator('.notification')).toHaveCount(5)
+  await expect(piece).not.toHaveAttribute('data-replie')
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+
+  const forme = await piece.evaluate((el) => ({
+    hauteur: el.getBoundingClientRect().height,
+    contenu: el.scrollHeight,
+    visible: el.clientHeight,
+    defile: getComputedStyle(el).overflowY,
+  }))
+  expect(forme.hauteur).toBeLessThanOrEqual(568 / 3 + 0.5)
+  expect(forme.defile).toBe('auto')
+  expect(forme.contenu).toBeGreaterThan(forme.visible)
+
+  // Sous 37,5 rem, la pièce est en haut : la plus récente des erreurs est la première sous le bord, entière.
+  const lignes = alerte.locator('.notification')
+  const recente = lignes.nth(4)
+  await expect(recente).toBeInViewport({ ratio: 1 })
+  const dansLaPiece = (ligne: Locator) =>
+    ligne.evaluate((el) => {
+      const p = el.closest('.notifications')!.getBoundingClientRect()
+      const r = el.getBoundingClientRect()
+      return r.top >= p.top - 0.5 && r.bottom <= p.bottom + 0.5
+    })
+  expect(await dansLaPiece(recente)).toBe(true)
+
+  // Un succès qui arrive au plafond se lit entier (sa pile colle au bord opposé de la zone qui défile), sans pousser l'erreur.
+  await page.getByRole('button', { name: 'Notification de succès' }).click()
+  const succes = piece.getByRole('status').locator('.notification')
+  await expect(succes).toHaveCount(1)
+  expect(await dansLaPiece(succes)).toBe(true)
+  expect(await dansLaPiece(recente)).toBe(true)
+
+  // La plus ancienne : au clavier, sa croix prend le focus et la pièce défile jusqu'à elle. Elle la ferme, les quatre restent.
+  const ancienne = lignes.nth(0)
+  expect(await dansLaPiece(ancienne)).toBe(false)
+  const croix = ancienne.getByRole('button', { name: 'Fermer la notification' })
+  await croix.focus()
+  expect(await dansLaPiece(ancienne)).toBe(true)
+  expect((await libre(croix)).touche).toBe(true)
+  await page.keyboard.press('Enter')
+  await expect(alerte.locator('.notification:not([data-etat="sortie"])')).toHaveCount(4)
+  expect(problems).toEqual([])
+})
+
+/**
  * Ce qui recouvre un élément : on sonde une grille de 5 × 3 points à 5 px de son bord (le coin cranté du feu fait 4 px), et
  * chaque point doit répondre à l'élément lui-même ou à l'un de ses enfants. `elementFromPoint` tient compte des plans, du
  * rognage et de la visibilité.

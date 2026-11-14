@@ -88,14 +88,15 @@
   color: var(--or);
 }
 
-/* En-tête d'une page de la console : 72 px au plus, aucun surtitre (ARB T6 et T34). */
+/* En-tête d'une page de la console : 72 px au plus, aucun surtitre (ARB T6 et T34). Le rembourrage tient la limite : 12 et 8 px
+   autour du titre et de sa phrase d'une ligne, environ 71 px (C-arbitrage-P2 §2). */
 .tete-page {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--esp-2) var(--esp-5);
-  padding-block: var(--esp-5) var(--esp-4);
+  padding-block: var(--esp-3) var(--esp-2);
 }
 .tete-page-titres {
   min-inline-size: 0;

@@ -6,8 +6,11 @@ import { useEffect, useState, useSyncExternalStore, type MouseEvent as ReactMous
 
 /** Un pas de l'horloge du feu (--pas-feu). */
 export const PAS_FEU = 120
-/** Tenue d'un état de séquence qui doit se lire : les deux images d'un graphique (MVP 1 et 5). */
-export const TENUE = 1600
+/**
+ * Tenue d'un état qui doit se lire : les deux images d'un graphique (MVP 1 et 5), « Copié ». 14 pas, 1 680 ms : la décision du
+ * Motion, qui remet la tenue sur l'horloge du feu (elle valait 1 600 ms, hors de tout multiple de 120).
+ */
+export const TENUE = 14 * PAS_FEU
 /** Inscription du nom du logo : 9 lettres et la frise, 10 pas (MVT 5). */
 export const INSCRIPTION = 10 * PAS_FEU
 /** Allumage du hero après l'inscription : 30 pas (B-decisions 12, --allumage). */

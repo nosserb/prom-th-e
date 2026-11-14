@@ -240,13 +240,21 @@
     display: flex;
     align-items: center;
   }
-  /* Le nom de l'état dans la case : seulement en étroit, où les en-têtes de colonne sont cachés à la vue. */
+  /* Le nom de l'état dans la case : seulement en étroit, où les en-têtes de colonne sont cachés à la vue. En minuscules, en
+     --t-note --texte-2 : une case de tableau empilé n'est pas un en-tête de colonne (CD, arbitrage P3-P7 §9). */
   .atelier-grille-etat {
     display: none;
+    color: var(--texte-2);
   }
-  /* « (aucun sur cet appareil) » : seulement là où rien ne survole (CD, décision 10). */
+  /* L'en-tête d'une colonne d'états : le nom en rubrique, et la phrase à côté, hors des capitales. */
+  .atelier-grille-colonne {
+    color: var(--texte-2);
+  }
+  /* « (aucun sur cet appareil) » : seulement là où rien ne survole (CD, décision 10). Une phrase, en --t-note, jamais en
+     capitales, ni dans la case ni dans l'en-tête. */
   .atelier-sans-survol {
     display: none;
+    color: var(--texte-2);
   }
   @media (hover: none) {
     .atelier-sans-survol {

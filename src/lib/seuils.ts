@@ -2,6 +2,7 @@
  * Seuils (RESP 2, B-responsive 2) : le seul endroit où le script connaît un seuil. Les feuilles les écrivent en rem, en tête
  * d'echelles.css. Un test compare ces valeurs à ce commentaire et refuse toute requête de média ou de conteneur qui en sort.
  */
+import { useCallback, useSyncExternalStore } from 'react'
 
 /** Seuils de fenêtre, en rem : sous 37,5 « étroit », sous 56,25 « moyen », sous 75 « large », au-delà « ample ». */
 export const SEUILS_FENETRE_REM = { etroit: 37.5, moyen: 56.25, large: 75 } as const
@@ -26,3 +27,22 @@ export function pxParRem(): number {
 
 /** Requête de média « au moins ce seuil », écrite de l'étroit vers le large. */
 export const auMoins = (rem: number): string => `(width >= ${rem}rem)`
+
+const requete = (rem: number): MediaQueryList | null =>
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(auMoins(rem)) : null
+
+/**
+ * Vrai tant que la fenêtre fait au moins `rem` de large, suivi : franchir le seuil redessine (une bascule en JS passe par ici,
+ * pour qu'un seul arbre existe à la fois, barre latérale ou tiroir). Faux sans `matchMedia`.
+ */
+export function useAuMoins(rem: number): boolean {
+  const suivre = useCallback(
+    (rappel: () => void): (() => void) => {
+      const m = requete(rem)
+      m?.addEventListener?.('change', rappel)
+      return () => m?.removeEventListener?.('change', rappel)
+    },
+    [rem],
+  )
+  return useSyncExternalStore(suivre, () => requete(rem)?.matches ?? false, () => false)
+}

@@ -1,9 +1,66 @@
 /*
  * Confirmation d'une commande (CommandConfirm, UX C4, CD partie 3 F4-3), dans le corps d'une ConfirmDialog.
+ * La tête : la commande et la ligne du niveau, d'un seul tenant, collées en haut de la zone qui défile (B-decisions 15). La zone
+ * est le corps du dialogue, ou le panneau entier sous 30 rem de haut : `sticky` colle à la plus proche des deux. Un fond plein
+ * et un filet séparent la tête de ce qui défile dessous.
+ * La commande tient au plus 28 % de la hauteur de la fenêtre (18 % quand il y a des faits à lire avant la case), deux lignes
+ * au moins, et défile dans sa boîte au-delà : la tête laisse toujours la place de l'élément qui a le focus. Elle n'est jamais
+ * coupée en largeur (code.css).
  * La ligne du niveau : le mot du niveau à gauche, sa phrase à droite sur la même ligne de base, et sous la phrase, dans sa
- * colonne, ce que la politique demande de lire avant de confirmer. Une note (modèle, contexte de la politique) est une
- * phrase-note (texte.css).
+ * colonne, ce que la politique demande de lire avant de confirmer. Sous 28 rem de corps, le mot et la phrase se suivent dans
+ * un même paragraphe : une ligne de moins à 320 px.
+ * Les faits (« Écrit dans », « Dossier »…) : libellé dessus sous 28 rem, sur une ligne avec sa valeur au-delà.
+ * Sous 30 rem de haut, la commande cède encore (3,5 rem, 18 %) et la tête se serre : elle tient au-dessus du pied quand le focus
+ * est sur « Exécuter » ou « Annuler », sans que le bord haut de la commande sorte de l'écran (recette P3, 1.2). Une tête collée
+ * ne peut pas descendre plus bas que le contenu de son parent.
+ * Les chemins écrits : leur liste se replie sur ce qui tient (--chemins-max, posé par CommandConfirm à l'ouverture) et défile
+ * dans sa boîte, le titre en dit le nombre (B-decisions 20).
+ * Attributs lus : data-faits (sur la tête : la commande écrit ou contacte le réseau), data-deborde (la commande ou la liste des
+ * chemins défile). Variable lue : --chemins-max.
  */
+/* Le corps a son propre pas, plus serré que la pile du dialogue : à 320 × 568, la case et « Écrit dans » tiennent sous la tête. */
+.confirmation-corps {
+  display: grid;
+  gap: var(--esp-3);
+}
+.confirmation-tete {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  display: grid;
+  gap: var(--esp-2);
+  padding-block-end: var(--esp-3);
+  border-block-end: 1px solid var(--trait);
+  background: var(--surface-1);
+  container: confirmation-tete / inline-size;
+}
+/* Le filet du bas est toujours là, transparent tant que rien ne défile : la tête ne change pas de hauteur quand il paraît. */
+.confirmation-commande {
+  max-block-size: max(4.5rem, 28dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-block-end: 1px solid transparent;
+}
+/* Une commande qui écrit ou contacte le réseau : « Écrit dans » ou « Contacte » doivent tenir à l'écran avec la case, sous la
+   tête (B-decisions 15 bis). La commande cède de la hauteur : à 320 × 568, trois lignes au lieu de six. */
+.confirmation-tete[data-faits] > .confirmation-commande {
+  max-block-size: max(4.5rem, 18dvh);
+}
+/* Une commande qui défile dans sa boîte : le bas de la boîte reste fermé, la ligne coupée dit qu'il y a une suite. */
+.confirmation-commande[data-deborde] {
+  border-block-end-color: var(--trait-2);
+}
+@media (height < 30rem) {
+  /* La tête se serre aussi : au-dessus du pied, à défilement maximal, il reste 95 px à 320 × 256 pour une lecture. */
+  .confirmation-tete {
+    gap: var(--esp-1);
+    padding-block-end: var(--esp-2);
+  }
+  .confirmation-commande,
+  .confirmation-tete[data-faits] > .confirmation-commande {
+    max-block-size: max(3.5rem, 18dvh);
+  }
+}
 .confirmation-niveau {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -16,10 +73,66 @@
   grid-column: 2;
   margin: 0;
 }
+@container confirmation-tete (width < 28rem) {
+  .confirmation-niveau {
+    display: block;
+  }
+  .confirmation-phrase {
+    display: inline;
+    margin-inline-start: var(--esp-2);
+  }
+  /* Un avis de la politique reprend sa ligne. */
+  .confirmation-phrase + .confirmation-phrase {
+    display: block;
+    margin: var(--esp-1) 0 0;
+  }
+}
+
+.confirmation-faits {
+  container: confirmation-faits / inline-size;
+  display: grid;
+  gap: var(--esp-2);
+  margin: 0;
+  font: var(--t-interface);
+}
+.confirmation-fait {
+  display: grid;
+  gap: 2px;
+}
+.confirmation-fait > dt {
+  color: var(--texte-2);
+}
+.confirmation-fait > dd {
+  margin: 0;
+  min-inline-size: 0;
+  color: var(--texte);
+  overflow-wrap: anywhere;
+}
+@container confirmation-faits (width >= 28rem) {
+  .confirmation-fait {
+    grid-template-columns: 7rem minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: var(--esp-5);
+  }
+}
 /* Une valeur par ligne dans un fait : un chemin écrit, une commande du pipeline et son niveau. */
 .confirmation-ligne {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   column-gap: var(--esp-2);
+}
+/* « Écrit dans 6 chemins » : le nombre exact, en texte principal, sur la ligne du titre (sous le titre au-delà de 28 rem). */
+.confirmation-compte {
+  color: var(--texte);
+}
+.confirmation-chemins {
+  display: grid;
+  max-block-size: var(--chemins-max, none);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-block-end: 1px solid transparent;
+}
+.confirmation-chemins[data-deborde] {
+  border-block-end-color: var(--trait-2);
 }

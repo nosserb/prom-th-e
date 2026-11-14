@@ -93,12 +93,27 @@ const suivreFoyer = (f: () => void): (() => void) => {
 }
 const useFoyer = (): Foyer => useSyncExternalStore(suivreFoyer, () => foyer, () => foyer)
 
+/** Départ du foyer de ce chargement, noté une fois : l'inscription et l'allumage comptent depuis le même instant. */
+function departDuFoyer(): number {
+  departAllumage ??= performance.now()
+  return departAllumage
+}
+
+/**
+ * Retard de l'inscription du logo, en ms : négatif pour la reprendre où elle en est (un remontage pendant l'inscription), null
+ * quand elle est finie pour ce chargement ou sous mouvement réduit (le logo est alors entier tout de suite).
+ */
+function retardDInscription(): number | null {
+  if (reduit()) return null
+  const ecoule = performance.now() - departDuFoyer()
+  return ecoule < INSCRIPTION ? -ecoule : null
+}
+
 /** Lance (ou reprend) la fenêtre d'allumage de ce chargement. Rend la fonction qui l'interrompt au démontage. */
 function allumer(): () => void {
   if (reduit()) return () => undefined
   const maintenant = performance.now()
-  departAllumage ??= maintenant
-  const debutBraises = departAllumage + INSCRIPTION
+  const debutBraises = departDuFoyer() + INSCRIPTION
   const fin = debutBraises + ALLUMAGE
   if (maintenant >= fin) return () => undefined
   const minuteries: number[] = []
@@ -158,11 +173,17 @@ export function Flame({ animated = false, className, title }: { animated?: boole
   )
 }
 
+/** L'entrée du logo : `aucune` (le logo gravé, là d'emblée) ou `inscription` (celle du hero, MVT 5). */
+export type EntreeDuLogo = 'aucune' | 'inscription'
+
 /**
  * Le logo complet : flamme, nom en lettres d'or, frise et nom grec. Dessin d'origine, reflet retiré (ARB 1.1, DEC 10).
  * Sa flamme vacille pendant l'allumage du hero et au survol (le foyer, plus haut).
+ * `entrance` (CD, arbitrage de P3 et P7) : l'entrée est un mouvement de la primitive, une seule par logo, et la page ne
+ * l'éteint pas. `inscription` se joue une fois par chargement, depuis le départ du foyer : un remontage pendant l'inscription
+ * la reprend où elle en est, après elle le logo est entier. Rien sous mouvement réduit.
  */
-export function Logo({ className, svgRef }: { className?: string; svgRef?: Ref<SVGSVGElement> }) {
+export function Logo({ className, svgRef, entrance = 'aucune' }: { className?: string; svgRef?: Ref<SVGSVGElement>; entrance?: EntreeDuLogo }) {
   const { name, frieze, width } = useMemo(() => {
     const rows = namePixels()
     const n = rows[0]?.length ?? 0
@@ -182,6 +203,8 @@ export function Logo({ className, svgRef }: { className?: string; svgRef?: Ref<S
     }
   }, [])
   const { auto, survol } = useFoyer()
+  // Lu une fois, au premier rendu : le retard ne change plus, l'animation CSS suit son horloge.
+  const [retard] = useState(() => (entrance === 'inscription' ? retardDInscription() : null))
   useEffect(() => allumer(), [])
   return (
     <svg
@@ -197,7 +220,8 @@ export function Logo({ className, svgRef }: { className?: string; svgRef?: Ref<S
       onPointerLeave={() => changerFoyer({ survol: false })}
     >
       <FlameCells animated={auto || survol} />
-      <g className="logo-grave">
+      {/* logo-grave : la classe que hero.css lit encore, à retirer quand le hero passe à `entrance` (et avec l'héritage). */}
+      <g className="logo-grave logo-entree" data-entree={retard === null ? undefined : 'inscription'} style={retard === null ? undefined : ({ '--logo-retard': `${Math.round(retard)}ms` } as CSSProperties)}>
         {name.map((row, i) => (row.d ? <path key={i} d={row.d} fill={row.color} /> : null))}
         <path d={frieze} fill={BRONZE} />
         <text x={21 + (width - 21) / 2} y={21.55} textAnchor="middle" fontSize={2.25} letterSpacing={0.55} fill={NAME_GOLD[5]} fontFamily="Georgia, 'Times New Roman', serif">
@@ -313,8 +337,10 @@ interface Braise {
  * seconde sur l'horloge du feu : chaque pas, une braise monte d'une cellule et dérive parfois d'une cellule de côté. Le canvas
  * ne couvre qu'une colonne au-dessus de la flamme. Hors de l'allumage, sans survol, sous mouvement réduit : rien ne tourne.
  * Pendant l'allumage, aucune braise ne vit au-delà de sa fin : à 4,8 s, le canvas est vide.
+ * `className` (CD, arbitrage de P3 et P7) : la page place le canvas (position absolue dans l'hôte, empilement). Sa géométrie
+ * reste calculée ici, en cellules du logo, et posée en ligne.
  */
-export function Embers({ anchor }: { anchor: RefObject<SVGSVGElement | null> }) {
+export function Embers({ anchor, className }: { anchor: RefObject<SVGSVGElement | null>; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const { finBraises, survol } = useFoyer()
   const braises = useRef<Braise[]>([])
@@ -389,5 +415,5 @@ export function Embers({ anchor }: { anchor: RefObject<SVGSVGElement | null> }) 
   }, [anchor])
 
   useFeu(actif, ref, pas)
-  return <canvas ref={ref} className="braises" aria-hidden="true" />
+  return <canvas ref={ref} className={className ? `braises ${className}` : 'braises'} aria-hidden="true" />
 }

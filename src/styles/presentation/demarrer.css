@@ -1,0 +1,72 @@
+/*
+ * Présentation, ι : démarrer (P7 ; UX 4.9 ; MVP 2 ι ; catalogue du mouvement, ligne 21). Importée par Demarrer.tsx.
+ * Deux voies, la console web et la TUI, côte à côte à partir de 56 rem de conteneur. Chaque commande sur sa ligne de registre :
+ * la commande, sa note dessous, « Copier » à droite. Puis le cadre d'usage sous un filet. Écrite de l'étroit vers le large.
+ * Espacements serrés d'un cran pour tenir 1 020 px à 390 × 844 hors ligne, ligne d'état comprise (CD, arbitrage de P3 et P7) :
+ * le titre de voie colle à sa liste (8 px), 24 px entre les voies et avant le cadre, 12 px avant chaque prérequis.
+ */
+@layer pages {
+  .demarrer-voies {
+    display: grid;
+    gap: var(--esp-5) var(--esp-colonnes);
+  }
+  .demarrer-voie {
+    min-inline-size: 0;
+  }
+  .demarrer-titre {
+    margin-block-end: var(--esp-2);
+    color: var(--texte);
+  }
+  .demarrer-lignes {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-block-start: 1px solid var(--trait-2);
+  }
+  .demarrer-ligne {
+    padding-block: var(--esp-1);
+    border-block-end: 1px solid var(--trait);
+  }
+  /* La commande et sa note à gauche, « Copier » à droite sur les deux lignes. */
+  .demarrer-commande {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--esp-3);
+  }
+  .demarrer-commande > :last-child {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .demarrer-note {
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  .demarrer-etat {
+    margin-block-start: var(--esp-1);
+  }
+  .demarrer-prerequis {
+    max-inline-size: 60ch;
+    margin-block-start: var(--esp-3);
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  .demarrer-cadre {
+    max-inline-size: 60rem;
+    margin-block-start: var(--esp-5);
+    padding-block-start: var(--esp-3);
+    border-block-start: 1px solid var(--trait-2);
+    font: var(--t-interface);
+    color: var(--texte-2);
+  }
+  .demarrer-cadre-titre {
+    font-weight: var(--graisse-forte);
+    color: var(--texte);
+  }
+
+  @container page (width >= 56rem) {
+    .demarrer-voies {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}

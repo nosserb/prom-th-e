@@ -1,0 +1,81 @@
+/*
+ * Rapports (P5 : ARB 3.4, UX 4.6, RESP 5.3 ligne 6 et 5.4). Les vues d'un passage, des constats et de l'historique sont dans
+ * audits.css, chargée par les vues partagées.
+ * Couverture sous les constats, repliée en une ligne en étroit (Repli), à côté d'eux à partir de 44 rem de page (3/2).
+ * Les constats viennent d'abord dans le DOM, et la grille les place à gauche sans `order` : l'ordre de tabulation suit la
+ * lecture, colonne principale puis colonne de côté.
+ */
+@layer pages {
+  .rapports-page {
+    display: grid;
+    align-content: start;
+    row-gap: var(--esp-5);
+    padding-block-end: var(--esp-8);
+  }
+  /* Un arrêt du clavier amené dans la vue garde de l'air autour de son anneau. */
+  .rapports-page :is(a[href], button, summary, input, select, [tabindex='0']) {
+    scroll-margin-block: var(--esp-4);
+  }
+  .rapports-page :is(h2, h3) {
+    margin: 0;
+  }
+  .rapports-grille {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: var(--esp-5) var(--esp-6);
+  }
+  @container page (width >= 44rem) {
+    .rapports-grille {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    }
+    .rapports-constats {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .rapports-couverture {
+      grid-column: 2;
+      grid-row: 1;
+    }
+  }
+  .rapports-constats {
+    display: grid;
+    align-content: start;
+    gap: var(--esp-4);
+    min-inline-size: 0;
+  }
+
+  /* Couverture : une ligne par module, le titre est le lien vers sa page. */
+  .rapports-modules {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .rapports-module {
+    display: grid;
+    grid-template-columns: var(--esp-5) minmax(0, 1fr) auto;
+    grid-template-areas:
+      'ordinal lien date'
+      '. etat etat';
+    align-items: center;
+    column-gap: var(--esp-2);
+    padding-block-end: var(--esp-2);
+    border-block-end: 1px solid var(--trait);
+  }
+  .rapports-module-ordinal {
+    grid-area: ordinal;
+  }
+  .rapports-module-lien {
+    display: flex;
+    grid-area: lien;
+    align-items: center;
+    min-block-size: var(--ligne-min);
+    color: var(--texte);
+  }
+  .rapports-module-etat {
+    grid-area: etat;
+  }
+  .rapports-module-date {
+    grid-area: date;
+  }
+}

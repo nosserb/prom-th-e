@@ -1,0 +1,90 @@
+/*
+ * Présentation, ζ : les erreurs vues pendant les tests et ce qui les rattrape (P9 ; ARB V7 ; RESP 6). Importée par
+ * Controles.tsx. Immobile : aucune animation, aucune transition.
+ * Le tableau est celui de la console (Table, composants/releve.css), empilé en blocs sous 44 rem de son conteneur. Ici : la
+ * cellule « Erreur » porte le titre, le texte, l'exemple en mono et le nom du contrôle. En blocs, elle prend toute la largeur
+ * sans rubrique, et une cellule vide (pas de mesure) ne s'écrit pas. En tableau, les colonnes courtes ont leur part (la
+ * moitié du tableau à elles trois), la première prend le reste. En étroit, le composant pose data-plie : les deux premiers contrôles, ceux qui ont une mesure avant
+ * et après, puis le bouton rouvre la liste (RESP 6 en prévoyait quatre : 390 px de plus à 390, voir C-P9).
+ * Écrite de l'étroit vers le large. Attributs lus : data-plie, data-rubrique (posé par Table).
+ */
+@layer pages {
+  .controles-releve[data-plie] .controles-tableau tbody > tr:nth-child(n + 3) {
+    display: none;
+  }
+  .controles-tableau td {
+    vertical-align: top;
+  }
+  .controles-titre {
+    display: block;
+    color: var(--texte);
+    font-weight: var(--graisse-forte);
+  }
+  .controles-texte {
+    display: block;
+    max-inline-size: 60ch;
+    margin-block-start: var(--esp-1);
+    color: var(--texte-2);
+  }
+  .controles-exemple {
+    display: block;
+    max-inline-size: 60ch;
+    margin-block-start: var(--esp-2);
+    padding: var(--esp-2) var(--esp-3);
+    border-inline-start: 2px solid var(--trait-2);
+    background: var(--creux);
+    color: var(--texte-2);
+  }
+  .controles-garde {
+    display: inline-block;
+    margin-block-start: var(--esp-2);
+    padding-inline: var(--esp-2);
+    border: 1px solid var(--trait-2);
+    border-radius: var(--r-controle);
+    color: var(--texte-2);
+    font: var(--t-note);
+  }
+  .controles-mesure {
+    color: var(--texte);
+    font-weight: var(--graisse-moyenne);
+  }
+  .controles-plier {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--ctl-m);
+    margin-block-start: var(--esp-2);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--or);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+
+  @container releve (width < 44rem) {
+    .controles-tableau td[data-rubrique='Erreur'] {
+      display: block;
+    }
+    .controles-tableau td[data-rubrique='Erreur']::before {
+      content: none;
+    }
+    .controles-tableau td:empty {
+      display: none;
+    }
+  }
+  /* En parts du tableau : à 44 rem, des largeurs fixes laisseraient à l'erreur moins de 200 px. */
+  @container releve (width >= 44rem) {
+    .controles-tableau th:nth-child(2) {
+      inline-size: 18%;
+    }
+    .controles-tableau th:nth-child(3) {
+      inline-size: 14%;
+    }
+    .controles-tableau th:nth-child(4) {
+      inline-size: 18%;
+    }
+  }
+}

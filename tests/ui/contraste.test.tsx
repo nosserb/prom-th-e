@@ -95,6 +95,20 @@ describe('jetons de couleur, lus dans les feuilles', () => {
     expect(echecs).toEqual([])
   })
 
+  // TUI (CD : C-jetons-tui) : du texte de TUI sur le fond du cadre, --creux ou --fond. Les rapports du CD vont de 5,08 à 18,49.
+  const TUI = ['--tui-accent', '--tui-dim', '--tui-ok', '--tui-danger', '--tui-alerte', '--tui-code', '--tui-direct', '--tui-memoire', '--tui-plan', '--tui-agent']
+
+  it('chaque couleur de texte de la TUI fait 4,5:1 au moins sur les deux fonds possibles du cadre', () => {
+    const echecs = TUI.flatMap((t) => ['--creux', '--fond'].filter((f) => contraste(jeton(t), jeton(f)) < 4.5).map((f) => `${t} sur ${f} : ${r2(contraste(jeton(t), jeton(f)))}`))
+    expect(echecs).toEqual([])
+    expect(r2(contraste(jeton('--tui-direct'), jeton('--fond')))).toBe(7.46)
+  })
+
+  it('les lignes d’un diff de la TUI se lisent sur leur fond (9,37 et 8,73, CD)', () => {
+    expect(r2(contraste(jeton('--tui-moins'), jeton('--tui-moins-fond')))).toBe(9.37)
+    expect(r2(contraste(jeton('--tui-plus'), jeton('--tui-plus-fond')))).toBe(8.73)
+  })
+
   it('le commentaire reste distinct de la cendre et de l’opérateur, qui ont presque sa clarté', () => {
     expect(ecart(jeton('--code-commentaire'), jeton('--texte-3'))).toBeGreaterThan(0.05)
     expect(ecart(jeton('--code-commentaire'), jeton('--code-operateur'))).toBeGreaterThan(0.05)

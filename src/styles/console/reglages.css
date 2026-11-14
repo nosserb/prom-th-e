@@ -1,0 +1,337 @@
+/*
+ * Réglages (P6 : ARB 3.4 et 1.1 ligne 11, UX 4.8, RESP 5.3 et 5.4 ligne 3, MVT 5 et 20). Importée par SettingsPage.tsx.
+ * Couche « pages ». Conteneur « page » : une colonne sous 44 rem de page, Cerveau et Moteur côte à côte au-delà (RESP 5.3).
+ * Un libellé et son aide, le contrôle dessous ou, pour une bascule, à droite. Un bouton à côté d'un champ s'aligne sur le champ,
+ * pas sur son libellé.
+ * Liste blanche : un seul tableau aux rôles écrits.
+ *   Sous 28 rem : des blocs. Nom et niveau, puis l'effet, puis l'action à droite (44 px au doigt). En-tête caché à la vue.
+ *   De 28 à 44 rem : commande, niveau, action, l'effet dessous.
+ *   À partir de 44 rem : commande, niveau, effet, action.
+ * Les groupes par catégorie se replient (bouton de tête de groupe). La barre de filtres et l'en-tête des colonnes collent à la
+ * page quand la page le permet (data-collante, posé par SettingsPage selon le budget de 20 % de la hauteur).
+ * Variables lues : --ossature-barre (ossature.css) ; --blanche-collant, hauteur de la barre de filtres quand elle colle, posée
+ * par la page. Variables posées : --blanche-niveau, --blanche-action (largeurs des colonnes fixes).
+ * Attributs lus : data-collante, aria-expanded.
+ */
+@layer pages {
+  .reglages-page {
+    /* « Destructrice » et son icône ; « Reverrouiller » et la sienne. */
+    --blanche-niveau: 8rem;
+    --blanche-action: 9.5rem;
+    display: grid;
+    align-content: start;
+    row-gap: var(--esp-5);
+    padding-block-end: var(--esp-8);
+  }
+  /* Un arrêt du clavier amené dans la vue garde de l'air autour de son anneau. */
+  .reglages-page :where(a[href], button, summary, input, select, [tabindex='0']) {
+    scroll-margin-block: var(--esp-4);
+  }
+  .reglages-titre {
+    margin: 0;
+    scroll-margin-block-start: var(--esp-4);
+  }
+
+  /* Ancres : une rangée qui passe à la ligne, juste sous l'en-tête. */
+  .reglages-ancres {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--esp-1) var(--esp-2);
+    margin-block-start: calc(var(--esp-4) * -1);
+  }
+
+  .reglages-colonnes {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    column-gap: var(--esp-6);
+  }
+  .reglages-partie {
+    display: grid;
+    align-content: start;
+    gap: var(--esp-4);
+    min-inline-size: 0;
+  }
+  .reglages-tete {
+    display: grid;
+    gap: var(--esp-1);
+  }
+
+  /* Un champ et son bouton : l'un sous l'autre sous 28 rem de page, côte à côte au-delà (plus bas). */
+  .reglages-rangee,
+  .reglages-ajout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--esp-3);
+  }
+  :is(.reglages-rangee, .reglages-ajout) > .reglages-champ {
+    flex-basis: 100%;
+  }
+  .reglages-champ {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
+  .reglages-action {
+    flex: none;
+    font: var(--t-interface);
+  }
+  .reglages-ajout-note {
+    flex: 1 0 100%;
+    margin: 0;
+  }
+
+  /* Dossiers autorisés. */
+  .reglages-dossiers {
+    margin: 0;
+    padding: 0;
+    border-block-start: 1px solid var(--trait);
+    list-style: none;
+  }
+  .reglages-dossier {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--esp-3);
+    min-block-size: var(--ligne-min);
+    padding-block: var(--esp-1);
+    border-block-end: 1px solid var(--trait);
+  }
+  .reglages-dossier > span {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .reglages-objet {
+    overflow-wrap: anywhere;
+  }
+
+  /* ------------------------------------------------------------ Liste blanche : filtres */
+  .blanche-filtres {
+    display: grid;
+    gap: var(--esp-2);
+    padding-block: var(--esp-2);
+    border-block-end: 1px solid var(--trait-2);
+    background: var(--fond);
+  }
+  .blanche-filtres[data-collante] {
+    position: sticky;
+    inset-block-start: var(--ossature-barre);
+    z-index: var(--z-collant);
+  }
+  .blanche-outils {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--esp-2) var(--esp-3);
+  }
+  .blanche-recherche {
+    flex: 1 1 auto;
+  }
+  .blanche-compte {
+    margin: 0;
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+
+  /* ------------------------------------------------------------ Liste blanche : tableau, sous 28 rem des blocs */
+  .blanche-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font: var(--t-interface);
+    color: var(--texte);
+  }
+  .blanche-table,
+  .blanche-table :where(thead, tbody, tr, th, td) {
+    display: block;
+  }
+  .blanche-table > thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .blanche-table th[scope='col'] {
+    color: var(--texte-2);
+    text-align: start;
+    white-space: nowrap;
+  }
+  /* Une ligne amenée au clavier reste sous la barre et l'en-tête qui collent. */
+  .blanche-table button {
+    scroll-margin-block-start: calc(var(--blanche-collant, 0px) + var(--ligne-min) + var(--esp-4));
+  }
+
+  /* Tête de groupe : la catégorie et son compte, le bouton qui la replie. */
+  .blanche-groupe > th {
+    padding: 0;
+    border-block-end: 1px solid var(--trait);
+    text-align: start;
+  }
+  .blanche-groupe-bouton {
+    display: flex;
+    align-items: center;
+    gap: var(--esp-2);
+    inline-size: 100%;
+    min-block-size: var(--rangee);
+    padding: 0 var(--esp-2);
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--texte);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+    text-align: start;
+    cursor: pointer;
+    transition: background-color var(--mvt-survol);
+  }
+  .blanche-groupe-bouton:focus-visible {
+    outline-offset: -2px;
+  }
+  .blanche-chevron {
+    flex: none;
+    inline-size: var(--ico-s);
+    block-size: var(--ico-s);
+    color: var(--texte-2);
+    transition: rotate var(--duree-1) var(--courbe-standard);
+  }
+  .blanche-groupe-bouton[aria-expanded='true'] > .blanche-chevron {
+    rotate: 90deg;
+  }
+  .blanche-groupe-compte {
+    color: var(--texte-2);
+    font: var(--t-note);
+    font-variant-numeric: tabular-nums;
+  }
+  @media (hover: hover) {
+    .blanche-groupe-bouton:hover {
+      background-color: color-mix(in srgb, var(--texte) 4%, transparent);
+    }
+  }
+
+  /* Une commande. */
+  .blanche-ligne {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'nom niveau'
+      'effet effet'
+      'action action';
+    align-items: center;
+    gap: var(--esp-1) var(--esp-3);
+    padding: var(--esp-3) var(--esp-2);
+    border-block-end: 1px solid var(--trait);
+  }
+  .blanche-ligne > td {
+    min-inline-size: 0;
+    padding: 0;
+  }
+  .blanche-nom {
+    grid-area: nom;
+    overflow-wrap: anywhere;
+  }
+  .blanche-niveau {
+    grid-area: niveau;
+  }
+  .blanche-ligne > .blanche-niveau {
+    display: grid;
+    justify-items: start;
+    gap: 2px;
+  }
+  .blanche-etat {
+    color: var(--texte-2);
+    font: var(--t-note);
+  }
+  .blanche-effet {
+    grid-area: effet;
+  }
+  .blanche-ligne > .blanche-effet {
+    color: var(--texte-2);
+  }
+  .blanche-action {
+    grid-area: action;
+  }
+  .blanche-ligne > .blanche-action {
+    justify-self: end;
+  }
+  .blanche-ligne > .blanche-action:empty {
+    display: none;
+  }
+
+  /* ------------------------------------------------------------ 28 à 44 rem : commande, niveau, action, l'effet dessous */
+  @container page (width >= 28rem) {
+    /* Le bouton à côté du champ descend de la hauteur du libellé (une ligne de --t-interface, 1lh dans cette police, et l'écart
+       du champ) : il s'aligne sur le champ, l'aide reste dessous. */
+    .reglages-rangee {
+      flex-wrap: nowrap;
+    }
+    :is(.reglages-rangee, .reglages-ajout) > .reglages-champ {
+      flex-basis: auto;
+    }
+    .reglages-action {
+      padding-block-start: calc(1lh + var(--esp-1));
+    }
+    .blanche-table > thead {
+      position: static;
+      inline-size: auto;
+      block-size: auto;
+      overflow: visible;
+      clip-path: none;
+      background: var(--fond);
+    }
+    .blanche-table[data-collante] > thead {
+      position: sticky;
+      inset-block-start: calc(var(--ossature-barre) + var(--blanche-collant, 0px));
+      z-index: var(--z-collant);
+    }
+    .blanche-table thead > tr,
+    .blanche-ligne {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--blanche-niveau) var(--blanche-action);
+      column-gap: var(--esp-3);
+    }
+    .blanche-table thead > tr {
+      grid-template-areas: 'nom niveau action';
+      padding: var(--esp-2);
+      border-block-end: 1px solid var(--trait-2);
+    }
+    .blanche-table thead .blanche-effet {
+      display: none;
+    }
+    .blanche-table thead .blanche-action {
+      text-align: end;
+    }
+    /* Commande en mono, niveau en --t-note, effet en --t-interface : les trois sur une même ligne de base. Le bouton en haut. */
+    .blanche-ligne {
+      grid-template-areas:
+        'nom niveau action'
+        'effet effet .';
+      align-items: baseline;
+      padding-block: var(--esp-2);
+    }
+    .blanche-ligne > .blanche-action {
+      align-self: start;
+    }
+    .blanche-ligne > .blanche-action:empty {
+      display: block;
+    }
+  }
+
+  /* ------------------------------------------------------------ À partir de 44 rem : deux colonnes, et le tableau complet */
+  @container page (width >= 44rem) {
+    .reglages-colonnes {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .blanche-table thead > tr,
+    .blanche-ligne {
+      grid-template-columns: minmax(0, 2fr) var(--blanche-niveau) minmax(0, 3fr) var(--blanche-action);
+    }
+    .blanche-table thead > tr,
+    .blanche-ligne {
+      grid-template-areas: 'nom niveau effet action';
+    }
+    .blanche-table thead .blanche-effet {
+      display: block;
+    }
+  }
+}

@@ -1,0 +1,165 @@
+/*
+ * Présentation, haut de page (P7 ; ARB 3.1, T24, V9, 2.6, critères 8, 11, 21, 22 ; RESP 6 ; MVT 5). Importée par Hero.tsx.
+ * Le logo seul sur sa rangée, à l'échelle entière : --hero-cellule (posée par Hero.tsx, en px CSS) donne n pixels d'écran entiers
+ * par cellule. La seule lueur de la page est ici, locale, sous la flamme du logo. L'inscription du nom est un mouvement de la
+ * primitive (`<Logo entrance="inscription">`, composants/marque.css) : la page n'y touche pas (CD, arbitrage de P3 et P7).
+ * Une colonne, puis 8 et 4 colonnes à partir de 56 rem de conteneur (fenêtre d'environ 980 px). Écrite de l'étroit vers le large.
+ * Variable lue : --hero-cellule. Attributs lus : data-palier (palier du logo), data-etat (relevé).
+ */
+@layer pages {
+  /* Contexte d'empilement : la lueur et les braises passent sous le contenu du hero, au-dessus du fond. */
+  .hero-bande {
+    isolation: isolate;
+    overflow: clip;
+  }
+  .hero-contenu {
+    padding-block: var(--esp-5) var(--esp-7);
+  }
+  .hero-ouverture {
+    font: var(--t-code);
+    color: var(--texte-2);
+  }
+
+  /* La rangée du logo. */
+  .hero-foyer {
+    position: relative;
+    margin-block-start: var(--esp-3);
+  }
+  /* La lueur (critère 8 : le seul radial-gradient) : un disque de 48 cellules centré sur le cœur de la flamme (cellule 9, 13),
+     12 % de feu au centre, nul au bord. */
+  .hero-foyer::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset-inline-start: calc(var(--hero-cellule, 3px) * -15);
+    inset-block-start: calc(var(--hero-cellule, 3px) * -11);
+    inline-size: calc(var(--hero-cellule, 3px) * 48);
+    block-size: calc(var(--hero-cellule, 3px) * 48);
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--feu) 12%, transparent), transparent);
+    pointer-events: none;
+  }
+  /* Le canvas des braises (`<Embers className="hero-braises">`) : la colonne de la flamme, cellules -3 à 21 en largeur, 6 en
+     hauteur depuis le haut du logo. Embers pose la même géométrie en ligne à sa première image : posée ici d'abord, la boîte ne
+     change pas quand il la reprend (QA, recette de P7, 7.7 : elle passait de toute la rangée à 6 cellules vers 2 s). */
+  .hero-braises {
+    position: absolute;
+    z-index: -1;
+    inset: 0 auto auto calc(var(--hero-cellule, 3px) * -3);
+    inline-size: calc(var(--hero-cellule, 3px) * 24);
+    block-size: calc(var(--hero-cellule, 3px) * 6);
+    pointer-events: none;
+  }
+  .hero-logo {
+    display: block;
+    inline-size: calc(var(--hero-cellule, 3px) * 110);
+    block-size: calc(var(--hero-cellule, 3px) * 22);
+    max-inline-size: 100%;
+  }
+
+  /* Sous le logo : le titre et l'action à gauche, le relevé à droite. */
+  .hero-corps {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--esp-5) var(--esp-colonnes);
+    margin-block-start: var(--esp-5);
+  }
+  .hero-titre {
+    color: var(--texte);
+  }
+  .hero-phrase {
+    margin-block-start: var(--esp-4);
+    color: var(--texte-2);
+  }
+
+  /* Région « État de la console locale » : la rangée d'action, puis la ligne d'état. */
+  .hero-etat {
+    display: grid;
+    gap: var(--esp-3);
+    margin-block-start: var(--esp-5);
+  }
+  /* En étroit, les deux boutons prennent toute la largeur (48 px de haut), le feu d'abord. */
+  .hero-rangee {
+    display: grid;
+    gap: var(--esp-2);
+  }
+
+  /* Relevé : un titre, trois lignes de registre, sans boîte ni bouton. Les lignes gardent leur place dans tous les états. */
+  .hero-releve-titre {
+    margin-block-end: var(--esp-3);
+    font: var(--t-interface);
+    font-weight: var(--graisse-forte);
+    color: var(--texte);
+  }
+  .hero-releve-corps {
+    display: grid;
+  }
+  .hero-releve-corps > * {
+    grid-area: 1 / 1;
+  }
+  .hero-releve[data-etat='vide'] .hero-releve-lignes {
+    visibility: hidden;
+  }
+  /* Une ligne : la rubrique en note sur une colonne commune, la valeur à côté. */
+  .hero-releve-ligne {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: var(--esp-3);
+  }
+  .hero-releve-rubrique {
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  .hero-releve-valeur {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--esp-1);
+    min-block-size: 1lh;
+  }
+  /* « N commandes autorisées, M verrouillées » prend deux lignes de 390 à 1920 px de fenêtre (trois à 320) : deux sont réservées
+     avant la lecture, et le relevé ne grandit plus quand la console répond. */
+  .hero-releve-politique .hero-releve-valeur {
+    min-block-size: 2lh;
+  }
+  .hero-releve-phrase {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: var(--esp-2);
+    padding-block-start: var(--esp-3);
+    border-block-start: 1px solid var(--trait-2);
+    font: var(--t-interface);
+    color: var(--texte-2);
+  }
+
+  .hero-reperes {
+    margin-block-start: var(--esp-6);
+  }
+
+  @container page (width >= 28rem) {
+    .hero-rangee {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--esp-3);
+    }
+  }
+
+  @container page (width >= 56rem) {
+    .hero-corps {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      align-items: start;
+    }
+    .hero-principal {
+      grid-column: 1 / span 8;
+    }
+    .hero-releve {
+      grid-column: 9 / -1;
+    }
+    /* Critère 21 (CD, arbitrage de P3 et P7) : sous le palier ×8 du logo, le titre prend le bas de --t-affiche, 2 rem. Le palier
+       vient de Hero.tsx, qui le calcule pour le logo : une seule source, aucune requête de hauteur recopiée. Axe optique inchangé. */
+    .hero-bande[data-palier]:not([data-palier='8']) .hero-titre {
+      font-size: 2rem;
+    }
+  }
+}

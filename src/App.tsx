@@ -1,6 +1,9 @@
 /** Racine de l'interface : la présentation, ou la console selon l'ancre de l'adresse. */
 import { lazy, Suspense, useEffect } from 'react'
-import { Loading, Toasts } from '@/components/ui.tsx'
+import { Loading } from '@/components/Message.tsx'
+import { Toasts } from '@/components/Overlay.tsx'
+// Écoute les gestes dès le démarrage : la console, chargée à la demande, en a besoin pour son premier changement de page.
+import '@/lib/geste.ts'
 import { parseRoute, useHash } from '@/lib/router.ts'
 import { ConnectionProvider, ToastProvider } from '@/services/stores.tsx'
 
@@ -15,9 +18,9 @@ export default function App() {
   const route = parseRoute(hash)
   const inConsole = route.page !== 'landing'
 
-  // En entrant dans la console ou en changeant de page, on repart du haut.
+  // En entrant dans la console ou en changeant de page, on repart du haut, tout de suite (MVT 11).
   useEffect(() => {
-    if (inConsole) window.scrollTo(0, 0)
+    if (inConsole) window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
   }, [inConsole, hash])
 
   return (
@@ -25,14 +28,15 @@ export default function App() {
       <ToastProvider>
         <Suspense
           fallback={
-            <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
-              <Loading label="Chargement…" />
+            <div className="attente-page">
+              <Loading label="Chargement de la page" />
             </div>
           }
         >
           {atelier && Atelier ? <Atelier /> : route.page === 'landing' ? <Landing anchor={route.anchor} /> : <ConsoleShell route={route} />}
         </Suspense>
-        <Toasts />
+        {/* Les notifications (5 s, l'erreur reste : MVT 9). L'atelier a sa propre pile, sur son propre fournisseur. */}
+        {atelier ? null : <Toasts />}
       </ToastProvider>
     </ConnectionProvider>
   )

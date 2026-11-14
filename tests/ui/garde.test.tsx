@@ -32,6 +32,8 @@ interface Declaration {
   line: number
   /** Prélude du bloc qui la contient (`.bouton`, `@font-face`…). */
   parent: string
+  /** Rang du bloc qui la contient (deux blocs de même prélude restent distincts), -1 au premier niveau. */
+  block: number
 }
 interface Block {
   prelude: string
@@ -49,6 +51,7 @@ function parse(css: string): Parsed {
   const declarations: Declaration[] = []
   const blocks: Block[] = []
   const open: string[] = []
+  const openIndex: number[] = []
   let buffer = ''
   let line = 1
   let start = 1
@@ -59,6 +62,7 @@ function parse(css: string): Parsed {
       const prelude = text.replace(/\s+/g, ' ')
       blocks.push({ prelude, line: start, parent: open.at(-1) ?? '' })
       open.push(prelude)
+      openIndex.push(blocks.length - 1)
       return
     }
     if (text && !text.startsWith('@')) {
@@ -66,10 +70,13 @@ function parse(css: string): Parsed {
       if (colon > 0) {
         const raw = text.slice(colon + 1).trim()
         const important = /!\s*important\s*$/i.test(raw)
-        declarations.push({ prop: text.slice(0, colon).trim().toLowerCase(), value: raw.replace(/!\s*important\s*$/i, '').trim(), important, line: start, parent: open.at(-1) ?? '' })
+        declarations.push({ prop: text.slice(0, colon).trim().toLowerCase(), value: raw.replace(/!\s*important\s*$/i, '').trim(), important, line: start, parent: open.at(-1) ?? '', block: openIndex.at(-1) ?? -1 })
       }
     }
-    if (end === '}') open.pop()
+    if (end === '}') {
+      open.pop()
+      openIndex.pop()
+    }
   }
   for (let i = 0; i < css.length; i++) {
     const c = css[i]
@@ -102,6 +109,10 @@ const at = (sheet: Sheet, line: number, message: string): string => `${sheet.fil
 const NAMED_COLORS = 'white|black|red|green|blue|yellow|orange|purple|pink|gray|grey|silver|gold|brown|navy|teal|maroon|olive|lime|aqua|cyan|magenta|fuchsia|crimson|coral|salmon|tomato|orangered|darkorange|ivory|beige|khaki|indigo|violet|turquoise'
 const COLOR = new RegExp(`#[0-9a-f]{3,8}\\b|\\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\\(|\\b(?:${NAMED_COLORS})\\b`, 'i')
 const WIDTH_QUERY = /\b(?:min-|max-)?width\b/i
+/** Le cadre de la TUI : le seul sélecteur sous lequel ses jetons de sens existent (semantiques.css). */
+const CADRE_TUI = "[data-cadre='tui']"
+/** Les feuilles où une couleur de la TUI peut paraître : ses trois feuilles de page et les deux fichiers de jetons. */
+const FEUILLES_TUI = /^(?:jetons\/(?:primitives|semantiques)|presentation\/(?:tui|tui-detail|demo))\.css$/
 const isLayout = (file: string): boolean => /^(?:console|presentation)\//.test(file) && !file.endsWith('/ossature.css')
 
 const RULES: Record<string, Rule> = {
@@ -188,6 +199,40 @@ const RULES: Record<string, Rule> = {
       .filter((s) => s.file !== 'utilitaires.css')
       .flatMap((s) => parse(s.css).declarations.filter((d) => d.prop === 'font-variation-settings').map((d) => at(s, d.line, `${d.prop}: ${d.value}`))),
 
+  // Un titre en Bricolage pose l'axe optique de sa taille à côté de son raccourci font (critère 1 d'ARB, `.partie-titre` l'avait
+  // oublié : CD, arbitrage de P3 et P7).
+  'un titre en --t-affiche ou --t-titre-N pose le --opsz de son jeton': (sheets) =>
+    sheets.flatMap((s) => {
+      const { declarations } = parse(s.css)
+      return declarations.flatMap((d) => {
+        const taille = d.prop === 'font' ? /^var\(--t-(affiche|titre-[123])\)$/.exec(d.value)?.[1] : undefined
+        if (!taille) return []
+        const voulu = `var(--opsz-${taille})`
+        return declarations.some((o) => o.block === d.block && o.prop === '--opsz' && o.value === voulu) ? [] : [at(s, d.line, `font: ${d.value} sans --opsz: ${voulu}`)]
+      })
+    }),
+
+  // Jetons de la TUI (CD : C-jetons-tui). Ses couleurs ne sortent pas de son cadre : elles ne vivent que dans les feuilles de la
+  // TUI et dans les jetons, les primitives ne sont lues que par les sémantiques, les sémantiques ne sont déclarées que sous le cadre.
+  'les --tui-* et --p-tui-* ne paraissent que dans les feuilles de la TUI et les jetons': (sheets) =>
+    sheets
+      .filter((s) => !FEUILLES_TUI.test(s.file))
+      .flatMap((s) => parse(s.css).declarations.filter((d) => /--(?:p-)?tui-/.test(`${d.prop} ${d.value}`)).map((d) => at(s, d.line, `${d.prop}: ${d.value}`))),
+
+  '--p-tui-* : déclarés dans jetons/primitives.css, lus seulement par jetons/semantiques.css': (sheets) =>
+    sheets.flatMap((s) =>
+      parse(s.css)
+        .declarations.filter((d) => (d.prop.startsWith('--p-tui-') && s.file !== 'jetons/primitives.css') || (/var\(\s*--p-tui-/.test(d.value) && s.file !== 'jetons/semantiques.css'))
+        .map((d) => at(s, d.line, `${d.prop}: ${d.value}`)),
+    ),
+
+  "--tui-* : déclarés seulement sous [data-cadre='tui'], dans jetons/semantiques.css": (sheets) =>
+    sheets.flatMap((s) =>
+      parse(s.css)
+        .declarations.filter((d) => d.prop.startsWith('--tui-') && !(s.file === 'jetons/semantiques.css' && d.parent.replaceAll('"', "'") === CADRE_TUI))
+        .map((d) => at(s, d.line, `${d.parent} { ${d.prop} }`)),
+    ),
+
   'pas de requête de largeur de fenêtre dans console/ et presentation/, hors ossature.css': (sheets) =>
     sheets
       .filter((s) => isLayout(s.file))
@@ -264,6 +309,45 @@ const FAULTY: Record<keyof typeof RULES, { sheets: Sheet[]; expected: string[] }
       { file: 'presentation/hero.css', css: ".hero h1 {\n  font: var(--t-affiche);\n  font-variation-settings: 'opsz' 96;\n}" },
     ],
     expected: ["presentation/hero.css:3 : font-variation-settings: 'opsz' 96"],
+  },
+  'un titre en --t-affiche ou --t-titre-N pose le --opsz de son jeton': {
+    sheets: [
+      { file: 'composants/texte.css', css: '.t-titre-1 {\n  font: var(--t-titre-1);\n  --opsz: var(--opsz-titre-1);\n}\n.t-chapeau {\n  font: var(--t-chapeau);\n}' },
+      { file: 'composants/partie.css', css: '.partie-titre {\n  font: var(--t-titre-1);\n  color: var(--texte);\n}\n.partie-sous {\n  font: var(--t-titre-2);\n  --opsz: var(--opsz-titre-3);\n}' },
+      { file: 'presentation/hero.css', css: '.hero h1 {\n  --opsz: var(--opsz-affiche);\n}\n.hero h1 {\n  font: var(--t-affiche);\n}' },
+    ],
+    expected: [
+      'composants/partie.css:2 : font: var(--t-titre-1) sans --opsz: var(--opsz-titre-1)',
+      'composants/partie.css:6 : font: var(--t-titre-2) sans --opsz: var(--opsz-titre-2)',
+      'presentation/hero.css:5 : font: var(--t-affiche) sans --opsz: var(--opsz-affiche)',
+    ],
+  },
+  'les --tui-* et --p-tui-* ne paraissent que dans les feuilles de la TUI et les jetons': {
+    sheets: [
+      { file: 'jetons/primitives.css', css: ':root {\n  --p-tui-rose: #ff5fd7;\n}' },
+      { file: 'jetons/semantiques.css', css: "[data-cadre='tui'] {\n  --tui-direct: var(--p-tui-rose);\n}" },
+      { file: 'presentation/tui.css', css: ".tui-invite[data-mode='direct'] {\n  color: var(--tui-direct);\n}" },
+      { file: 'composants/message.css', css: '.message-mot {\n  color: var(--tui-alerte);\n}' },
+      { file: 'presentation/validation.css', css: '.validation-puce {\n  background: var(--tui-direct);\n}' },
+    ],
+    expected: ['composants/message.css:2 : color: var(--tui-alerte)', 'presentation/validation.css:2 : background: var(--tui-direct)'],
+  },
+  '--p-tui-* : déclarés dans jetons/primitives.css, lus seulement par jetons/semantiques.css': {
+    sheets: [
+      { file: 'jetons/primitives.css', css: ':root {\n  --p-tui-cyan: #5fd7d7;\n}' },
+      { file: 'jetons/semantiques.css', css: "[data-cadre='tui'] {\n  --tui-plan: var(--p-tui-cyan);\n}" },
+      { file: 'jetons/echelles.css', css: ':root {\n  --p-tui-gris: #9c9183;\n}' },
+      { file: 'presentation/tui.css', css: '.tui-plan {\n  color: var(--p-tui-cyan);\n}' },
+    ],
+    expected: ['jetons/echelles.css:2 : --p-tui-gris: #9c9183', 'presentation/tui.css:2 : color: var(--p-tui-cyan)'],
+  },
+  "--tui-* : déclarés seulement sous [data-cadre='tui'], dans jetons/semantiques.css": {
+    sheets: [
+      { file: 'jetons/semantiques.css', css: ":root {\n  --tui-plan: var(--p-tui-cyan);\n}\n[data-cadre='tui'] {\n  --tui-plan: var(--p-tui-cyan);\n}\n[data-cadre=\"tui\"] {\n  --tui-agent: var(--p-tui-violet);\n}" },
+      { file: 'presentation/tui.css', css: "[data-cadre='tui'] {\n  --tui-accent: var(--feu);\n}" },
+      { file: 'presentation/demo.css', css: '.demo {\n  --tui-o: var(--ambre);\n}' },
+    ],
+    expected: ['jetons/semantiques.css:2 : :root { --tui-plan }', "presentation/tui.css:2 : [data-cadre='tui'] { --tui-accent }", 'presentation/demo.css:2 : .demo { --tui-o }'],
   },
   'pas de requête de largeur de fenêtre dans console/ et presentation/, hors ossature.css': {
     sheets: [

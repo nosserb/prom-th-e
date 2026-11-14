@@ -1,7 +1,7 @@
 /*
  * Calque : la fenêtre modale (B-plan 1.4, ARB T14 et 3.3, MVT 7 et 8, RESP 5.5).
  * Variables : --calque-l (largeur, selon data-taille), --calque-colonne (bord gauche de la colonne de contenu, que l'ossature
- * de la console posera sur :root en F4 pour ancrer la confirmation au bas de sa colonne, 0 sinon).
+ * de la console pose sur :root en large, ossature.css, pour ancrer la confirmation au bas de sa colonne, 0 sinon).
  * Attributs lus : data-placement, data-etat (usePresence), data-taille. Une requête de largeur de fenêtre est permise ici
  * (echelles.css) : sous 37,5 rem, la fenêtre devient une feuille ancrée en bas, ou en haut si elle contient un champ de texte.
  * Sous 30 rem de haut (zoom à 400 %, téléphone couché), le panneau entier défile pour que ses boutons restent atteignables.
@@ -173,8 +173,9 @@
     align-items: stretch;
     padding: var(--esp-3) var(--esp-4) max(var(--esp-4), env(safe-area-inset-bottom));
   }
+  /* La hauteur passe par --bouton-h : le remplissage qui centre le libellé la suit (bouton.css). */
   .calque-pied > [data-variante] {
-    min-block-size: var(--ctl-l);
+    --bouton-h: var(--ctl-l);
   }
 }
 

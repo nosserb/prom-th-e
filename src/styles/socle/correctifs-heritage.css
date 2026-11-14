@@ -1,0 +1,21 @@
+/*
+ * Deux fuites de heritage/base.css (C-P7 §7.2-4), corrigées sans toucher aux feuilles gelées. Importé dans la couche « heritage »,
+ * juste après base.css (index.css) : à spécificité égale, ces règles battent celles de base.css, et seulement elles. Les feuilles
+ * héritées chargées ensuite (console.css, landing.css) gardent leurs rayons (.btn, .carte) tant qu'elles existent, et toute
+ * couche plus haute (composants, pages) pose les siens. Placées dans le socle, elles écraseraient aussi ces rayons hérités.
+ * Ce fichier disparaît avec l'héritage.
+ */
+
+/* `:focus-visible { border-radius: 6px }` arrondissait l'élément focalisé (lien de l'ossature, de la présentation, champ) quand
+   aucune couche ne pose son rayon : un rayon hors de l'échelle, sur l'élément et sur son anneau. Sont exclues les classes dont
+   base.css pose le rayon après sa règle de focus, à spécificité égale (.btn-s, 8 px, l'emportait) : sans l'exclusion, cette
+   règle, chargée après, les rendrait carrées au focus. :where() garde la spécificité de :focus-visible seul. */
+:focus-visible:not(:where(.badge, .barre, .btn, .btn-l, .btn-s, .carte, .encadre, .modale, .os, .point, .ps-bloc, .saisie, .segments, .toast)) {
+  border-radius: 0;
+}
+
+/* `html { scroll-padding-top: 84px }` : la barre de l'ancienne présentation. Chaque ossature pose la sienne (console/ossature.css,
+   presentation/ossature.css) : partout ailleurs (atelier, page sans barre), rien ne colle en haut. */
+html {
+  scroll-padding-top: 0;
+}

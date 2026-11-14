@@ -1,0 +1,256 @@
+/*
+ * Tableau de bord (P2 : ARB 3.2, U8, UX 4.1, RESP 5.3 et 5.4, MVT 20 et 21). Pas de boîte : la bande d'état est un registre,
+ * les parties sont des bandes à filet de tête, les lignes sont séparées par --trait. Aucune animation, aucune transition.
+ * Écrit de l'étroit vers le large, par requêtes du conteneur « page » (.vue-contenu), du registre et du relevé, aux pas de 28,
+ * 44 et 56 rem.
+ * Bande d'état : 88 px à partir de 28 rem de registre (rubrique, mot d'état, une valeur), une ligne de 44 px par système en
+ * dessous (rubrique, mot d'état, valeur à droite, coupée avec son titre).
+ * « À traiter » sur 2/3 et « Activité sur 14 jours » sur 1/3 à partir de 44 rem de page, l'un sous l'autre en dessous.
+ * Dernières opérations (relevé, empilé à 28) : le type passe sous l'opération quand sa colonne se masque, sous 44 rem.
+ * Attributs lus : data-litteral (valeur de la bande en mono), data-raison (raison d'un refus, en texte principal, critère 15).
+ */
+@layer pages {
+  .tdb-page {
+    display: grid;
+    align-content: start;
+    row-gap: var(--esp-4);
+    padding-block-end: var(--esp-8);
+  }
+
+  /* ------------------------------------------------------------ Bande d'état */
+  .tdb-systeme {
+    row-gap: var(--esp-1);
+    padding-block: var(--esp-3);
+  }
+  .tdb-systeme-corps {
+    display: grid;
+    row-gap: var(--esp-1);
+    min-inline-size: 0;
+  }
+  .tdb-systeme-etat {
+    display: flex;
+    align-items: center;
+    min-inline-size: 0;
+    color: var(--texte);
+  }
+  .tdb-systeme-valeur {
+    min-inline-size: 0;
+    overflow: hidden;
+    font: var(--t-note);
+    color: var(--texte-2);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tdb-systeme-valeur[data-litteral] {
+    font: var(--t-donnee);
+    font-variant-ligatures: none;
+  }
+  /* Sous 28 rem de registre, une ligne par système : la rubrique sur sa colonne, le mot d'état, la valeur à droite. Une valeur
+     qui ne tient pas passe sous le mot d'état, alignée à gauche, et se replie au besoin : rien n'est coupé par une ellipse. */
+  @container registre (width < 28rem) {
+    .tdb-systeme {
+      grid-template-columns: 5.5rem minmax(0, 1fr);
+      align-items: center;
+      column-gap: var(--esp-3);
+      min-block-size: 2.75rem;
+      padding-block: var(--esp-2);
+    }
+    .tdb-systeme-corps {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 2px var(--esp-3);
+    }
+    .tdb-systeme-valeur {
+      max-inline-size: 100%;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  /* Faits des systèmes, repliés sous la bande. Le marqueur du résumé reste : il dit que la ligne s'ouvre. */
+  .tdb-faits > summary {
+    padding-block: calc((var(--ctl-m) - 1lh) / 2);
+    font: var(--t-note);
+    font-weight: var(--graisse-moyenne);
+    color: var(--texte-2);
+    cursor: pointer;
+  }
+  .tdb-faits[open] > summary {
+    margin-block-end: var(--esp-2);
+  }
+  .tdb-faits-note {
+    margin-block-start: var(--esp-3);
+  }
+
+  /* ------------------------------------------------------------ À traiter et activité */
+  .tdb-milieu {
+    display: grid;
+    align-items: start;
+    row-gap: var(--esp-4);
+  }
+  @container page (width >= 44rem) {
+    .tdb-milieu {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+      column-gap: var(--esp-6);
+    }
+  }
+  .tdb-a-traiter,
+  .tdb-activite {
+    display: grid;
+    align-content: start;
+    row-gap: var(--esp-3);
+  }
+  .tdb-a-traiter-titre {
+    display: flex;
+    align-items: baseline;
+    gap: var(--esp-3);
+  }
+
+  /* Une ligne de 36 px au moins : la marque (jauge de gravité ou issue), l'objet et son détail, le lien. */
+  .tdb-lignes {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-block-start: 1px solid var(--trait);
+  }
+  .tdb-ligne {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--esp-3);
+    min-block-size: var(--ligne-min);
+    padding-block: var(--esp-1);
+    border-block-end: 1px solid var(--trait);
+  }
+  /* Sous 28 rem, le lien passe sous l'objet : son libellé s'aligne sur l'objet, le remplissage du bouton déborde à gauche. */
+  .tdb-ligne-action {
+    grid-column: 2;
+    justify-self: start;
+    margin-inline-start: calc(var(--esp-2) * -1);
+  }
+  @container page (width >= 28rem) {
+    .tdb-ligne {
+      grid-template-columns: 7.5rem minmax(0, 1fr) auto;
+      column-gap: var(--esp-4);
+    }
+    .tdb-ligne-action {
+      grid-column: auto;
+      margin-inline-start: 0;
+    }
+  }
+  .tdb-ligne-marque {
+    display: flex;
+    align-items: center;
+  }
+  .tdb-ligne-objet {
+    display: grid;
+    min-inline-size: 0;
+  }
+  .tdb-ligne-titre {
+    color: var(--texte);
+  }
+  .tdb-ligne-detail {
+    font: var(--t-note);
+    color: var(--texte-2);
+    overflow-wrap: anywhere;
+  }
+
+  /* Rien à traiter : la phrase, puis les trois points de départ (U8), en liens sans contour. */
+  .tdb-rien {
+    display: grid;
+    justify-items: start;
+    gap: var(--esp-2);
+  }
+  .tdb-rien-phrase {
+    font-weight: var(--graisse-moyenne);
+    color: var(--texte);
+  }
+  .tdb-departs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--esp-1) var(--esp-2);
+    margin: 0 0 0 calc(var(--esp-2) * -1);
+    padding: 0;
+    list-style: none;
+  }
+  .tdb-couverture a {
+    color: var(--texte);
+  }
+
+  /* Activité : trois nombres en ligne avec leur libellé, puis la vitesse du modèle. */
+  .tdb-chiffres {
+    align-items: baseline;
+  }
+  .tdb-vitesse {
+    display: grid;
+    justify-items: start;
+    gap: var(--esp-2);
+  }
+  /* En casse de phrase, dans la forme des libellés des trois nombres au-dessus (décision 16, arbitrage du CD sur P2). */
+  .tdb-vitesse-titre {
+    margin: 0;
+    font: var(--t-interface);
+    color: var(--texte-2);
+  }
+  .tdb-vitesse-valeur {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--esp-2);
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  .tdb-vitesse-valeur > span {
+    color: var(--texte);
+  }
+  /* Tête d'un état vide : la phrase que les tests lisent, en texte principal, la suite en --texte-2. */
+  .tdb-vide-tete {
+    color: var(--texte);
+  }
+
+  /* ------------------------------------------------------------ Dernières opérations */
+  .tdb-operation {
+    display: grid;
+    gap: 2px;
+    min-inline-size: 0;
+  }
+  .tdb-operation-titre {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--esp-2);
+    min-inline-size: 0;
+  }
+  .tdb-operation-tui,
+  .tdb-operation-type {
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  .tdb-operation-detail {
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  .tdb-operation-detail[data-raison] {
+    color: var(--texte);
+  }
+  /* Le type a sa colonne à partir de 44 rem de relevé. De 28 à 44 rem, elle se masque et le type passe sous l'opération (RESP 5.4).
+     Sous 28 rem, le relevé en blocs remontre chaque cellule avec sa rubrique, le type compris : il n'est pas répété. */
+  .tdb-operation-type {
+    display: none;
+  }
+  @container releve (width >= 28rem) and (width < 44rem) {
+    .tdb-operation-type {
+      display: block;
+    }
+  }
+  .tdb-operations time {
+    white-space: nowrap;
+  }
+  /* Un arrêt du clavier amené dans la vue garde de l'air autour de son anneau, au lieu de s'arrêter au ras du bord. */
+  .tdb-page :is(a[href], button, summary) {
+    scroll-margin-block: var(--esp-4);
+  }
+}

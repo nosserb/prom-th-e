@@ -9,13 +9,19 @@
   margin: 0;
   font: var(--t-interface);
 }
-/* Un libellé long n'écrase pas la valeur : sa colonne prend au plus 40 % (RESP R13). */
+/* Un libellé long n'écrase pas la valeur : sa colonne prend la largeur de ses libellés, au plus 40 % (RESP R13), au moins 7 rem.
+   fit-content(40%) vaut max(min-content, min(max-content, 40%)) ; le plancher de 7 rem passe par le libellé lui-même. Un mot-clé
+   intrinsèque (max-content) n'est pas admis dans min() : l'ancienne valeur était rejetée, et chaque liste « en ligne »
+   s'affichait en pile (P2 §10, P9 §7.5). */
 .liste-faits[data-disposition='ligne'] {
-  grid-template-columns: minmax(7rem, min(max-content, 40%)) minmax(0, 1fr);
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
   column-gap: var(--esp-5);
 }
 .liste-faits[data-disposition='ligne'] .fait {
   display: contents;
+}
+.liste-faits[data-disposition='ligne'] .fait > dt {
+  min-inline-size: 7rem;
 }
 .liste-faits[data-disposition='pile'] .fait {
   display: grid;

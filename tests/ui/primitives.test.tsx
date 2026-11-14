@@ -30,6 +30,20 @@ const fs = (globalThis as unknown as { process: { getBuiltinModule(id: 'node:fs'
 const ici = import.meta.url
 const lire = (feuille: string): string => fs.readFileSync(new URL(`../../src/styles/${feuille}`, ici), 'utf8')
 
+/** Le texte que Ps dessine : tout son texte, moins la commande donnée au lecteur d'écran (.ps-lu). */
+function dessin(el: Element | null | undefined): string {
+  const copie = el?.cloneNode(true) as Element | undefined
+  copie?.querySelector('.ps-lu')?.remove()
+  return copie?.textContent ?? ''
+}
+/** Les nœuds de texte d'un élément, dans l'ordre. */
+function textes(el: Element): Text[] {
+  const marche = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  const tous: Text[] = []
+  while (marche.nextNode()) tous.push(marche.currentNode as Text)
+  return tous
+}
+
 /**
  * Fin d'animation. Sans AnimationEvent (jsdom), React écoute la forme préfixée : les deux sont envoyées, il n'en entend qu'une.
  */
@@ -639,7 +653,7 @@ describe('CommandConfirm', () => {
     }
   })
 
-  it('alertdialog sans croix ni sous-titre. Lu à l’ouverture : la question, la commande, la ligne du niveau, et rien d’autre (UX C3, QA F3 §6)', () => {
+  it('alertdialog sans croix ni sous-titre. Lu à l’ouverture : la question, la commande, la ligne du niveau, puis ce qu’elle écrit et ce qu’elle contacte (UX C3, B-decisions 20)', () => {
     let vue = render(<CommandConfirm preview={LECTURE} origine="toi" onConfirm={rien} onCancel={rien} />)
     let fenetre = screen.getByRole('alertdialog', { name: 'Exécuter cette commande ?' })
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -652,17 +666,21 @@ describe('CommandConfirm', () => {
 
     vue = render(<CommandConfirm preview={SENSIBLE} origine="modele" explication="Pour garder l’état des trois profils." onConfirm={rien} onCancel={rien} />)
     fenetre = screen.getByRole('alertdialog', { name: 'Exécuter cette commande ?' })
-    expect(fenetre).toHaveAccessibleDescription(new RegExp(`^${echappe(ECRITURE)}\\s*Sensible\\s*${echappe(PHRASE_DU_NIVEAU.sensitive)}$`))
+    // Puis les faits (« Écrit dans », « Contacte ») : ce que la commande touche s'entend avant la case (recette de P3, 1.6).
+    expect(fenetre).toHaveAccessibleDescription(
+      new RegExp(`^${echappe(ECRITURE)}\\s*Sensible\\s*${echappe(PHRASE_DU_NIVEAU.sensitive)}\\s*Écrit dans\\s*${echappe(String.raw`C:\Users\toi\Documents\pare-feu.csv`)}$`),
+    )
     // La case n'est pas dans la description : son libellé et son aide sont lus une fois, quand elle prend le focus.
     const accord = screen.getByRole('checkbox', { name: CASE_SENSIBLE })
     expect(accord).toHaveAccessibleDescription(AIDE_CASE)
-    // L'ordre : la commande, le niveau, la note du modèle, l'explication, la case, puis les boutons.
+    // L'ordre (B-decisions 15 bis) : la commande, le niveau, la note du modèle, « Écrit dans », la case, l'explication, les boutons.
     const ordre = [
       fenetre.querySelector('pre[data-commande]'),
       within(fenetre).getByText('Sensible'),
-      within(fenetre).getByText('Proposée par le modèle. Rien ne s’exécute sans ton accord.'),
-      within(fenetre).getByText('Pour garder l’état des trois profils.'),
+      within(fenetre).getByText('Proposée par le modèle.'),
+      within(fenetre).getByText('Écrit dans'),
       accord,
+      within(fenetre).getByText('Pour garder l’état des trois profils.'),
       within(fenetre).getByRole('button', { name: 'Exécuter' }),
       within(fenetre).getByRole('button', { name: 'Annuler' }),
     ]
@@ -956,17 +974,69 @@ describe('signaux d’état', () => {
     expect(screen.getByRole('button', { name: 'Tout afficher (4 étapes)' })).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it('Ps : la commande se lit d’un seul tenant, une fois, dans les trois formes (recette de P3, 3.9)', () => {
+    // Chrome lit chaque bloc en ligne (commande, paramètre, segment de chemin) à part, avec un espace entre deux : « C:\ Users\ ».
+    // Le dessin est caché à l'arbre morceau par morceau, et la commande y est donnée une fois, entière (vu par CDP dans Chrome).
+    const commande = String.raw`Set-Content -Path C:\Users\toi\Documents\essai.txt -Value ok`
+    for (const as of ['ligne', 'bloc', 'commande'] as const) {
+      const vue = render(
+        <>
+          <Ps as={as} id="cmd" code={commande} />
+          <div role="group" aria-label="Témoin" aria-describedby="cmd" />
+        </>,
+      )
+      const racine = vue.container.querySelector('#cmd') as HTMLElement
+      // Le dessin garde la commande telle quelle.
+      expect(dessin(racine), as).toBe(commande)
+      // Hors du dessin caché, un seul texte : la commande entière, hors de la vue (.sr).
+      const lus = textes(racine).filter((t) => !t.parentElement?.closest('[aria-hidden="true"]'))
+      expect(lus.map((t) => t.textContent), as).toEqual([commande])
+      const lu = racine.querySelector('.ps-lu')
+      expect(lu, as).toHaveClass('sr')
+      expect(lus[0]?.parentElement, as).toBe(lu)
+      // Aucune enveloppe autour du dessin : aucune partie cachée ne porte la commande entière, une recherche par le texte trouve .ps-lu seul.
+      expect([...racine.querySelectorAll('[aria-hidden="true"]')].filter((el) => el.textContent?.includes(commande)), as).toEqual([])
+      expect(within(racine).getByText(commande), as).toBe(lu)
+      // Ce qui la désigne la lit une fois, sans espace ajouté.
+      expect(screen.getByRole('group', { name: 'Témoin' }), as).toHaveAccessibleDescription(commande)
+      vue.unmount()
+    }
+    // Copier à la main la commande sélectionnée la donne une fois : le texte lu n'est pas sélectionnable.
+    expect(lire('composants/code.css')).toMatch(/\.ps-lu\s*\{[^}]*user-select:\s*none/)
+  })
+
   it('Ps : la commande à confirmer garde son texte exact, un chemin se coupe après ses barres', () => {
     const commande = String.raw`Get-ChildItem -Path C:\Users\toi\Documents -Recurse | Select-Object FullName`
     const { container } = render(<Ps as="commande" code={commande} />)
     const bloc = container.querySelector('pre.bloc-code[data-commande]')
-    expect(bloc?.textContent).toBe(commande)
+    expect(dessin(bloc)).toBe(commande)
     expect(bloc?.querySelectorAll('wbr')).toHaveLength(3)
     expect(bloc?.querySelector('.k-cmd')?.textContent).toBe('Get-ChildItem')
     // Chaque segment du chemin est entier dans son span (RESP R10) : la ligne se coupe après une barre, jamais dans un nom.
     expect([...(bloc?.querySelectorAll('.chemin') ?? [])].map((s) => s.textContent)).toEqual(['C:\\', 'Users\\', 'toi\\', 'Documents'])
     // Les espaces restent hors des segments : la ligne peut toujours se couper à l'espace d'avant le chemin.
-    expect(bloc?.querySelector('.chemin')?.previousSibling?.textContent).toBe(' ')
+    const suite = textes(bloc as Element)
+    const premier = suite.findIndex((t) => t.parentElement?.classList.contains('chemin'))
+    expect(suite[premier - 1]?.textContent).toBe(' ')
+    expect(suite[premier - 1]?.parentElement?.closest('.chemin')).toBeNull()
+  })
+
+  it('Ps : une virgule ou un point-virgule ne commence jamais une ligne (C-P3 §8)', () => {
+    const commande = String.raw`Get-NetFirewallProfile | Select-Object Name, Enabled | Export-Csv C:\Users\toi\pare-feu.csv; Format-Table -AutoSize; Get-Date`
+    const { container } = render(<Ps as="commande" code={commande} />)
+    const bloc = container.querySelector('pre.bloc-code[data-commande]')
+    // Le texte du dessin ne bouge pas : rien n'est ajouté.
+    expect(dessin(bloc)).toBe(commande)
+    const ponctuation = [...(bloc?.querySelectorAll('.k-op') ?? [])].filter((s) => s.textContent === ',' || s.textContent === ';')
+    expect(ponctuation).toHaveLength(3)
+    // Après un mot simple (« Name ») : la virgule est en ligne, la coupure n'a pas lieu devant elle.
+    expect(ponctuation[0]?.parentElement?.tagName).toBe('CODE')
+    expect(ponctuation[0]?.previousSibling?.textContent).toBe('Name')
+    // Après un nom tenu entier (segment de chemin, paramètre), elle est dans son bloc et part avec lui.
+    expect(ponctuation[1]?.parentElement).toHaveClass('chemin')
+    expect(ponctuation[1]?.parentElement?.textContent).toBe('pare-feu.csv;')
+    expect(ponctuation[2]?.parentElement).toHaveClass('k-param')
+    expect(ponctuation[2]?.parentElement?.textContent).toBe('-AutoSize;')
   })
 })
 
@@ -1016,6 +1086,50 @@ function Pousse({ items }: { items: [tone: 'ok' | 'erreur' | 'info', title: stri
 }
 
 describe('notifications', () => {
+  it('en haut de la fenêtre, la pile réserve sa hauteur au défilement : le focus ne finit pas dessous (recette du QA)', () => {
+    vi.useFakeTimers()
+    const racine = document.documentElement
+    const vue = render(
+      <ToastProvider>
+        <Pousse items={[['erreur', 'Ollama ne répond pas']]} />
+        <Toasts />
+      </ToastProvider>,
+    )
+    const pile = document.querySelector('.notifications') as HTMLElement
+    // Le navigateur simulé ne fait pas de mise en page : la place de la pile est posée à la main, comme en étroit (sous la barre).
+    Object.defineProperty(pile, 'offsetHeight', { configurable: true, value: 58 })
+    pile.style.top = '64px'
+    act(() => {
+      window.dispatchEvent(new Event('resize'))
+    })
+    expect(racine).toHaveAttribute('data-notifications-haut')
+    expect(racine.style.getPropertyValue('--notifications-bas')).toBe('122px')
+
+    // En large, la pile est ancrée en bas : rien n'est réservé en haut.
+    pile.style.top = `${window.innerHeight - 74}px`
+    act(() => {
+      window.dispatchEvent(new Event('resize'))
+    })
+    expect(racine).not.toHaveAttribute('data-notifications-haut')
+    expect(racine.style.getPropertyValue('--notifications-bas')).toBe('')
+
+    // De nouveau en haut, puis la dernière ligne part : la réserve part avec elle.
+    pile.style.top = '64px'
+    act(() => {
+      window.dispatchEvent(new Event('resize'))
+    })
+    expect(racine).toHaveAttribute('data-notifications-haut')
+    fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Fermer la notification' }))
+    act(() => vi.advanceTimersByTime(SECOURS_SORTIE_MS + 50))
+    expect(document.querySelector('.notifications .notification')).toBeNull()
+    expect(racine).not.toHaveAttribute('data-notifications-haut')
+
+    pile.style.top = '64px'
+    vue.unmount()
+    expect(racine).not.toHaveAttribute('data-notifications-haut')
+    expect(racine.style.getPropertyValue('--notifications-bas')).toBe('')
+  })
+
   it('portail dans #calques, erreur en role="alert" jusqu’à sa fermeture, succès retiré après 5 s', () => {
     vi.useFakeTimers()
     render(
@@ -1115,7 +1229,7 @@ describe('notifications', () => {
 
     await user.click(screen.getByRole('button', { name: 'Ouvrir' }))
     expect(pile).toHaveAttribute('data-replie')
-    expect(document.querySelector('.notifications-compte')).toHaveTextContent('2 erreurs et 1 autre en attente')
+    expect(document.querySelector('.notifications-compte')).toHaveTextContent('2 erreurs et 1 notification en attente')
     // Repliées, les notifications restent dans leurs régions vivantes : une erreur qui arrive est annoncée.
     expect(within(screen.getByRole('alert')).getByText('Ollama ne répond toujours pas')).toBeInTheDocument()
 
@@ -1123,6 +1237,94 @@ describe('notifications', () => {
     expect(pile).not.toHaveAttribute('data-replie')
     expect(document.querySelector('.notifications-compte')).toBeNull()
     expect(within(screen.getByRole('alert')).getAllByText(/^Ollama/)).toHaveLength(2)
+  })
+
+  /** Trois erreurs et un volet, comme le tiroir de la console en étroit (recette de P1, §2). */
+  const TROIS_ERREURS: [tone: 'erreur', title: string][] = [
+    ['erreur', 'Export impossible'],
+    ['erreur', 'Export impossible'],
+    ['erreur', 'Export impossible'],
+  ]
+  function BancDuTiroir() {
+    const [open, setOpen] = useState(false)
+    return (
+      <ToastProvider>
+        <Pousse items={TROIS_ERREURS} />
+        <Toasts />
+        <button type="button" onClick={() => setOpen(true)}>
+          Ouvrir le menu
+        </button>
+        <Volet side="gauche" title="Menu" hideTitle closeLabel="Fermer le menu" open={open} onClose={() => setOpen(false)}>
+          <a href="#console-journal">Journal</a>
+        </Volet>
+      </ToastProvider>
+    )
+  }
+
+  it('un volet ouvert (le tiroir de la console) replie la pile comme une fenêtre : rien ne couvre sa navigation (recette de P1, §2)', async () => {
+    const user = userEvent.setup()
+    render(<BancDuTiroir />)
+    const pile = document.querySelector('.notifications')
+    expect(within(screen.getByRole('alert')).getAllByText('Export impossible')).toHaveLength(3)
+    expect(pile).not.toHaveAttribute('data-replie')
+
+    await user.click(screen.getByRole('button', { name: 'Ouvrir le menu' }))
+    expect(pile).toHaveAttribute('data-replie')
+    expect(document.querySelector('.notifications-compte')).toHaveTextContent('3 erreurs en attente')
+    expect(within(screen.getByRole('alert')).getAllByText('Export impossible')).toHaveLength(3)
+
+    await user.keyboard('{Escape}')
+    expect(pile).not.toHaveAttribute('data-replie')
+    expect(document.querySelector('.notifications-compte')).toBeNull()
+  })
+
+  it('repliée sous un calque, la pile garde sa réserve (la page ne bouge pas dessous), relue au dépli', async () => {
+    const user = userEvent.setup()
+    const racine = document.documentElement
+    render(<BancDuTiroir />)
+    const pile = document.querySelector('.notifications') as HTMLElement
+    // Pas de mise en page simulée : la place de la pile est posée à la main, en haut, sous la barre.
+    const hauteur = { value: 140 }
+    Object.defineProperty(pile, 'offsetHeight', { configurable: true, get: () => hauteur.value })
+    pile.style.top = '64px'
+    act(() => {
+      window.dispatchEvent(new Event('resize'))
+    })
+    expect(racine.style.getPropertyValue('--notifications-bas')).toBe('204px')
+
+    // Le tiroir s'ouvre : la pile se replie en une ligne, en haut de la fenêtre. La réserve ne change pas.
+    await user.click(screen.getByRole('button', { name: 'Ouvrir le menu' }))
+    hauteur.value = 42
+    pile.style.top = '8px'
+    act(() => {
+      window.dispatchEvent(new Event('resize'))
+    })
+    expect(racine).toHaveAttribute('data-notifications-haut')
+    expect(racine.style.getPropertyValue('--notifications-bas')).toBe('204px')
+
+    // Au dépli, elle est relue, même si la pièce a gardé sa taille.
+    hauteur.value = 100
+    pile.style.top = '64px'
+    await user.keyboard('{Escape}')
+    expect(racine.style.getPropertyValue('--notifications-bas')).toBe('164px')
+  })
+
+  it('les volets laissent sa place à la ligne de compte, et le contenu de la console commence sous la pile (recette de P1, §2 et §3.1)', () => {
+    const volet = lire('composants/volet.css')
+    for (const cote of ['gauche', 'droite'])
+      expect(volet).toMatch(new RegExp(`\\.volet\\[data-cote='${cote}'\\] \\{\\s*inset-block: var\\(--reserve-notifications, 0px\\) 0;`))
+    expect(volet).toMatch(/\.volet\[data-cote='bas'\] \{[^}]*max-block-size: calc\(100dvh - max\(var\(--esp-7\), var\(--reserve-notifications, 0px\)\)\);/)
+    const ossature = lire('console/ossature.css')
+    expect(ossature).toContain(":root[data-notifications-haut] .ossature[data-forme='etroite'] {")
+    expect(ossature).toMatch(/--ossature-pile: max\(0px, var\(--notifications-bas\) \+ var\(--esp-2\) - var\(--barre-h\)\);\s*--ossature-barre: calc\(var\(--barre-h\) \+ var\(--ossature-pile\)\);/)
+    expect(ossature).toMatch(/:root\[data-notifications-haut\] \.ossature\[data-forme='etroite'\] > \.ossature-contenu \{\s*padding-block-start: var\(--ossature-pile\);/)
+    // Les pages « application » et ce qui colle sous la barre lisent --ossature-barre : la pile y est comptée.
+    for (const [feuille, regle] of [
+      ['console/terminal.css', 'block-size: calc(100dvh - var(--ossature-barre, 0px));'],
+      ['console/cerveau.css', 'block-size: calc(100dvh - var(--ossature-barre, 0px));'],
+      ['console/journal.css', 'inset-block-start: var(--ossature-barre);'],
+    ] as const)
+      expect(lire(feuille), feuille).toContain(regle)
   })
 
   it('fermer une notification au clavier : le focus passe à la suivante, puis revient d’où il venait (UX C12)', async () => {
@@ -1158,8 +1360,11 @@ describe('notifications', () => {
   it('N1 : le texte du compte', () => {
     expect(texteDuCompte(1, 0)).toBe('1 erreur en attente')
     expect(texteDuCompte(5, 0)).toBe('5 erreurs en attente')
-    expect(texteDuCompte(2, 1)).toBe('2 erreurs et 1 autre en attente')
-    expect(texteDuCompte(1, 3)).toBe('1 erreur et 3 autres en attente')
+    expect(texteDuCompte(2, 1)).toBe('2 erreurs et 1 notification en attente')
+    expect(texteDuCompte(1, 1)).toBe('1 erreur et 1 notification en attente')
+    expect(texteDuCompte(2, 2)).toBe('2 erreurs et 2 notifications en attente')
+    expect(texteDuCompte(1, 3)).toBe('1 erreur et 3 notifications en attente')
+    expect(texteDuCompte(0, 1)).toBe('1 notification en attente')
     expect(texteDuCompte(0, 2)).toBe('2 notifications en attente')
   })
 

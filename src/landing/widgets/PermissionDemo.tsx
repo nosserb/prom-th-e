@@ -1,6 +1,24 @@
-/** Validation d'une commande dans la TUI : trois commandes et ce que la TUI en fait. */
-import { useEffect, useState, type KeyboardEvent } from 'react'
-import { cx } from '@/lib/format.ts'
+/**
+ * β, la validation d'une commande dans la TUI (P8 ; MVP 2 β ; UX 4.9). Trois commandes et ce que la TUI en fait, en politique
+ * stricte, sans rien avoir débloqué. Les verdicts et les messages sont ceux que rend le moteur de politique pour ces commandes.
+ * C'est une démonstration : rien ne s'exécute, la sortie montrée est un exemple.
+ *
+ * Mouvements (B-mouvement-presentation, β), tous des états de la TUI, sans fondu :
+ * - le verdict tombe : à l'entrée, une fois, « Contrôle de la politique… » tenu 4 pas, puis l'invite ;
+ * - un refus tombe : complet dès la première image, puis la retombée de 400 ms (data-frais) ;
+ * - ta réponse part : l'appui 2 pas, « Exécution… » 6 pas, la sortie d'un bloc. « Non » : l'appui, puis « Refusée » ;
+ * - « ne plus demander » se voit : « Rejouer la commande », offert après la réponse 2, part sans question (6 pas).
+ * Un geste rend le verdict tout de suite. Sous `reduce` ou sans IntersectionObserver, chaque état arrive sans délai.
+ */
+import '@/styles/presentation/validation.css'
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { Button } from '@/components/Button.tsx'
+import { Kbd } from '@/components/Code.tsx'
+import { Segmented } from '@/components/Tabs.tsx'
+import { PAS_FEU, useReducedMotion } from '@/lib/mouvement.ts'
+import { useEntree } from '@/lib/useEntree.ts'
+import { useSequence } from '@/lib/useSequence.ts'
+import { LigneAppel, type VueAppel } from '../DemoTerminal.tsx'
 
 const OPT_NO = 'Non, et dire à Prométhée quoi faire autrement (Esc)'
 /**
@@ -20,14 +38,41 @@ const PERMS = {
 const REFUSAL = 'Remove-Item est une commande destructrice (supprime des fichiers ou leur contenu), refusée par défaut.'
 const REFUSAL_ADVICE = '/permissions autoriser remove-item'
 
-type PermKind = keyof typeof PERMS
+export type PermKind = keyof typeof PERMS
 type Choice = 'yes' | 'always' | 'no'
 
-export function PermissionDemo() {
+const TYPES: readonly { value: PermKind; label: string }[] = [
+  { value: 'safe', label: 'Commande en lecture' },
+  { value: 'write', label: 'Commande qui écrit' },
+  { value: 'refused', label: 'Commande qui supprime' },
+]
+
+/** Le verdict tombe : 4 pas de contrôle, puis l'invite. */
+const PAS_VERDICT = [4 * PAS_FEU, 0] as const
+/** Ta réponse part : appui, exécution, sortie. « Non » : appui, puis « Refusée ». La commande rejouée : exécution, sortie. */
+const PAS_OUI = [2 * PAS_FEU, 6 * PAS_FEU, 0] as const
+const PAS_NON = [2 * PAS_FEU, 0] as const
+const PAS_REJEU = [6 * PAS_FEU, 0] as const
+
+type Etape = 'controle' | 'attente' | 'appui' | 'execution' | 'sortie' | 'refusee'
+
+export function PermissionDemo({ onKind }: { onKind?: (kind: PermKind) => void }) {
   const [kind, setKind] = useState<PermKind>('safe')
   const [selected, setSelected] = useState(0)
   const [choice, setChoice] = useState<Choice | null>(null)
-  const [ran, setRan] = useState(false)
+  const [rejeu, setRejeu] = useState(false)
+  // Après un geste, les verdicts sont immédiats : le mouvement d'entrée ne joue plus.
+  const [geste, setGeste] = useState(false)
+  const [frais, setFrais] = useState(false)
+  const cadre = useRef<HTMLDivElement>(null)
+  const recommencer = useRef<HTMLButtonElement>(null)
+  const invite = useRef<HTMLDivElement>(null)
+  // Où rendre le focus au prochain rendu : « Recommencer » après une réponse au clavier, l'invite après « Recommencer ».
+  const focusApres = useRef<'recommencer' | 'invite' | null>(null)
+  const base = useId()
+  const reduce = useReducedMotion()
+  const anime = !reduce && typeof IntersectionObserver === 'function'
+
   const perm = PERMS[kind]
   const danger = kind === 'write'
   const refused = kind === 'refused'
@@ -35,131 +80,208 @@ export function PermissionDemo() {
     ? [['yes', 'Oui'], ['no', OPT_NO]]
     : [['yes', 'Oui'], ['always', `Oui, et ne plus demander pour « ${perm.prefix} » pendant cette session`], ['no', OPT_NO]]
 
+  const verdict = useSequence(PAS_VERDICT, cadre)
+  const entree = useEntree(cadre, 'validation')
+  const { jouer: jouerVerdict, etat: etatVerdict } = verdict
+  useEffect(() => {
+    if (entree && !geste && etatVerdict === 'avant') jouerVerdict()
+  }, [entree, geste, etatVerdict, jouerVerdict])
+
+  const pasReponse = rejeu ? PAS_REJEU : choice === 'no' ? PAS_NON : PAS_OUI
+  const reponse = useSequence(pasReponse, cadre)
+
+  // L'état montré. Pendant une lecture, l'image du moment ; une lecture arrêtée par un geste montre sa fin.
+  const enLecture = anime && reponse.etat === 'joue'
+  const etape: Etape = refused
+    ? 'refusee'
+    : choice === null
+      ? anime && !geste && (etatVerdict === 'avant' || (etatVerdict === 'joue' && verdict.index === 0))
+        ? 'controle'
+        : 'attente'
+      : rejeu
+        ? enLecture && reponse.index === 0
+          ? 'execution'
+          : 'sortie'
+        : choice === 'no'
+          ? enLecture && reponse.index === 0
+            ? 'appui'
+            : 'refusee'
+          : enLecture
+            ? (['appui', 'execution', 'sortie'] as const)[reponse.index] ?? 'sortie'
+            : 'sortie'
+
+  // Le focus ne se perd pas quand l'invite ou « Recommencer » quitte la page : il passe à l'autre.
+  useEffect(() => {
+    const cible = focusApres.current === 'recommencer' ? recommencer.current : focusApres.current === 'invite' ? invite.current : null
+    if (!cible) return
+    focusApres.current = null
+    cible.focus()
+  }, [choice])
+
+  const toucher = (): void => {
+    setGeste(true)
+  }
   const reset = (next: PermKind = kind): void => {
+    toucher()
     setKind(next)
     setSelected(0)
     setChoice(null)
-    setRan(false)
+    setRejeu(false)
+    setFrais(next === 'refused')
+    onKind?.(next)
   }
-  useEffect(() => {
-    if (!choice || choice === 'no') return
-    const timer = setTimeout(() => setRan(true), 700)
-    return () => clearTimeout(timer)
-  }, [choice])
+  const choisir = (value: Choice, auClavier: boolean): void => {
+    if (choice) return
+    toucher()
+    focusApres.current = auClavier ? 'recommencer' : null
+    setSelected(Math.max(0, options.findIndex(([v]) => v === value)))
+    setChoice(value)
+    if (anime) reponse.jouer()
+  }
+  const rejouer = (): void => {
+    if (etape !== 'sortie') return
+    toucher()
+    setRejeu(true)
+    if (anime) reponse.jouer()
+  }
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
     if (choice) return
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
+      toucher()
       setSelected((s) => (s + (e.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length)
     } else if (e.key === 'Enter') {
       e.preventDefault()
-      setChoice(options[selected]?.[0] ?? 'no')
+      choisir(options[selected]?.[0] ?? 'no', true)
     } else if (e.key === 'Escape') {
       e.preventDefault()
-      setChoice('no')
+      choisir('no', true)
     } else if (/^[1-9]$/.test(e.key) && Number(e.key) <= options.length) {
       e.preventDefault()
-      setChoice(options[Number(e.key) - 1]?.[0] ?? 'no')
+      choisir(options[Number(e.key) - 1]?.[0] ?? 'no', true)
     }
   }
 
-  const state = refused ? 'refus' : !choice ? 'wait' : choice === 'no' ? 'wait' : ran ? 'ok' : 'run'
+  const appel: VueAppel = {
+    id: kind,
+    label: 'PowerShell',
+    cmd: perm.cmd,
+    lignes: null,
+    diff: null,
+    ...(etape === 'refusee' && refused
+      ? { etat: 'refus', texte: REFUSAL, conseil: REFUSAL_ADVICE }
+      : etape === 'controle'
+        ? { etat: 'attente', texte: 'Contrôle de la politique…' }
+        : etape === 'attente' || etape === 'appui'
+          ? { etat: 'attente', texte: 'En attente de ta validation…' }
+          : etape === 'refusee'
+            ? { etat: 'attente', texte: 'Refusée', ton: 'alerte' }
+            : etape === 'execution'
+              ? { etat: 'execution', texte: `Exécution…${choice === 'always' ? '  (autorisée pour la session)' : ''}` }
+              : perm.out.length > 0
+                ? { etat: 'ok', texte: '', lignes: perm.out }
+                : { etat: 'ok', texte: '(aucune sortie)', ton: 'dim' }),
+  }
+  const enInvite = etape === 'attente' || etape === 'appui'
+  const repondu = choice !== null && !refused
+
   return (
-    <div className="tui tui-compact">
-      <div className="perm-haut" role="group" aria-label="Type de commande">
-        <button type="button" className="btn btn-nu btn-s" aria-pressed={kind === 'safe'} onClick={() => reset('safe')}>
-          <i style={{ background: 'var(--ok)' }} /> Commande en lecture
-        </button>
-        <button type="button" className="btn btn-nu btn-s" aria-pressed={kind === 'write'} onClick={() => reset('write')}>
-          <i style={{ background: 'var(--alerte)' }} /> Commande qui écrit
-        </button>
-        <button type="button" className="btn btn-nu btn-s" aria-pressed={kind === 'refused'} onClick={() => reset('refused')}>
-          <i style={{ background: 'var(--danger)' }} /> Commande qui supprime
-        </button>
-        <span className="espace" />
-        <button type="button" className="btn btn-nu btn-s" onClick={() => reset()}>
-          Recommencer
-        </button>
-      </div>
-      <div className="perm-corps">
-        <div className="tui-outil" data-state={state}>
-          <div className="tui-outil-tete">
-            <span className="tui-pastille">⏺</span> <b>PowerShell</b>
-            <span className="tui-dim">(</span>
-            {perm.cmd}
-            <span className="tui-dim">)</span>
-          </div>
-          <div className="tui-sortie">
-            <span className="tui-dim">⎿</span>
-            {refused ? (
-              <pre className="tui-pli">
-                <b className="tui-rouge">✕ Refusée par la politique</b> : {REFUSAL}
-                {'\n'}
-                <span className="tui-dim">Pour la permettre : {REFUSAL_ADVICE}</span>
-              </pre>
-            ) : !choice ? (
-              <pre className="tui-dim">En attente de ta validation…</pre>
-            ) : choice === 'no' ? (
-              <pre style={{ color: 'var(--alerte)' }}>Refusée</pre>
-            ) : !ran ? (
-              <pre className="tui-dim">Exécution…{choice === 'always' ? '  (autorisée pour la session)' : ''}</pre>
-            ) : perm.out.length > 0 ? (
-              <pre>{perm.out.join('\n')}</pre>
-            ) : (
-              <pre className="tui-dim">(aucune sortie)</pre>
-            )}
-          </div>
-        </div>
+    <div className="validation-demo">
+      <Segmented label="Type de commande" value={kind} onChange={(v) => reset(v as PermKind)} options={TYPES} className="validation-types" />
+      <div className="tui-cadre validation-cadre" data-cadre="tui" ref={cadre}>
+        <LigneAppel appel={appel} frais={frais && refused} onFraisFini={() => setFrais(false)} live={geste} />
         {refused ? (
-          <div className="tui-dim">Elle ne t’est pas proposée et rien ne s’exécute. Prométhée reçoit la raison du refus, et te dit quoi taper si tu veux la permettre.</div>
-        ) : !choice ? (
-          <div className={cx('tui-invite', danger && 'danger')} tabIndex={0} role="listbox" aria-label="Veux-tu exécuter cette commande ?" onKeyDown={onKeyDown}>
-            <div className={danger ? 'tui-rouge' : 'tui-o'}>
-              <b>Exécuter une commande</b>
-            </div>
-            {'\n'}
-            <div>
-              {'  '}
-              <b>{perm.cmd}</b>
-            </div>
-            <div className="tui-dim">
-              {'  '}
-              {perm.why}
-            </div>
-            {'\n'}
-            <div>
-              {'  '}
-              <b className={danger ? 'tui-alerte' : 'tui-ok'}>{danger ? '▲ sensible' : '● lecture'}</b>
-              <span className="tui-dim"> · politique stricte</span>
-            </div>
-            {danger ? <div className="tui-dim">{'    '}écrit : C:\Users\toi\Desktop\notes.txt</div> : null}
+          <p className="validation-tui-note" data-ton="dim">
+            Elle ne t’est pas proposée et rien ne s’exécute. Prométhée reçoit la raison du refus, et te dit quoi taper si tu veux la permettre.
+          </p>
+        ) : enInvite ? (
+          <div
+            ref={invite}
+            className="tui-demande validation-invite"
+            data-variante={danger ? 'danger' : undefined}
+            tabIndex={0}
+            role="listbox"
+            aria-label="Veux-tu exécuter cette commande ?"
+            aria-activedescendant={`${base}-option-${selected}`}
+            onKeyDown={onKeyDown}
+          >
+            <b data-ton={danger ? 'danger' : 'accent'}>Exécuter une commande</b>
+            {'\n\n  '}
+            <b>{perm.cmd}</b>
+            {'\n  '}
+            <span data-ton="dim">{perm.why}</span>
+            {'\n\n  '}
+            <b data-ton={danger ? 'alerte' : 'ok'}>{danger ? '▲ sensible' : '● lecture'}</b>
+            <span data-ton="dim"> · politique stricte</span>
+            {danger ? <span data-ton="dim">{'\n    écrit : C:\\Users\\toi\\Desktop\\notes.txt'}</span> : null}
             {danger ? (
-              <div className="tui-rouge">
-                {'\n  '}
-                <b>⚠ Cette commande peut modifier ou supprimer des choses sur ta machine : lis-la bien.</b>
-              </div>
+              <>
+                {'\n\n  '}
+                <b data-ton="danger">⚠ Cette commande peut modifier ou supprimer des choses sur ta machine : lis-la bien.</b>
+              </>
             ) : null}
-            <div className="tui-question">
+            <p className="tui-demande-question">
               <b>Veux-tu exécuter cette commande ?</b>
-            </div>
+            </p>
             {options.map(([value, label], i) => (
-              <div key={value} role="option" aria-selected={i === selected} className={cx('tui-choix', 'cliquable', i === selected && 'sel')} onClick={() => setChoice(value)} onMouseEnter={() => setSelected(i)}>
+              <div
+                key={value}
+                id={`${base}-option-${i}`}
+                role="option"
+                aria-selected={i === selected}
+                className="tui-option validation-option"
+                data-choisi={i === selected ? '' : undefined}
+                data-appui={etape === 'appui' && i === selected ? '' : undefined}
+                onClick={() => choisir(value, false)}
+                onMouseEnter={() => {
+                  if (!choice) setSelected(i)
+                }}
+              >
                 {i === selected ? '❯' : ' '} {i + 1}. {label}
               </div>
             ))}
           </div>
-        ) : (
-          <div className="tui-dim">
-            {choice === 'no' ? 'Prométhée attend que tu lui dises quoi faire autrement.' : choice === 'always' && ran ? `Les prochaines commandes ${perm.prefix} passeront sans question jusqu’à la fin de la session.` : ''}
-          </div>
-        )}
+        ) : choice === 'no' && etape === 'refusee' ? (
+          <p className="validation-tui-note" data-ton="dim">
+            Prométhée attend que tu lui dises quoi faire autrement.
+          </p>
+        ) : choice === 'always' && etape === 'sortie' ? (
+          <p className="validation-tui-note" data-ton="dim">
+            Les prochaines commandes {perm.prefix} passeront sans question jusqu’à la fin de la session.
+          </p>
+        ) : null}
       </div>
       {refused ? (
-        <p className="perm-aide">Rien à valider ici : choisis une autre commande au-dessus pour essayer les réponses.</p>
+        <p className="validation-aide">Rien à valider ici{' '}: choisis une autre commande au-dessus pour essayer les réponses.</p>
+      ) : repondu ? (
+        <div className="validation-actions">
+          <Button
+            ref={recommencer}
+            variant="contour"
+            onClick={() => {
+              focusApres.current = 'invite'
+              reset()
+            }}
+          >
+            Recommencer
+          </Button>
+          {/* Offert une fois la réponse 2 exécutée. Il reste là pendant qu'il rejoue (sans effet) : le focus ne se perd pas. */}
+          {choice === 'always' && (etape === 'sortie' || rejeu) ? (
+            <Button variant="contour" aria-disabled={etape !== 'sortie' ? true : undefined} onClick={rejouer}>
+              Rejouer la commande
+            </Button>
+          ) : null}
+        </div>
       ) : (
-        <p className="perm-aide">
-          Essaie : clique une option, ou mets le focus sur l’encadré et tape <kbd>1</kbd>, <kbd>2</kbd>, <kbd>3</kbd> ou <kbd>↑</kbd> <kbd>↓</kbd> puis <kbd>Entrée</kbd>.
+        <p className="validation-aide">
+          Essaie{' '}: clique une option, ou mets le focus sur l’encadré et tape <Kbd>1</Kbd>, <Kbd>2</Kbd>
+          {options.length === 3 ? (
+            <>
+              , <Kbd>3</Kbd>
+            </>
+          ) : null}{' '}
+          ou <Kbd>↑</Kbd> <Kbd>↓</Kbd> puis <Kbd>Entrée</Kbd>.
         </p>
       )}
     </div>

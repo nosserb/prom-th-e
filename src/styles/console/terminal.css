@@ -1,0 +1,456 @@
+/*
+ * Terminal (P3 : ARB 3.3, V4, V8, T16, T22, UX 4.2, RESP 5.2, MVT 13 à 17).
+ * La page tient dans la fenêtre à partir de 30 rem de haut : 100dvh moins ce que l'ossature pose au-dessus d'elle
+ * (--ossature-barre, posée par ossature.css : la barre haute en étroit, 0 en large). Sous 30 rem de haut, plus rien n'est
+ * tenu : la page défile, l'écran garde la moitié de la fenêtre.
+ * En-tête d'une rangée de 56 px : h1, PowerShell et le mode de langage, dossier courant à droite coupé par le début (rtl et
+ * bdi), « Exemples » quand le panneau n'est pas en colonne. En forme étroite, la barre haute de l'ossature nomme la page et
+ * porte « Exemples » (data-barre) : le h1 reste dans l'arbre, caché à l'œil, et la rangée devient une ligne d'état de 36 px
+ * (mode, dossier).
+ * L'écran : un objet à bordure fermée sur --creux, qui prend la hauteur restante. Chaque bloc : l'invite passée en --texte-2
+ * et la commande colorée, la sortie, puis la ligne d'état dont le carré d'issue est dans la marge de 24 px. Un refus et une
+ * erreur sont des messages, leur marque dans la même marge.
+ * La rangée de saisie : 48 px, le champ à 44 px au doigt, l'anneau sur la rangée (T16), l'invite vivante et le curseur en ambre (V4), « Analyser » en
+ * contour (U3), réduit à l'icône sous 28 rem. Dessous, la légende des niveaux sur une ligne de 28 px : le mot et ce qu'il
+ * entraîne quand la ligne entière tient (`data-suites`), sinon le mot seul (la suite reste lue), deux par ligne sous 28 rem.
+ * Le panneau : une colonne de 320 px à partir de 56 rem de page, onglets en tête, rappel de la politique en pied.
+ * Attributs lus : data-etat (sur .terminal-cmd), data-barre (sur .terminal-entete).
+ */
+@layer pages {
+  .terminal-vue {
+    padding-block-end: var(--esp-4);
+  }
+  .terminal-page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--esp-3);
+  }
+  @media (height >= 30rem) {
+    .terminal-vue {
+      block-size: calc(100dvh - var(--ossature-barre, 0px));
+    }
+    .terminal-page {
+      block-size: 100%;
+    }
+  }
+
+  /* En-tête. */
+  .terminal-entete {
+    display: flex;
+    align-items: center;
+    column-gap: var(--esp-4);
+    min-block-size: var(--barre-h);
+    border-block-end: 1px solid var(--trait);
+  }
+  .terminal-titre {
+    flex: none;
+    color: var(--texte);
+  }
+  .terminal-titre:focus-visible {
+    outline-offset: 4px;
+  }
+  .terminal-moteur {
+    display: flex;
+    flex: none;
+    column-gap: var(--esp-3);
+    margin: 0;
+    font: var(--t-note);
+    color: var(--texte-2);
+    white-space: nowrap;
+  }
+  .terminal-cwd {
+    display: flex;
+    flex: 1 1 0;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--esp-2);
+    min-inline-size: 0;
+    margin: 0;
+    font: var(--t-donnee);
+    color: var(--texte-2);
+  }
+  .terminal-cwd > svg {
+    flex: none;
+    inline-size: var(--ico-s);
+    block-size: var(--ico-s);
+    stroke-width: var(--ico-trait);
+  }
+  /* Coupé par le début : la boîte est de droite à gauche, le chemin garde son ordre dans son bdi. Le chemin entier reste lu. */
+  .terminal-chemin {
+    min-inline-size: 0;
+    overflow: hidden;
+    direction: rtl;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .terminal-ouvrir {
+    flex: none;
+  }
+  /* Sous la barre haute de l'ossature, qui nomme la page et porte « Exemples » : il ne reste qu'une ligne d'état de 36 px, sans
+     cible (ARB 3.3). */
+  .terminal-entete[data-barre] {
+    min-block-size: 2.25rem;
+  }
+  @container page (width < 28rem) {
+    .terminal-entete {
+      column-gap: var(--esp-3);
+      min-block-size: var(--ligne-min);
+    }
+    .terminal-titre,
+    .terminal-version {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  /* Corps : l'écran et sa saisie, puis le panneau en colonne. */
+  .terminal-corps {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: var(--esp-5);
+    min-block-size: 0;
+  }
+  @container page (width >= 56rem) {
+    .terminal-corps {
+      grid-template-columns: minmax(0, 1fr) 20rem;
+    }
+  }
+  .terminal-poste {
+    container: poste / inline-size;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    gap: var(--esp-2);
+    min-block-size: 0;
+  }
+
+  /* L'écran. */
+  .terminal-affichage {
+    display: grid;
+    align-content: start;
+    gap: var(--esp-4);
+    min-block-size: 0;
+    padding: var(--esp-3) var(--esp-4) var(--esp-4) var(--esp-2);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--trait-2);
+    border-radius: var(--r-controle);
+    background: var(--creux);
+    color: var(--texte);
+    font: var(--t-code);
+  }
+  @media (height < 30rem) {
+    .terminal-affichage {
+      min-block-size: 50dvh;
+    }
+  }
+  .terminal-vide {
+    margin: 0;
+    padding-inline-start: var(--esp-5);
+    font: var(--t-interface);
+    color: var(--texte-2);
+  }
+  .terminal-note {
+    margin: 0;
+    padding-inline-start: var(--esp-5);
+    color: var(--texte-2);
+    font: var(--t-code);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  /* Un bloc : la marge de 24 px, puis la colonne du texte. La ligne d'état et les messages partent de la marge. */
+  .terminal-cmd {
+    display: grid;
+    grid-template-columns: var(--esp-5) minmax(0, 1fr);
+    row-gap: var(--esp-2);
+  }
+  .terminal-cmd > * {
+    grid-column: 2;
+    min-inline-size: 0;
+  }
+  .terminal-pleine,
+  .terminal-etat {
+    grid-column: 1 / -1;
+  }
+  .terminal-invite {
+    display: flex;
+    align-items: baseline;
+    column-gap: var(--esp-2);
+  }
+  .terminal-prompt {
+    flex: none;
+    color: var(--texte-2);
+    font: var(--t-saisie);
+    font-weight: var(--graisse-moyenne);
+    white-space: nowrap;
+  }
+  /* La commande passée garde sa coloration, sans la boîte du bloc de code : l'écran est déjà l'objet. */
+  .terminal-tapee {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: var(--t-saisie);
+  }
+  .terminal-sortie {
+    max-block-size: min(26.25rem, 60dvh);
+    overflow-y: auto;
+  }
+  .terminal-err {
+    color: var(--ton-danger-texte);
+  }
+  /* Ligne d'état, sans boîte (V8) : l'issue et sa marque dans la marge, la durée en chiffres tabulaires, puis le niveau. */
+  .terminal-etat {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--esp-3);
+    row-gap: var(--esp-1);
+    margin: 0;
+    font: var(--t-note);
+    color: var(--texte-2);
+    font-variant-numeric: tabular-nums;
+  }
+  /* « Annuler » apparaît après --attente : une commande courte finit sans le faire clignoter (MVT 13). */
+  .terminal-arreter {
+    animation: apparait var(--duree-2) linear var(--attente) backwards;
+  }
+
+  /* Rangée de saisie. */
+  .terminal-ligne {
+    display: flex;
+    align-items: center;
+    gap: var(--esp-2);
+    min-block-size: var(--esp-7);
+    padding: var(--esp-1) var(--esp-1) var(--esp-1) var(--esp-3);
+    border: 1px solid var(--trait-fort);
+    border-radius: var(--r-controle);
+    background: var(--creux);
+    transition: border-color var(--mvt-survol);
+  }
+  @media (hover: hover) {
+    .terminal-ligne:hover:not(:focus-within) {
+      border-color: var(--texte-3);
+    }
+  }
+  /* L'anneau est sur la rangée, pas sur le champ (T16) : il entoure l'invite, la commande et « Analyser ». */
+  .terminal-ligne:has(.terminal-champ:focus-visible) {
+    outline: 2px solid var(--anneau);
+    outline-offset: 2px;
+  }
+  .terminal-vive {
+    flex: none;
+    align-self: flex-start;
+    padding-block: var(--esp-2);
+    color: var(--ambre);
+    font: var(--t-saisie);
+    font-weight: var(--graisse-forte);
+  }
+  /* Le reflet coloré et le champ dans la même case : le champ grandit avec le reflet, six lignes au plus, puis la zone défile. */
+  .terminal-zone {
+    display: grid;
+    flex: 1 1 0;
+    min-inline-size: 0;
+    max-block-size: min(calc(6lh + 2 * var(--esp-2)), 30dvh);
+    overflow-y: auto;
+    font: var(--t-saisie);
+  }
+  .terminal-reflet,
+  .terminal-champ {
+    grid-area: 1 / 1;
+  }
+  .terminal-reflet {
+    pointer-events: none;
+  }
+  .terminal-reflet-code {
+    padding: var(--esp-2) 0;
+    border: 0;
+    background: none;
+    font: inherit;
+  }
+  /* 44 px au doigt et sous 37,5 rem (--ligne-min), la hauteur d'une ligne au pointeur fin (recette P3, 3.5). */
+  .terminal-champ {
+    align-self: stretch;
+    min-block-size: var(--ligne-min);
+    padding: var(--esp-2) 0;
+    border: 0;
+    background: none;
+    color: transparent;
+    caret-color: var(--ambre);
+    font: inherit;
+    font-variant-ligatures: none;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    resize: none;
+    overflow: hidden;
+  }
+  .terminal-champ:focus-visible {
+    outline: none;
+  }
+  .terminal-champ:disabled {
+    background: none;
+    cursor: not-allowed;
+  }
+  /* Champ inactif (moteur absent, dossier pas encore reçu) : le contour s'éteint comme celui d'un champ inactif. */
+  .terminal-ligne:has(.terminal-champ:disabled) {
+    border-color: var(--trait-2);
+  }
+  .terminal-analyser {
+    flex: none;
+  }
+  @container page (width < 28rem) {
+    .terminal-analyser {
+      min-inline-size: var(--bouton-h);
+      padding-inline: 0;
+    }
+    .terminal-analyser-mot {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  /* Légende des niveaux : une ligne de 28 px quand elle tient, chaque niveau entier. */
+  .terminal-niveaux {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--esp-1) var(--esp-3);
+    min-block-size: 1.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  .terminal-niveau {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--esp-1);
+    white-space: nowrap;
+  }
+  /* Deux niveaux par ligne (2 × 2, CD) sous 28 rem : les quatre mots en font 22,4 et ne laissent que 0 px à 390. Jamais
+     « Interdite » seule sur la sienne. */
+  @container poste (width < 28rem) {
+    .terminal-niveaux {
+      display: grid;
+      grid-template-columns: repeat(2, max-content);
+    }
+  }
+  /* Les suites à l'œil seulement quand la ligne entière tient (CD, C-arbitrage-P3-P7 §8) : `data-suites`, posé par la mesure de
+     `Legende`. Sinon le mot seul, la suite lue. */
+  .terminal-niveaux:not([data-suites]) .terminal-niveau-suite {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Panneau : en colonne, il tient dans la hauteur de l'écran, ses onglets en tête et la politique en pied. */
+  .terminal-panneau {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: var(--esp-3);
+    min-block-size: 0;
+    padding-inline-start: var(--esp-5);
+    border-inline-start: 1px solid var(--trait);
+  }
+  .terminal-volet {
+    display: grid;
+    gap: var(--esp-3);
+  }
+  .terminal-panneau-defile {
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .terminal-exemples {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .terminal-exemple {
+    display: grid;
+    gap: var(--esp-1);
+    inline-size: 100%;
+    min-block-size: var(--cible-min);
+    padding: var(--esp-3) var(--esp-2);
+    border: 0;
+    border-block-end: 1px solid var(--trait);
+    border-radius: 0;
+    background: none;
+    color: var(--texte);
+    font: var(--t-interface);
+    text-align: start;
+    cursor: pointer;
+    transition: background-color var(--mvt-survol);
+  }
+  @media (hover: hover) {
+    .terminal-exemple:hover {
+      background-color: var(--surface-2);
+    }
+  }
+  .terminal-exemple:focus-visible {
+    outline-offset: -2px;
+  }
+  .terminal-exemple-nom {
+    font-weight: var(--graisse-moyenne);
+  }
+  .terminal-aide-corps {
+    display: grid;
+    gap: var(--esp-4);
+    padding-block: var(--esp-3);
+    font: var(--t-interface);
+    color: var(--texte);
+  }
+  .terminal-aide-liste {
+    display: grid;
+    gap: var(--esp-2);
+    margin: 0;
+  }
+  .terminal-aide-ligne {
+    display: grid;
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: var(--esp-3);
+  }
+  .terminal-aide-ligne > dd {
+    margin: 0;
+    color: var(--texte-2);
+  }
+  .terminal-aide-phrase {
+    margin: 0;
+  }
+  .terminal-aide-corps-niveaux {
+    display: grid;
+    gap: var(--esp-2);
+  }
+  .terminal-politique {
+    margin: 0;
+    padding-block-start: var(--esp-3);
+    border-block-start: 1px solid var(--trait);
+  }
+  .terminal-lien {
+    color: var(--or);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  @media (hover: hover) {
+    .terminal-lien:hover {
+      color: var(--texte);
+    }
+  }
+}

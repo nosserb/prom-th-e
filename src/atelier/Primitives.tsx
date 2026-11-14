@@ -52,14 +52,21 @@ function Force({ etat, selecteur, children }: { etat: string; selecteur: string;
   )
 }
 
-/** L'en-tête d'une colonne d'états. Au doigt, la colonne « survol » montre le repos, et le dit (CD, décision 10). */
-function EnTeteEtat({ etat }: { etat: string }) {
+/**
+ * Le nom d'un état. Au doigt, la colonne « survol » montre le repos, et le dit (CD, décision 10). Dans l'en-tête de colonne, le
+ * nom est une rubrique en capitales. Dans la case, en étroit, il est en minuscules, en --t-note --texte-2, comme les rubriques
+ * des tableaux empilés du produit. « (aucun sur cet appareil) » est une phrase : jamais en capitales, il se pose à côté du nom,
+ * en --t-note (CD, arbitrage P3-P7 §9).
+ */
+function NomEtat({ etat, enTete }: { etat: string; enTete: boolean }) {
+  const nom = enTete ? <span className="t-etiquette rubrique">{etat}</span> : etat
   return etat === 'survol' ? (
     <>
-      survol<span className="atelier-sans-survol"> (aucun sur cet appareil)</span>
+      {nom}
+      <span className="atelier-sans-survol t-note"> (aucun sur cet appareil)</span>
     </>
   ) : (
-    <>{etat}</>
+    nom
   )
 }
 
@@ -75,8 +82,8 @@ function Grille({ nom, colonnes, lignes }: { nom: string; colonnes: string[]; li
           variante
         </span>
         {colonnes.map((c) => (
-          <span key={c} role="columnheader" className="t-etiquette rubrique">
-            <EnTeteEtat etat={c} />
+          <span key={c} role="columnheader" className="atelier-grille-colonne">
+            <NomEtat etat={c} enTete />
           </span>
         ))}
       </div>
@@ -87,8 +94,8 @@ function Grille({ nom, colonnes, lignes }: { nom: string; colonnes: string[]; li
           </span>
           {l.cases.map((c, j) => (
             <span key={j} role="cell" className="atelier-grille-case">
-              <span className="atelier-grille-etat t-etiquette rubrique" aria-hidden="true">
-                <EnTeteEtat etat={colonnes[j] ?? ''} />
+              <span className="atelier-grille-etat t-note" aria-hidden="true">
+                <NomEtat etat={colonnes[j] ?? ''} enTete={false} />
               </span>
               {c}
             </span>
@@ -116,7 +123,7 @@ function PointsCD() {
           <Ps as="bloc" code={'# Pare-feu : les trois profils\nGet-NetFirewallProfile | Select-Object Name, Enabled'} />
         </li>
         <li>Coin cranté du feu gardé. Survol : le haut du dégradé à 70 % d’ambre vers le blanc cassé, le bas à l’ambre. Contour : bord en cendre claire. Danger : fond rouge à 12 %.</li>
-        <li>Issue : la marque porte la couleur, le mot reste en texte principal. « Refusée » : le bouclier barré en rouge à la place du carré. Un échec se dit « Échec, code 1 ».</li>
+        <li>Issue : la marque porte la couleur, le mot reste en texte principal. Seule exception, « Refusée », le verdict de la politique : un bouclier à croix à la place du carré, le mot en rouge et en graisse 600, et dans un message le filet de tête en rouge. Un échec se dit « Échec, code 1 ».</li>
         <li>Ton refus d’une proposition du modèle : « Écartée par toi », neutre, jamais le rouge ni le bouclier.</li>
         <li>Jauge de méandre : or et trait 2. Bascule active : contour et pouce or, piste sans teinte.</li>
         <li>Onglets à 40 px au pointeur fin et 44 au doigt (jeton de rangée). Segments à la hauteur du contrôle, contour du groupe rentré.</li>
@@ -590,7 +597,17 @@ function Messages() {
         >
           <Ps code="Remove-Item" /> n’est pas sur la liste blanche. <a href="#atelier-messages">Voir la liste blanche</a>
         </Message>
-        <ErrorBlock message="Ollama ne répond pas sur 127.0.0.1:11434." onRetry={rien} />
+        <Message issue="a-toi" word="Attention" variant="securite">
+          Accéder à un système sans autorisation est un délit (article 323-1 du Code pénal). Cette déclaration est écrite au journal.
+        </Message>
+        <ErrorBlock
+          message={
+            <>
+              Ollama ne répond pas sur <span className="t-donnee">127.0.0.1:11434</span>.
+            </>
+          }
+          onRetry={rien}
+        />
       </div>
       <Sous>Vide, chargement, squelette, occupé</Sous>
       <div className="atelier-colonnes">
@@ -745,7 +762,9 @@ function Calques() {
           {/* Les lignes de la vraie pile, dans une pièce dessinée par l'atelier : la vraie est fixée au bord de la fenêtre. */}
           <div className="atelier-piece" data-essai="notifications">
             <Notification toast={{ id: 1, tone: 'ok', title: 'Réglage enregistré', body: 'Mode strict' }} open pause onClose={rien} onParti={rien} />
-            <Notification toast={{ id: 2, tone: 'info', title: 'Rapport exporté', body: 'rapport-2026-11-12.json' }} open pause onClose={rien} onParti={rien} />
+            {/* Une réussite porte le carré plein. Le contour reste à ce qui n'a rien fait tourner (CD, revue de F4). */}
+            <Notification toast={{ id: 2, tone: 'ok', title: 'Rapport exporté', body: 'rapport-2026-11-12.json' }} open pause onClose={rien} onParti={rien} />
+            <Notification toast={{ id: 4, tone: 'info', title: 'Réglage inchangé', body: 'Mode strict' }} open pause onClose={rien} onParti={rien} />
             <Notification toast={{ id: 3, tone: 'erreur', title: 'Ollama ne répond pas', body: 'Rien ne répond sur 127.0.0.1:11434. Elle reste jusqu’à ce que tu la fermes.' }} open pause onClose={rien} onParti={rien} />
           </div>
           <div className="atelier-piece" data-essai="compte">
@@ -806,7 +825,7 @@ function Pousser() {
   return (
     <div className="atelier-rangee">
       <Button onClick={() => push('ok', 'Réglage enregistré', 'Mode strict')}>Notification de succès</Button>
-      <Button onClick={() => push('info', 'Rapport exporté', 'rapport-2026-11-12.json')}>Notification d’information</Button>
+      <Button onClick={() => push('info', 'Réglage inchangé', 'Mode strict')}>Notification d’information</Button>
       <Button onClick={() => push('erreur', 'Ollama ne répond pas', 'Rien ne répond sur 127.0.0.1:11434. Elle reste jusqu’à ce que tu la fermes.')}>Notification d’erreur</Button>
     </div>
   )

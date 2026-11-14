@@ -1,0 +1,517 @@
+/*
+ * Cerveau (P4 : ARB 3.4, U3, V3, UX 4.3, RESP 5.2, MVT 18 et 19).
+ * La même ossature que le terminal : à partir de 30 rem de haut, la page tient dans 100dvh moins ce que l'ossature pose au-dessus
+ * d'elle (--ossature-barre). Le fil prend la hauteur restante et défile, le champ est la dernière rangée. Sous 30 rem de haut,
+ * la page défile et le fil garde la moitié de la fenêtre.
+ * En-tête d'une rangée de 56 px : h1, Ollama, « Conversations » quand la colonne n'est pas là. En forme étroite, la barre haute
+ * nomme la page et porte « Conversations » : le h1 reste dans l'arbre, caché à l'œil, et il n'y a plus d'en-tête.
+ * Conversations : une colonne de 240 à 280 px à partir de 44 rem de page (25 % de la page, bornée), un volet en dessous. La
+ * conversation ouverte : filet or à gauche (la sélection est en or, critère 17). Sa corbeille au survol ou au focus de sa
+ * ligne dans la colonne, toujours visible dans le volet.
+ * Le poste : la ligne du modèle, le fil, la saisie. Un tour : la marge de 48 px (« Toi », ou la flamme de Prométhée sur sa
+ * dernière réponse), puis le texte, en 14 px, borné à 42 rem pour la lecture. Sous 28 rem de page, la marge passe au-dessus
+ * du texte et la réponse prend toute la largeur.
+ * La proposition : un objet à bordure fermée (V3), sur --surface-1, le bloc de code sur --creux à l'intérieur.
+ * La saisie : rangée de 48 px, l'anneau sur la rangée comme au terminal, « Envoyer » réduit à l'icône sous 28 rem.
+ * Attributs lus : data-qui (toi, modele) sur .cerveau-tour, data-etat sur .cerveau-prop, data-charge sur
+ * .cerveau-modele-etat, data-outils sur .cerveau-modele-capacite, aria-current et aria-expanded.
+ */
+@layer pages {
+  .cerveau-vue {
+    padding-block-end: var(--esp-4);
+  }
+  .cerveau-page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--esp-3);
+  }
+  @media (height >= 30rem) {
+    .cerveau-vue {
+      block-size: calc(100dvh - var(--ossature-barre, 0px));
+    }
+    .cerveau-page {
+      block-size: 100%;
+    }
+  }
+
+  /* En-tête. */
+  .cerveau-entete {
+    display: flex;
+    align-items: center;
+    column-gap: var(--esp-4);
+    min-block-size: var(--barre-h);
+    border-block-end: 1px solid var(--trait);
+  }
+  .cerveau-titre {
+    flex: none;
+    color: var(--texte);
+  }
+  .cerveau-titre:focus-visible {
+    outline-offset: 4px;
+  }
+  .cerveau-moteur {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    margin: 0;
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  .cerveau-ouvrir {
+    flex: none;
+  }
+
+  /* Corps : la colonne des conversations, puis le poste. */
+  .cerveau-corps {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: var(--esp-5);
+    min-block-size: 0;
+  }
+  @container page (width >= 44rem) {
+    .cerveau-corps {
+      grid-template-columns: clamp(15rem, 25cqi, 17.5rem) minmax(0, 1fr);
+    }
+  }
+  .cerveau-colonne {
+    min-block-size: 0;
+    padding-block: var(--esp-2);
+    padding-inline-end: var(--esp-4);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-inline-end: 1px solid var(--trait);
+  }
+
+  /* Conversations et sessions de la TUI. */
+  .cerveau-conversations {
+    display: grid;
+    align-content: start;
+    gap: var(--esp-3);
+  }
+  .cerveau-conv-tete {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--esp-2);
+  }
+  .cerveau-conv-liste {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cerveau-conv {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    border-block-end: 1px solid var(--trait);
+  }
+  .cerveau-conv-ouvrir {
+    display: grid;
+    gap: var(--esp-1);
+    min-inline-size: 0;
+    min-block-size: var(--cible-min);
+    padding: var(--esp-2) var(--esp-2) var(--esp-2) var(--esp-3);
+    border: 0;
+    border-inline-start: 2px solid transparent;
+    border-radius: 0;
+    background: none;
+    color: var(--texte);
+    font: var(--t-interface);
+    text-align: start;
+    cursor: pointer;
+    transition: background-color var(--mvt-survol);
+  }
+  .cerveau-conv-ouvrir:focus-visible {
+    outline-offset: -2px;
+  }
+  .cerveau-conv-ouvrir[aria-current='true'] {
+    border-inline-start-color: var(--or);
+    background: var(--surface-2);
+  }
+  .cerveau-conv-ouvrir:disabled {
+    cursor: not-allowed;
+  }
+  @media (hover: hover) {
+    .cerveau-conv-ouvrir:hover:not(:disabled) {
+      background-color: var(--surface-2);
+    }
+  }
+  /* Le titre sur deux lignes au plus. Le titre entier reste le nom du bouton. */
+  .cerveau-conv-nom {
+    display: -webkit-box;
+    overflow: hidden;
+    font-weight: var(--graisse-moyenne);
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .cerveau-conv-meta {
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  .cerveau-conv-vide {
+    margin: 0;
+    font: var(--t-interface);
+    color: var(--texte-2);
+  }
+  /* Dans la colonne, au pointeur : la corbeille au survol ou au focus de sa ligne (UX 4.3). Au doigt et dans le volet : toujours. */
+  @media (hover: hover) {
+    .cerveau-colonne .cerveau-conv:not(:hover, :focus-within) .cerveau-conv-supprimer {
+      opacity: 0;
+    }
+  }
+
+  /* Le poste : la ligne du modèle, le fil, la saisie. */
+  .cerveau-poste {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: var(--esp-2);
+    min-block-size: 0;
+  }
+
+  /* Le modèle, sur une ligne. */
+  .cerveau-modele {
+    display: grid;
+    gap: var(--esp-2);
+    padding-block-end: var(--esp-1);
+    border-block-end: 1px solid var(--trait);
+  }
+  /* Une rangée (RESP 5.2). Faute de place, la capacité revient à la ligne dans sa case. Le nom garde sa largeur jusqu'à la moitié
+     de la ligne, et ne se coupe qu'au-delà. « Détails » reste au bout. */
+  .cerveau-modele-ligne {
+    display: flex;
+    align-items: center;
+    column-gap: var(--esp-3);
+    min-block-size: var(--ligne-min);
+    margin: 0;
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  .cerveau-modele-ligne > svg {
+    flex: none;
+    inline-size: var(--ico-s);
+    block-size: var(--ico-s);
+    stroke-width: var(--ico-trait);
+  }
+  .cerveau-modele-nom {
+    flex: none;
+    max-inline-size: 50%;
+    color: var(--texte);
+    font: var(--t-donnee);
+    overflow-wrap: anywhere;
+  }
+  .cerveau-modele-etat {
+    flex: none;
+  }
+  .cerveau-modele-etat[data-charge] {
+    color: var(--texte);
+  }
+  .cerveau-modele-details {
+    flex: none;
+    margin-inline-start: auto;
+  }
+  .cerveau-modele-details[aria-expanded='true'] > svg:last-child {
+    rotate: 180deg;
+  }
+  .cerveau-modele-fiche {
+    display: grid;
+    justify-items: start;
+    gap: var(--esp-3);
+    padding-block: var(--esp-1) var(--esp-2);
+  }
+  /* Sous 28 rem de page : le nom, l'état, et « Détails » réduit à son chevron, qui garde son nom. Le nom prend la place qui reste
+     et revient à la ligne avant son étiquette (« :latest »). Ce que le modèle sait faire reste lu. Quand il ne propose pas de
+     commandes, la phrase reste à l'œil, sur une seconde rangée. */
+  @container page (width < 28rem) {
+    .cerveau-modele-ligne {
+      display: grid;
+      grid-template-columns: auto minmax(0, max-content) max-content 1fr;
+      column-gap: var(--esp-2);
+    }
+    .cerveau-modele-nom {
+      min-inline-size: 0;
+      max-inline-size: none;
+    }
+    .cerveau-modele-capacite {
+      grid-column: 1 / -1;
+      order: 1;
+    }
+    .cerveau-modele-details {
+      grid-column: 4;
+      justify-self: end;
+      min-inline-size: var(--cible-min);
+    }
+    .cerveau-modele-capacite[data-outils],
+    .cerveau-modele-details-mot {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  /* Le fil. */
+  .cerveau-fil {
+    display: grid;
+    align-content: start;
+    gap: var(--esp-5);
+    min-block-size: 0;
+    padding-block: var(--esp-3) var(--esp-4);
+    padding-inline-end: var(--esp-2);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  @media (height < 30rem) {
+    .cerveau-fil {
+      min-block-size: 50dvh;
+    }
+  }
+  .cerveau-accueil {
+    display: grid;
+    gap: var(--esp-4);
+    max-inline-size: 42rem;
+    padding-inline-start: var(--esp-7);
+  }
+  .cerveau-accueil-phrase {
+    margin: 0;
+    font: var(--t-interface);
+    color: var(--texte-2);
+  }
+  .cerveau-suggestions {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-block-start: 1px solid var(--trait);
+  }
+  .cerveau-suggestion {
+    inline-size: 100%;
+    min-block-size: var(--cible-min);
+    padding: var(--esp-2);
+    border: 0;
+    border-block-end: 1px solid var(--trait);
+    border-radius: 0;
+    background: none;
+    color: var(--texte);
+    font: var(--t-interface);
+    text-align: start;
+    cursor: pointer;
+    transition: background-color var(--mvt-survol);
+  }
+  @media (hover: hover) {
+    .cerveau-suggestion:hover {
+      background-color: var(--surface-2);
+    }
+  }
+  .cerveau-suggestion:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* Un tour : la marge de 48 px, puis le texte. */
+  .cerveau-tour {
+    display: grid;
+    grid-template-columns: var(--esp-7) minmax(0, 1fr);
+    align-items: start;
+  }
+  .cerveau-tour[data-qui='toi']:not(:first-child) {
+    padding-block-start: var(--esp-5);
+    border-block-start: 1px solid var(--trait);
+  }
+  .cerveau-marge {
+    display: flex;
+    min-inline-size: 0;
+  }
+  .cerveau-toi {
+    font: var(--t-note);
+    line-height: var(--esp-5);
+    color: var(--texte-2);
+  }
+  .cerveau-flamme {
+    inline-size: var(--flamme);
+    block-size: auto;
+  }
+  .cerveau-question {
+    max-inline-size: 42rem;
+    margin: 0;
+    color: var(--texte);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+    line-height: var(--esp-5);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .cerveau-reponse {
+    display: grid;
+    gap: var(--esp-3);
+    min-inline-size: 0;
+    max-inline-size: 42rem;
+    color: var(--texte);
+    font: var(--t-interface);
+  }
+  /* Avant le premier jeton : la flamme du tour vacille et ce libellé apparaît après --attente (MVT 12 et 19). */
+  .cerveau-attente {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--flamme);
+    margin: 0;
+    color: var(--texte-2);
+    animation: apparait var(--duree-2) linear var(--attente) backwards;
+  }
+  .cerveau-stats {
+    margin: 0;
+    font: var(--t-note);
+    color: var(--texte-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .cerveau-litteral {
+    color: var(--texte);
+    font: var(--t-donnee);
+    overflow-wrap: anywhere;
+  }
+  @container page (width < 28rem) {
+    .cerveau-tour {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: var(--esp-1);
+    }
+    .cerveau-accueil {
+      padding-inline-start: 0;
+    }
+  }
+
+  /* La proposition : un objet à bordure fermée (V3). */
+  .cerveau-prop {
+    display: grid;
+    gap: var(--esp-3);
+    min-inline-size: 0;
+    padding: var(--esp-4);
+    border: 1px solid var(--trait-2);
+    background: var(--surface-1);
+  }
+  .cerveau-prop[data-etat='pending'] {
+    border-color: var(--trait-fort);
+  }
+  .cerveau-prop-titre {
+    margin: 0;
+    color: var(--texte);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+    letter-spacing: normal;
+  }
+  .cerveau-prop-explication {
+    margin: 0;
+    color: var(--texte-2);
+  }
+  .cerveau-sortie {
+    max-block-size: min(26.25rem, 60dvh);
+    overflow-y: auto;
+  }
+  /* Ligne d'état sans boîte, comme au terminal (V8) : l'issue et sa marque, la durée en chiffres tabulaires, le niveau. */
+  .cerveau-prop-etat {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--esp-3);
+    row-gap: var(--esp-1);
+    margin: 0;
+    font: var(--t-note);
+    color: var(--texte-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .cerveau-prop-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--esp-2) var(--esp-3);
+  }
+  .cerveau-prop-note {
+    flex: 1 1 14rem;
+    margin: 0;
+  }
+  @container page (width < 28rem) {
+    .cerveau-prop {
+      padding: var(--esp-3);
+    }
+  }
+
+  /* La saisie : rangée de 48 px, l'anneau sur la rangée. */
+  .cerveau-saisie {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--esp-2);
+    min-block-size: var(--esp-7);
+    padding: var(--esp-1) var(--esp-1) var(--esp-1) var(--esp-3);
+    border: 1px solid var(--trait-fort);
+    border-radius: var(--r-controle);
+    background: var(--creux);
+    transition: border-color var(--mvt-survol);
+  }
+  @media (hover: hover) {
+    .cerveau-saisie:hover:not(:focus-within) {
+      border-color: var(--texte-3);
+    }
+  }
+  .cerveau-saisie:has(.cerveau-champ:focus-visible) {
+    outline: 2px solid var(--anneau);
+    outline-offset: 2px;
+  }
+  .cerveau-saisie:has(.cerveau-champ:disabled) {
+    border-color: var(--trait-2);
+  }
+  /* Le champ grandit avec le texte, six lignes au plus, puis il défile. */
+  .cerveau-champ {
+    flex: 1 1 0;
+    align-self: stretch;
+    inline-size: auto;
+    min-inline-size: 0;
+    min-block-size: var(--ligne-min);
+    max-block-size: min(calc(6lh + 2 * var(--esp-2)), 30dvh);
+    padding: var(--esp-2) 0;
+    border: 0;
+    background: none;
+    color: var(--texte);
+    caret-color: var(--ambre);
+    font: var(--t-saisie-texte);
+    field-sizing: content;
+    resize: none;
+    transition: none;
+  }
+  .cerveau-champ:focus-visible {
+    outline: none;
+  }
+  .cerveau-champ:disabled {
+    background: none;
+  }
+  .cerveau-envoyer {
+    flex: none;
+  }
+  @container page (width < 28rem) {
+    .cerveau-envoyer {
+      min-inline-size: var(--bouton-h);
+      padding-inline: 0;
+    }
+    .cerveau-envoyer-mot {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  /* Les dialogues de la page. */
+  .cerveau-objet {
+    color: var(--texte);
+    font-weight: var(--graisse-moyenne);
+    overflow-wrap: anywhere;
+  }
+  .cerveau-session {
+    display: grid;
+    gap: var(--esp-3);
+  }
+}

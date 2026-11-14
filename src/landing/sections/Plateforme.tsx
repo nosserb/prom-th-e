@@ -1,44 +1,61 @@
-/** La console web locale : ses quatre espaces et ses trois garanties. */
-import { ArrowRight, Brain, LayoutDashboard, Radar, SquareTerminal } from 'lucide-react'
-import type { CSSProperties } from 'react'
-import { glow } from '@/components/ui.tsx'
+/**
+ * α, la console web (ARB V7, MVP 2 α) : ses quatre espaces en quatre lignes de registre, chacune une porte vers la console,
+ * puis trois garanties. Immobile : le survol des lignes suffit.
+ */
+import '@/styles/presentation/plateforme.css'
+import { ArrowRight } from 'lucide-react'
+import { Cell, Register } from '@/components/Register.tsx'
+import { Section } from '@/components/Section.tsx'
 import { fr } from '@/lib/format.ts'
-import { Section } from '../Section.tsx'
+import { section } from './Nav.tsx'
 
-const PLATFORM: readonly { Icon: typeof Brain; title: string; text: string; link: string; cta: string }[] = [
-  { Icon: LayoutDashboard, title: 'Tableau de bord', text: 'L’état d’Ollama, le modèle chargé, le moteur PowerShell, les dernières opérations et les alertes. Tout est mesuré sur la machine.', link: '#console', cta: 'Voir l’état' },
-  { Icon: SquareTerminal, title: 'Terminal', text: 'PowerShell sous liste blanche. Chaque commande est analysée par le parseur de PowerShell, classée lecture, sensible ou refusée, puis exécutée après ton accord, avec la sortie en direct.', link: '#console-terminal', cta: 'Taper une commande' },
-  { Icon: Brain, title: 'Cerveau', text: 'Une conversation avec le modèle local. Quand il veut agir, il propose une commande que tu relis avant de l’exécuter.', link: '#console-ia', cta: 'Poser une question' },
-  { Icon: Radar, title: 'Audits', text: 'Huit modules : surface d’attaque, ports, en-têtes HTTP, TLS, application web, fichiers exposés, configuration Windows, fichiers locaux. Uniquement sur des cibles que tu as déclarées.', link: '#console-audits', cta: 'Choisir un module' },
+const ESPACES: readonly { nom: string; texte: string; lien: string; action: string }[] = [
+  { nom: 'Tableau de bord', texte: 'L’état d’Ollama, le modèle chargé, le moteur PowerShell, les dernières opérations et les alertes. Tout est mesuré sur la machine.', lien: '#console', action: 'Voir l’état' },
+  { nom: 'Terminal', texte: 'PowerShell sous liste blanche. Chaque commande est analysée par le parseur de PowerShell, classée lecture, sensible ou refusée, puis exécutée après ton accord, avec la sortie en direct.', lien: '#console-terminal', action: 'Taper une commande' },
+  { nom: 'Cerveau', texte: 'Une conversation avec le modèle local. Quand il veut agir, il propose une commande que tu relis avant de l’exécuter.', lien: '#console-ia', action: 'Poser une question' },
+  { nom: 'Audits', texte: 'Huit modules : surface d’attaque, ports, en-têtes HTTP, TLS, application web, fichiers exposés, configuration Windows, fichiers locaux. Uniquement sur des cibles que tu as déclarées.', lien: '#console-audits', action: 'Choisir un module' },
+]
+
+const GARANTIES: readonly [string, string][] = [
+  ['Refus par défaut.', 'Une commande passe seulement si chaque élément est dans la liste blanche : commandes, appels de méthode, chemins écrits.'],
+  ['Rien n’est simulé.', 'Sans serveur local, la console affiche qu’elle est déconnectée. Elle n’invente ni sortie ni statistique.'],
+  ['Tout est tracé.', 'Commandes exécutées ou refusées, audits, cibles déclarées : chaque action est écrite dans un journal en ajout seul.'],
 ]
 
 export function Plateforme() {
+  const s = section('plateforme')
   return (
-    <Section id="plateforme" kicker="npm start" title="La console web locale" lead="Depuis la version 2, Prométhée a une console dans le navigateur. Elle tourne sur ta machine, n’écoute que sur 127.0.0.1, et suit le même principe que la TUI : le modèle propose, tu valides. Les deux interfaces partagent la même liste blanche, le même périmètre et un journal commun.">
-      <div className="atouts">
-        {PLATFORM.map((p, i) => (
-          <a key={p.title} className="carte carte-reflet carte-survol lueur atout revele" href={p.link} onPointerMove={glow} style={{ '--i': i } as CSSProperties}>
-            <span className="atout-ico">
-              <p.Icon size={20} />
-            </span>
-            <h3>{p.title}</h3>
-            <p>{fr(p.text)}</p>
-            <span className="atout-lien">
-              {p.cta} <ArrowRight size={15} />
-            </span>
-          </a>
+    <Section
+      id={s.id}
+      letter={s.lettre}
+      name={s.nom}
+      word={s.mot}
+      title="La console web locale"
+      lead={
+        <>
+          Depuis la version 2, Prométhée a une console dans le navigateur. Elle tourne sur ta machine et n’écoute que sur <span className="t-donnee">127.0.0.1</span>. Comme dans la TUI, le modèle propose, tu valides.
+        </>
+      }
+    >
+      <Register columns={1} className="plateforme-espaces">
+        {ESPACES.map((e) => (
+          <Cell key={e.nom} className="plateforme-espace">
+            <h3 className="t-titre-3 plateforme-nom">{e.nom}</h3>
+            <p className="plateforme-texte">{fr(e.texte)}</p>
+            {/* Le lien couvre la ligne entière (::after) : toute la ligne est la porte, un seul arrêt au clavier. */}
+            <a className="plateforme-lien" href={e.lien}>
+              {e.action}
+              <ArrowRight aria-hidden="true" />
+            </a>
+          </Cell>
         ))}
-      </div>
-      <ul className="garanties revele">
-        <li>
-          <b>Refus par défaut.</b> {fr('Une commande passe seulement si chaque élément est dans la liste blanche : commandes, appels de méthode, chemins écrits.')}
-        </li>
-        <li>
-          <b>Rien n’est simulé.</b> {fr('Sans serveur local, la console affiche qu’elle est déconnectée. Elle n’invente ni sortie ni statistique.')}
-        </li>
-        <li>
-          <b>Tout est tracé.</b> {fr('Commandes exécutées ou refusées, audits, cibles déclarées : chaque action est écrite dans un journal en ajout seul.')}
-        </li>
+      </Register>
+      <ul className="plateforme-garanties">
+        {GARANTIES.map(([titre, texte]) => (
+          <li key={titre} className="plateforme-garantie">
+            <strong className="plateforme-garantie-titre">{titre}</strong> {fr(texte)}
+          </li>
+        ))}
       </ul>
     </Section>
   )

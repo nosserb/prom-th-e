@@ -1,0 +1,271 @@
+/*
+ * Présentation, ossature (P7 ; ARB 3.1.1, 2.6, U3, U6, T15 ; RESP 6 ; UX 4.9). Importée par Landing.tsx. Couche « pages ».
+ * La barre et son menu « Sections », l'évitement, les ancres, la ligne d'état (hero et « Démarrer »), le lien dans une phrase,
+ * le pied. Seule feuille de presentation/ qui pose une requête de largeur de fenêtre (echelles.css) : la barre change de forme
+ * à 37,5 rem (libellé court de la console) et à 75 rem (liens en ligne). Écrite de l'étroit vers le large.
+ * Attributs lus : aria-current (section courante), data-frais et data-ton (ligne d'état).
+ */
+@layer pages {
+  /* Ancres : la cible s'arrête sous la barre collante, et sous rien quand la barre ne colle plus. */
+  :root:has(.presentation) {
+    scroll-padding-block-start: var(--barre-h-presentation);
+  }
+
+  .presentation {
+    font: var(--t-corps);
+    color: var(--texte);
+  }
+
+  /* Évitement : hors de vue jusqu'au focus, puis au-dessus de la barre. */
+  .presentation-evitement {
+    position: fixed;
+    inset-block-start: var(--esp-2);
+    inset-inline-start: var(--esp-2);
+    z-index: var(--z-calque);
+    padding: var(--esp-2) var(--esp-3);
+    border: 1px solid var(--trait-2);
+    border-radius: var(--r-controle);
+    background: var(--surface-2);
+    color: var(--texte);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+  }
+  .presentation-evitement:not(:focus) {
+    inline-size: 1px;
+    block-size: 1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Barre : opaque, filet dessous, collante. 56 px, 64 à partir de 56,25 rem (--barre-h-presentation), filet compris. */
+  .presentation-barre {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: var(--z-barre);
+    border-block-end: 1px solid var(--trait);
+    background: var(--fond);
+  }
+  .presentation-barre-contenu {
+    display: flex;
+    align-items: center;
+    gap: var(--esp-2);
+    min-block-size: calc(var(--barre-h-presentation) - 1px);
+  }
+  .presentation-marque {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--esp-2);
+    min-block-size: var(--cible-min);
+    margin-inline-end: auto;
+    color: var(--texte);
+    font: var(--t-titre-3);
+    letter-spacing: var(--suivi-titre);
+    --opsz: var(--opsz-titre-3);
+    text-decoration: none;
+  }
+  /* En étroit, la marque n'est que la flamme : le nom reste lu, il revient à 37,5 rem (341 px demandés à 320, 294 de place). */
+  .presentation-marque-nom {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* La flamme de la barre : 18 cellules de large (--flamme), comme partout hors du logo (ARB 2.6). */
+  .presentation-flamme {
+    display: block;
+    inline-size: var(--flamme);
+    block-size: auto;
+  }
+
+  /* « Sections » : menu à déploiement simple, la liste s'ouvre sous la barre, sur toute sa largeur. */
+  .presentation-sections-liste {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline: 0;
+    max-block-size: calc(100dvh - var(--barre-h-presentation));
+    margin: 0;
+    padding: var(--esp-2) var(--esp-gouttiere-presentation);
+    overflow-y: auto;
+    list-style: none;
+    border-block: 1px solid var(--trait-2);
+    background: var(--surface-1);
+    box-shadow: var(--elev-flottant);
+  }
+  /* Lien actif : texte principal, fond --surface-2 et filet or de 2 px à gauche (ARB T15). */
+  .presentation-sections-lien {
+    display: flex;
+    align-items: center;
+    gap: var(--esp-3);
+    min-block-size: var(--ctl-l);
+    padding-inline: var(--esp-3);
+    border-inline-start: 2px solid transparent;
+    color: var(--texte-2);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+    text-decoration: none;
+    transition:
+      color var(--mvt-survol),
+      background-color var(--mvt-survol);
+  }
+  .presentation-sections-lien[aria-current] {
+    border-inline-start-color: var(--or);
+    background-color: var(--surface-2);
+    color: var(--texte);
+  }
+  .presentation-sections-lettre {
+    min-inline-size: 1ch;
+    font: var(--t-donnee);
+    color: var(--or);
+  }
+
+  /* Bouton de la console : en contour (U3). Libellé court en étroit, nom accessible inchangé (aria-label). */
+  .presentation-console-long {
+    display: none;
+  }
+
+  /* Ligne d'état : marque de l'issue, mot en 500, adresse en mono. data-frais : « La console répond » (MVP 2, ι). */
+  .presentation-ligne-etat {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--esp-2);
+    min-block-size: var(--esp-5);
+    margin: 0;
+    padding-inline-end: var(--esp-2);
+    font: var(--t-interface);
+    color: var(--texte);
+  }
+  .presentation-ligne-etat-mot {
+    font-weight: var(--graisse-moyenne);
+  }
+  .presentation-ligne-etat-adresse {
+    color: var(--texte-2);
+  }
+  .presentation-ligne-etat[data-frais] {
+    animation: retombe var(--duree-4) linear;
+  }
+
+  /* Lien dans une phrase : souligné, en or (ARB U6, critère 31). */
+  .presentation-lien {
+    color: var(--or);
+    font-weight: var(--graisse-moyenne);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  /* Pied (ARB 2.6) : la frise de 6 cellules (12 px), la signature en mono 600 --trait-2, deux lignes de note. */
+  .presentation-pied {
+    border-block-start: 1px solid var(--trait);
+  }
+  .presentation-pied-contenu {
+    display: grid;
+    gap: var(--esp-4);
+    padding-block: var(--esp-6) var(--esp-7);
+  }
+  .presentation-pied-frise {
+    display: block;
+    inline-size: 100%;
+    block-size: calc(var(--cellule) * 6);
+  }
+  .presentation-pied-tete {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--esp-2) var(--esp-5);
+  }
+  .presentation-pied-signature {
+    font: var(--t-donnee);
+    font-weight: var(--graisse-forte);
+    letter-spacing: var(--suivi-capitales);
+    color: var(--trait-2);
+  }
+  /* Le lien du pied : 36 px, 44 au doigt et en étroit (--ligne-min). */
+  .presentation-pied-lien {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--ligne-min);
+    color: var(--or);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+    text-underline-offset: 0.2em;
+  }
+  .presentation-pied-note {
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+
+  @media (hover: hover) {
+    .presentation-sections-lien:hover {
+      background-color: color-mix(in srgb, var(--texte) 4%, transparent);
+      color: var(--texte);
+    }
+    .presentation-pied-lien:hover {
+      text-decoration: underline;
+    }
+  }
+
+  /* Barre non collante sous 30 rem de haut (RESP 6) : elle mangerait la fenêtre. Le menu reste ancré sous elle. */
+  @media (height < 30rem) {
+    :root:has(.presentation) {
+      scroll-padding-block-start: 0;
+    }
+    .presentation-barre {
+      position: relative;
+    }
+  }
+
+  @media (width >= 37.5rem) {
+    .presentation-barre-contenu {
+      gap: var(--esp-3);
+    }
+    .presentation-marque-nom {
+      position: static;
+      inline-size: auto;
+      block-size: auto;
+      overflow: visible;
+      clip-path: none;
+    }
+    .presentation-console-long {
+      display: inline;
+    }
+    .presentation-console-court {
+      display: none;
+    }
+  }
+
+  /* Ample : les neuf liens en ligne, sans lettres, la section courante soulignée d'un filet or (ARB T15). */
+  @media (width >= 75rem) {
+    .presentation-sections-bouton {
+      display: none;
+    }
+    .presentation-sections-liste {
+      position: static;
+      display: flex;
+      max-block-size: none;
+      padding: 0;
+      overflow: visible;
+      border: 0;
+      background: none;
+      box-shadow: none;
+    }
+    .presentation-sections-lien {
+      min-block-size: var(--ctl-m);
+      padding-inline: var(--esp-2);
+      border-inline-start: 0;
+      border-block: 2px solid transparent;
+    }
+    .presentation-sections-lien[aria-current] {
+      border-block-end-color: var(--or);
+      background-color: transparent;
+    }
+    .presentation-sections-lettre {
+      display: none;
+    }
+  }
+}

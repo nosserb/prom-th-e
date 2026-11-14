@@ -1,0 +1,41 @@
+/*
+ * Repli ajusté de Bricolage (M5, saut du hero au chargement). Bricolage arrive en font-display: swap, et le titre est d'abord
+ * dessiné en Segoe UI, plus large de 3 % au corps de l'affiche : le titre du hero passait de 3 lignes à 2 à l'arrivée de la police,
+ * et tout ce qui le suit remontait de 50 px. Ces faces locales (rien n'est téléchargé) recalent Segoe UI sur Bricolage : même
+ * largeur, même ligne de base. Hors de Windows, local() ne trouve rien, et la pile passe à la police suivante de --f-titre.
+ * Mesures dans Chrome (.equipe/archi-repli.ts, 1440 et 390), approche à 0 :
+ *  - Bricolage : ascent 0,930 et descent 0,270 du corps. Un override est multiplié par size-adjust : ascent = 0,930 / taille.
+ *  - 500 (l'affiche, opsz 60) : Segoe UI Semibold, la face que Chrome prend déjà pour 'Segoe UI' en 500. Rapport 0,972.
+ *  - 600 (titres 2 et 3, opsz 14 à 24) : Semibold, rapports de 1,033 à 1,084, médiane 1,06.
+ *  - 650 et plus (pages héritées) : Bold, rapport 1,04.
+ * Un seul réglage par graisse : il est juste pour l'affiche, la seule qui change de nombre de lignes dans la première vue, et
+ * approché ailleurs. L'interligne des titres est fixé, il ne dépend pas de ces métriques.
+ * Le texte (Geist) n'a pas de repli ajusté : sans lui, le hero garde ses lignes et ses positions.
+ */
+@font-face {
+  font-family: 'Repli Bricolage';
+  src: local('Segoe UI Semibold'), local('SegoeUI-Semibold');
+  font-weight: 1 549;
+  size-adjust: 97.2%;
+  ascent-override: 95.7%;
+  descent-override: 27.8%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Repli Bricolage';
+  src: local('Segoe UI Semibold'), local('SegoeUI-Semibold');
+  font-weight: 550 649;
+  size-adjust: 106%;
+  ascent-override: 87.7%;
+  descent-override: 25.5%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Repli Bricolage';
+  src: local('Segoe UI Bold'), local('SegoeUI-Bold');
+  font-weight: 650 1000;
+  size-adjust: 104%;
+  ascent-override: 89.4%;
+  descent-override: 26%;
+  line-gap-override: 0%;
+}

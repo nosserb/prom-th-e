@@ -49,8 +49,9 @@ test('terminal : une commande de lecture s’exécute après confirmation', asyn
   const problems = watch(page)
   await page.goto('/#console-terminal')
   await runInTerminal(page, 'Get-Date -Format yyyy')
-  const dialog = page.getByRole('dialog', { name: 'Exécuter cette commande ?' })
-  await expect(dialog).toContainText('Lecture seule')
+  const dialog = page.getByRole('alertdialog', { name: 'Exécuter cette commande ?' })
+  await expect(dialog).toContainText('Lecture')
+  await expect(dialog).toContainText('Elle lit sans rien modifier.')
   await confirm(dialog, 'Exécuter')
   await expect(page.getByLabel('Sortie de la commande')).toContainText(String(new Date().getFullYear()))
   await expect(page.getByText('code 0')).toBeVisible()
@@ -63,7 +64,7 @@ test('terminal : Entrée maintenue ouvre le dialogue sans le traverser, un nouve
   const input = page.getByRole('textbox', { name: 'Commande PowerShell' })
   await expect(input).toBeEnabled()
   await input.fill('Get-Date -Format yyyy')
-  const dialog = page.getByRole('dialog', { name: 'Exécuter cette commande ?' })
+  const dialog = page.getByRole('alertdialog', { name: 'Exécuter cette commande ?' })
   const execute = dialog.getByRole('button', { name: 'Exécuter', exact: true })
   // Touche enfoncée puis répétée comme le fait le clavier, pendant l'entrée du dialogue et au-delà.
   await page.keyboard.down('Enter')
@@ -86,6 +87,7 @@ test('terminal : une commande destructrice est refusée avec sa raison', async (
   await runInTerminal(page, 'Remove-Item C:\\Windows\\System32\\drivers\\etc\\hosts')
   await expect(page.getByText(/commande destructrice/)).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
   await runInTerminal(page, 'powershell -Command "Get-Date"')
   await expect(page.getByText(/interpréteur ou outil système qui échappe à l’analyse/)).toBeVisible()
 })
@@ -96,9 +98,11 @@ test('terminal : une écriture exige la confirmation renforcée, puis écrit vra
   const name = 'essai.txt'
   await page.goto('/#console-terminal')
   await runInTerminal(page, `cd "${folder}"`)
-  await expect(page.getByText(/^Dossier courant : /)).toBeVisible()
+  // La note dans l'écran : l'en-tête porte aussi « Dossier courant : », caché à l'œil, pour le lecteur d'écran.
+  await expect(page.getByRole('log', { name: 'Écran du terminal' }).getByText(/^Dossier courant : /)).toBeVisible()
   await runInTerminal(page, `Set-Content -Path ${name} -Value 'ok'; Get-Content ${name}`)
-  const dialog = page.getByRole('dialog', { name: 'Commande sensible à confirmer' })
+  const dialog = page.getByRole('alertdialog', { name: 'Exécuter cette commande ?' })
+  await expect(dialog).toContainText('Sensible')
   await expect(dialog.getByRole('button', { name: 'Exécuter' })).toBeDisabled()
   await expect(dialog).toContainText(name)
   await dialog.getByRole('checkbox').check()
@@ -127,32 +131,57 @@ test('audit : ports de cette machine, puis refus d’une cible hors périmètre'
   await page.getByLabel('Cible').fill('127.0.0.1')
   await page.getByLabel(/Ports à tester/).fill(`${PORT}, 9`)
   await page.getByLabel(/Ports attendus ouverts/).fill(String(PORT))
-  await page.getByRole('button', { name: /Lancer ports autorisés/ }).click()
-  await confirm(page.getByRole('dialog'), 'Lancer')
+  await page.getByRole('button', { name: /Lancer le module Ports autorisés/ }).click()
+  await confirm(page.getByRole('alertdialog'), 'Lancer')
   await expect(page.getByText('1 port ouvert sur 2 testés, 0 inattendu.')).toBeVisible()
   await expect(page.getByRole('row', { name: new RegExp(`Port ${PORT}`) })).toContainText('ouvert')
 
   await page.getByLabel('Cible').fill('example.org')
-  await page.getByRole('button', { name: /Lancer ports autorisés/ }).click()
-  await confirm(page.getByRole('dialog'), 'Lancer')
+  await page.getByRole('button', { name: /Lancer le module Ports autorisés/ }).click()
+  await confirm(page.getByRole('alertdialog'), 'Lancer')
   await expect(page.getByText(/n’est pas dans ton périmètre autorisé/)).toBeVisible()
   // Le refus est une réponse 403 du serveur : c'est le comportement voulu, pas une erreur de l'interface.
   expect(problems.filter((p) => !p.includes('403'))).toEqual([])
 })
 
 test('réglages : sans confirmation des lectures, une lecture part directement', async ({ page }) => {
+  // Les écritures des réglages, comptées : rien ne part tant que la désactivation n'est pas confirmée.
+  const ecritures: string[] = []
+  page.on('request', (r) => {
+    if (r.method() !== 'GET' && new URL(r.url()).pathname === '/api/settings') ecritures.push(r.postData() ?? '')
+  })
   await page.goto('/#console-reglages')
-  const toggle = page.getByRole('checkbox', { name: /Confirmer aussi les commandes de lecture/ })
+  // Une bascule (role="switch") : la désactiver ouvre une confirmation (UX 4.8). click() puis l'état, pas uncheck() : la case,
+  // contrôlée, reste cochée tant que la confirmation est ouverte (C-P6 §8.1).
+  const toggle = page.getByRole('switch', { name: /Confirmer aussi les commandes de lecture/ })
   await expect(toggle).toBeChecked()
-  await toggle.uncheck()
+  await toggle.click()
+  const dialogue = page.getByRole('alertdialog', { name: 'Ne plus confirmer les lectures ?' })
+  await expect(dialogue).toBeVisible()
+  expect(ecritures, 'rien n’est écrit tant que la confirmation est ouverte').toEqual([])
+  // Annulée : le réglage ne change pas, rien n'est écrit.
+  await dialogue.getByRole('button', { name: 'Annuler', exact: true }).click()
+  await expect(dialogue).toBeHidden()
+  await expect(toggle).toBeChecked()
+  expect(ecritures, 'annulée, la désactivation n’écrit rien').toEqual([])
+  // Confirmée : une seule écriture, le réglage change.
+  await toggle.click()
+  await confirm(page.getByRole('alertdialog', { name: 'Ne plus confirmer les lectures ?' }), 'Désactiver')
   await expect(page.getByText('Lectures du terminal sans confirmation')).toBeVisible()
+  await expect(toggle).not.toBeChecked()
+  expect(ecritures).toHaveLength(1)
   await page.goto('/#console-terminal')
   await runInTerminal(page, 'whoami')
   await expect(page.getByText('code 0')).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+  // Rétablir une protection reste immédiat (UX 4.8) : aucune confirmation.
   await page.goto('/#console-reglages')
-  await page.getByRole('checkbox', { name: /Confirmer aussi les commandes de lecture/ }).check()
+  const remise = page.getByRole('switch', { name: /Confirmer aussi les commandes de lecture/ })
+  await remise.click()
   await expect(page.getByText('Confirmation des lectures activée')).toBeVisible()
+  await expect(remise).toBeChecked()
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
 })
 
 test('cerveau : le modèle propose, tu approuves, il conclut', async ({ page, request }) => {
@@ -170,7 +199,7 @@ test('cerveau : le modèle propose, tu approuves, il conclut', async ({ page, re
   await page.getByRole('button', { name: 'Envoyer' }).click()
   await expect(page.getByText('Commande proposée')).toBeVisible({ timeout: 180_000 })
   await page.getByRole('button', { name: 'Relire et exécuter' }).click()
-  await confirm(page.getByRole('dialog'), 'Exécuter')
+  await confirm(page.getByRole('alertdialog'), 'Exécuter')
   await expect(page.getByLabel('Sortie de la commande')).toBeVisible({ timeout: 60_000 })
   await expect(page.getByRole('button', { name: 'Envoyer' })).toBeVisible({ timeout: 180_000 })
   await expect(page.getByText(/tokens · .+ tokens\/s/).last()).toContainText('tokens/s')

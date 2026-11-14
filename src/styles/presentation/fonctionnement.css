@@ -1,0 +1,145 @@
+/*
+ * Présentation, δ : ce qui se passe entre la demande et la réponse (P9 ; MVP 2 δ ; UX 4.9 ; RESP 6). Importée par
+ * Fonctionnement.tsx.
+ * Le choix du trajet en segments et sa légende, puis les huit étapes en lignes numérotées, à filets. Chaque ligne : le carré
+ * de marge et le numéro, le titre, le fait, le texte. Le numéro seul est en mono, comme l'ordinal de la partie (critère 19 :
+ * le fait est formulé par l'interface, il est en Geist). Seul le carré change d'une image à l'autre : à venir (contour), en
+ * cours (ambre), passée (plein éteint), refusée (rouge, et le mot « Refusée »), non atteinte (contour en tirets, et les mots
+ * « non atteinte »). Le texte garde son contraste dans tous les états.
+ * Le refus qui tombe sur 05 retombe une fois (retombe, --duree-4, ton danger), absent sous reduce.
+ * En étroit, le composant pose data-plie sur la liste : le texte des étapes se cache, le bouton (rendu en étroit seulement)
+ * le rouvre. À partir de 56 rem de conteneur, deux colonnes de quatre, lues colonne par colonne. Écrite de l'étroit vers le large.
+ * Attributs lus : data-etat (a-venir, courante, passee, refusee, non-atteinte), data-frais, data-plie.
+ */
+@layer pages {
+  .trajet {
+    display: grid;
+    gap: var(--esp-4);
+  }
+  .trajet-tete {
+    display: grid;
+    gap: var(--esp-2);
+  }
+  /* Deux lignes réservées : la légende change de longueur d'une image à l'autre, la page ne bouge pas. */
+  .trajet-legende {
+    min-block-size: 2lh;
+    margin: 0;
+    color: var(--texte-2);
+    font: var(--t-note);
+  }
+  .trajet-etapes {
+    display: grid;
+    gap: 0 var(--esp-colonnes);
+    margin: 0;
+    padding: 0;
+    border-block-start: 1px solid var(--trait);
+    list-style: none;
+  }
+  .trajet-etape {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    align-content: start;
+    column-gap: var(--esp-3);
+    padding-block: var(--esp-3);
+    border-block-end: 1px solid var(--trait);
+  }
+  .trajet-marque {
+    display: flex;
+    grid-row: 1 / span 3;
+    flex-direction: column;
+    gap: var(--esp-1);
+    color: var(--texte-2);
+    font: var(--t-donnee);
+  }
+  .trajet-numero {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--esp-2);
+  }
+  .trajet-numero::before {
+    content: '';
+    flex: none;
+    inline-size: calc(var(--cellule) * 5);
+    block-size: calc(var(--cellule) * 5);
+    border: 1px solid var(--trait-fort);
+  }
+  .trajet-etape[data-etat='courante'] .trajet-numero::before {
+    border-color: var(--ambre);
+    background: var(--ambre);
+  }
+  .trajet-etape[data-etat='passee'] .trajet-numero::before {
+    border-color: var(--texte-3);
+    background: var(--texte-3);
+  }
+  .trajet-etape[data-etat='refusee'] .trajet-numero::before {
+    border-color: var(--danger);
+    background: var(--danger);
+  }
+  .trajet-etape[data-etat='non-atteinte'] .trajet-numero::before {
+    border-style: dashed;
+  }
+  .trajet-mot {
+    font: var(--t-note);
+  }
+  .trajet-etape[data-etat='refusee'] .trajet-mot {
+    color: var(--ton-danger-texte);
+    font-weight: var(--graisse-moyenne);
+  }
+  .trajet-titre {
+    margin: 0;
+    color: var(--texte);
+  }
+  .trajet-fait {
+    margin: var(--esp-1) 0 0;
+    color: var(--texte-2);
+    font: var(--t-note);
+  }
+  .trajet-texte {
+    max-inline-size: 60ch;
+    margin: var(--esp-2) 0 0;
+    color: var(--texte-2);
+    font: var(--t-interface);
+  }
+
+  .trajet-etapes[data-plie] .trajet-texte {
+    display: none;
+  }
+  /* Le bouton qui déplie le texte des étapes : un lien de la page, cible de --ctl-m. */
+  .trajet-plier {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    min-block-size: var(--ctl-m);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--or);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .trajet-etape[data-frais] {
+      --ton-plein: var(--ton-danger-plein);
+      animation: retombe var(--duree-4) linear;
+    }
+  }
+
+  @container page (width >= 44rem) {
+    .trajet-tete {
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      column-gap: var(--esp-5);
+    }
+  }
+  @container page (width >= 56rem) {
+    .trajet-etapes {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: repeat(4, auto);
+      grid-auto-flow: column;
+    }
+  }
+}

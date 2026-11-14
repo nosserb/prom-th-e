@@ -46,8 +46,15 @@
   }
 }
 @container registre (width < 28rem) {
-  .registre-grille:not([data-colonnes='1']) {
+  .registre-grille:not([data-colonnes='1'], [data-etroit='2']) {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* La variante à deux colonnes en étroit (data-etroit="2", CD, arbitrage de P3 et P7) : deux colonnes tant qu'une cellule
+     garde 10 rem, une en dessous (sous 20 rem de conteneur, ce que le CD demande). À 320, une cellule de deux colonnes laisse
+     environ 7 rem de texte, et « RedSage-Qwen3-8B » se couperait à un tiret. Une largeur de cellule et non une requête : 20 rem
+     n'est pas un pas de conteneur (28, 44, 56). */
+  .registre-grille[data-etroit='2']:not([data-colonnes='1']) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   }
 }
 .cellule {

@@ -1,0 +1,92 @@
+/*
+ * Présentation, α : la console web (P7 ; ARB V7, U6 ; MVP 2 α ; catalogue du mouvement, ligne 2). Importée par Plateforme.tsx.
+ * Quatre lignes de registre, chacune une porte : le lien couvre la ligne, la ligne répond au survol par un fond à 4 %.
+ * Puis trois garanties à filet de tête, en trois colonnes à partir de 56 rem de conteneur. Écrite de l'étroit vers le large.
+ */
+@layer pages {
+  /* En étroit : le nom et la porte sur la première ligne, le texte dessous. */
+  .plateforme-espace {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: var(--esp-3);
+    transition: background-color var(--mvt-survol);
+  }
+  .plateforme-nom {
+    color: var(--texte);
+  }
+  .plateforme-texte {
+    grid-column: 1 / -1;
+    max-inline-size: 60ch;
+    color: var(--texte-2);
+  }
+  .plateforme-lien {
+    display: inline-flex;
+    grid-area: 1 / 2;
+    align-items: center;
+    justify-self: end;
+    gap: var(--esp-1);
+    color: var(--or);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+    text-decoration: none;
+    text-underline-offset: 0.2em;
+    white-space: nowrap;
+  }
+  .plateforme-lien > svg {
+    inline-size: var(--ico-s);
+    block-size: var(--ico-s);
+    stroke-width: var(--ico-trait);
+  }
+  .plateforme-lien::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  .plateforme-garanties {
+    display: grid;
+    gap: var(--esp-4) var(--esp-colonnes);
+    margin-block-start: var(--esp-6);
+    padding: 0;
+    list-style: none;
+  }
+  .plateforme-garantie {
+    padding-block-start: var(--esp-3);
+    border-block-start: 1px solid var(--trait);
+    font: var(--t-interface);
+    color: var(--texte-2);
+  }
+  .plateforme-garantie-titre {
+    font-weight: var(--graisse-forte);
+    color: var(--texte);
+  }
+
+  @media (hover: hover) {
+    .plateforme-espace:hover {
+      background-color: color-mix(in srgb, var(--texte) 4%, transparent);
+    }
+    .plateforme-espace:hover .plateforme-lien {
+      text-decoration: underline;
+    }
+  }
+
+  @container page (width >= 44rem) {
+    .plateforme-espace {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 6fr) minmax(0, 3fr);
+      column-gap: var(--esp-colonnes);
+    }
+    .plateforme-texte {
+      grid-column: auto;
+    }
+    .plateforme-lien {
+      grid-area: 1 / 3;
+    }
+  }
+
+  @container page (width >= 56rem) {
+    .plateforme-garanties {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+}

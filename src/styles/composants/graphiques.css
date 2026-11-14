@@ -1,0 +1,200 @@
+/*
+ * Graphiques (P2, ARB 2.1, MVT 21) : activité des 14 jours, constats par gravité, courbe de la vitesse du modèle.
+ * Règles inchangées : une teinte par série (--serie-1, --serie-2), une légende dès deux séries, les valeurs en texte.
+ * Aucun tracé animé, aucune transition : la console redessine toutes les 5 s, un graphique apparaît entier.
+ * Nombres des segments de gravité (critère 32, ARB 2.1) : --encre sur Faible, Moyenne, Haute et Critique (4,59, 5,81, 7,30 et
+ * 9,06:1), --texte sur Information (5,11:1).
+ * Barre de gravité bornée à 1,25 rem de haut et 40 rem de large. Sa légende peut servir seule, titrée (tableau de bord).
+ * Attributs lus : data-serie (1 ou 2), data-gravite (les suffixes des données, comme --sev-*), data-estompe (jour hors du pointeur).
+ * Variables lues : --part (nombre de constats d'un segment, posé par le composant), --bulle-x (position de l'infobulle).
+ */
+.graphique {
+  display: grid;
+  gap: var(--esp-3);
+  margin: 0;
+  min-inline-size: 0;
+}
+.graphique-zone {
+  position: relative;
+  inline-size: 100%;
+  overflow: hidden;
+}
+.graphique-zone > svg {
+  display: block;
+}
+.graphique-grille {
+  stroke: var(--trait);
+  stroke-width: 1;
+}
+.graphique-axe {
+  fill: var(--texte-2);
+  font: var(--t-etiquette);
+  font-variant-numeric: tabular-nums;
+}
+.graphique-serie[data-serie='1'] {
+  fill: var(--serie-1);
+}
+.graphique-serie[data-serie='2'] {
+  fill: var(--serie-2);
+}
+.graphique-cible {
+  fill: transparent;
+}
+.graphique-jour[data-estompe] {
+  opacity: 0.45;
+}
+
+/* Infobulle du jour survolé. Elle double la table des valeurs : le pointeur seulement, jamais le focus. */
+.graphique-bulle {
+  position: absolute;
+  inset-block-start: var(--esp-1);
+  inset-inline-start: clamp(5.5rem, var(--bulle-x, 50%), calc(100% - 5.5rem));
+  z-index: 1;
+  display: grid;
+  gap: var(--esp-1);
+  padding: var(--esp-2) var(--esp-3);
+  border: 1px solid var(--trait-2);
+  border-radius: var(--r-flottant);
+  background: var(--surface-2);
+  box-shadow: var(--elev-flottant);
+  font: var(--t-note);
+  color: var(--texte-2);
+  white-space: nowrap;
+  pointer-events: none;
+  translate: -50% 0;
+}
+.graphique-bulle-jour {
+  font-weight: var(--graisse-moyenne);
+  color: var(--texte);
+}
+.graphique-bulle-ligne {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+}
+
+/* Légende : une pastille par série, ou la jauge de la gravité, et le mot. */
+.graphique-legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2) var(--esp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: var(--t-note);
+  color: var(--texte-2);
+}
+.graphique-legende > li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+}
+/*
+ * Légende titrée, seule (tableau de bord) : le mot au-dessus, les cinq gravités dessous, à toute largeur. Même forme que
+ * « Vitesse du modèle » au-dessus de son bloc. Sur une rangée, le mot passait dessous ou à côté selon la largeur de la colonne.
+ */
+.graphique-legende-titree {
+  display: grid;
+  justify-items: start;
+  gap: var(--esp-2);
+}
+.graphique-legende-titre {
+  font: var(--t-interface);
+  color: var(--texte-2);
+}
+.graphique-legende-nombre {
+  font-variant-numeric: tabular-nums;
+  color: var(--texte);
+}
+.graphique-pastille {
+  display: inline-block;
+  flex: none;
+  inline-size: calc(var(--cellule) * 5);
+  block-size: calc(var(--cellule) * 5);
+  border-radius: var(--r-controle);
+}
+.graphique-pastille[data-serie='1'] {
+  background: var(--serie-1);
+}
+.graphique-pastille[data-serie='2'] {
+  background: var(--serie-2);
+}
+
+/* Table des valeurs, repliée sous le graphique : elle porte ce que les barres ne disent pas au clavier. */
+.graphique-valeurs > summary {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--ctl-m);
+  font: var(--t-note);
+  font-weight: var(--graisse-moyenne);
+  color: var(--texte-2);
+  cursor: pointer;
+}
+.graphique-valeurs[open] > summary {
+  margin-block-end: var(--esp-2);
+}
+
+/* Constats par gravité : segments sans écart de couleur entre eux, séparés de 2 px, chacun à sa part. */
+.graphique-gravite {
+  display: grid;
+  gap: var(--esp-3);
+  min-inline-size: 0;
+}
+/* Bornée à 1,25 rem de haut et 40 rem de large (arbitrage du CD sur P2) : un nombre en --t-note tient dans le segment, et la
+   barre pèse environ 0,5 % de pixels saturés à 1440 × 900, contre 0,85 à 1,36 % en pleine largeur (critère 2). */
+.graphique-gravite-barre {
+  display: flex;
+  gap: 2px;
+  inline-size: 100%;
+  max-inline-size: 40rem;
+  block-size: 1.25rem;
+}
+.graphique-gravite-part {
+  display: flex;
+  flex: var(--part, 1) 1 0;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 2px;
+  overflow: hidden;
+  font: var(--t-note);
+  font-weight: var(--graisse-forte);
+  font-variant-numeric: tabular-nums;
+  color: var(--encre);
+  background: var(--gravite-c);
+}
+.graphique-gravite-part[data-gravite='info'] {
+  --gravite-c: var(--sev-info);
+  color: var(--texte);
+}
+.graphique-gravite-part[data-gravite='low'] {
+  --gravite-c: var(--sev-low);
+}
+.graphique-gravite-part[data-gravite='medium'] {
+  --gravite-c: var(--sev-medium);
+}
+.graphique-gravite-part[data-gravite='high'] {
+  --gravite-c: var(--sev-high);
+}
+.graphique-gravite-part[data-gravite='critical'] {
+  --gravite-c: var(--sev-critical);
+}
+
+/* Courbe de la vitesse du modèle. */
+.graphique-courbe {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 13.75rem;
+  block-size: auto;
+}
+.graphique-courbe-trait {
+  fill: none;
+  stroke: var(--serie-1);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.graphique-courbe-point {
+  fill: var(--ambre);
+  stroke: var(--fond);
+  stroke-width: 2;
+}

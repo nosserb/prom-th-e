@@ -1,0 +1,334 @@
+/*
+ * Journal (P6 : ARB 3.4, UX 4.7, RESP 5.3 et 5.4 ligne 1, MVT 20, critères 15 et 23). Importée par Journal.tsx. Couche « pages ».
+ * Un seul tableau, aux rôles écrits dans le DOM : la feuille change son `display` selon la largeur de la page (conteneur « page »).
+ *   Sous 28 rem : des blocs. L'opération sur toute la largeur, puis le type, l'heure et le résultat. En-tête caché à la vue.
+ *   De 28 à 44 rem : heure, opération (le type dessous), résultat.
+ *   À partir de 44 rem : heure, type, opération, résultat.
+ * À partir de 28 rem, l'en-tête et les lignes sont des grilles aux mêmes pistes, de largeur fixe sauf l'opération : rien ne
+ * saute au filtrage. Le jour est un séparateur, l'heure seule est dans sa colonne.
+ * La ligne entière ouvre le détail : le bouton de l'opération étend sa zone d'appui sur la ligne (::after), qui porte l'anneau.
+ * Survol à 4 % (MVT 20), chevron qui tourne en --duree-1, détail ouvert tout de suite.
+ * Variables lues : --ossature-barre (ossature.css) ; --journal-collant, hauteur de la barre de filtres quand elle colle, posée
+ * par la page. Variables posées : --journal-heure, --journal-type, --journal-issue (largeurs des colonnes fixes).
+ * Attributs lus : data-collante, data-ouverte.
+ */
+@layer pages {
+  .journal-page {
+    /* « 22:36:32 » en --t-donnee ; « Périmètre » ; « Écartée par toi », sa marque et le chevron. */
+    --journal-heure: 5.5rem;
+    --journal-type: 6.5rem;
+    --journal-issue: 10rem;
+    display: grid;
+    align-content: start;
+    row-gap: var(--esp-4);
+    padding-block-end: var(--esp-8);
+  }
+  .journal-releve {
+    display: grid;
+    gap: var(--esp-3);
+    min-inline-size: 0;
+  }
+
+  /* Barre de filtres : les types, puis le résultat, la recherche et le compte. Elle colle quand la page le permet. */
+  .journal-filtres {
+    display: grid;
+    gap: var(--esp-2);
+    padding-block: var(--esp-2);
+    border-block-end: 1px solid var(--trait-2);
+    background: var(--fond);
+  }
+  .journal-filtres[data-collante] {
+    position: sticky;
+    inset-block-start: var(--ossature-barre);
+    z-index: var(--z-collant);
+  }
+  .journal-outils {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--esp-2) var(--esp-3);
+  }
+  .journal-resultat {
+    flex: 1 1 auto;
+  }
+  .journal-recherche {
+    flex: 100 1 auto;
+  }
+  .journal-compte {
+    margin: 0;
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  /* Un arrêt du clavier amené dans la vue reste sous la barre qui colle, avec de l'air. */
+  .journal-releve :is(button, a[href], summary, [tabindex='0']) {
+    scroll-margin-block: calc(var(--journal-collant, 0px) + var(--esp-4)) var(--esp-4);
+  }
+
+  /* ------------------------------------------------------------ Tableau, sous 28 rem : des blocs */
+  .journal-table {
+    inline-size: 100%;
+    border-collapse: collapse;
+    font: var(--t-interface);
+    color: var(--texte);
+  }
+  .journal-table,
+  .journal-table :where(thead, tbody, tr, th, td) {
+    display: block;
+  }
+  .journal-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .journal-table th[scope='col'] {
+    color: var(--texte-2);
+    text-align: start;
+    white-space: nowrap;
+  }
+
+  /* Séparateur de jour. */
+  .journal-jour > th {
+    padding: var(--esp-4) var(--esp-2) var(--esp-2);
+    border-block-end: 1px solid var(--trait-2);
+    color: var(--texte-2);
+    font: var(--t-note);
+    font-weight: var(--graisse-moyenne);
+    text-align: start;
+  }
+
+  /* Une entrée : 56 px au moins, la ligne entière est la zone d'appui. */
+  .journal-ligne {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      'op op op'
+      'type heure issue';
+    align-items: center;
+    gap: var(--esp-1) var(--esp-2);
+    min-block-size: calc(var(--cible-min) + var(--esp-3));
+    padding: var(--esp-3) var(--esp-2);
+    border-block-end: 1px solid var(--trait);
+    transition: background-color var(--mvt-survol);
+  }
+  .journal-ligne > td {
+    min-inline-size: 0;
+    padding: 0;
+  }
+  .journal-operation {
+    grid-area: op;
+    overflow-wrap: anywhere;
+  }
+  .journal-type {
+    grid-area: type;
+  }
+  /* Le type reste au corps du texte (14 px, critère 29) à toutes les largeurs : en --texte-2, il se lit en second. */
+  .journal-ligne > .journal-type {
+    color: var(--texte-2);
+  }
+  .journal-heure {
+    grid-area: heure;
+  }
+  .journal-ligne .journal-heure::before {
+    content: '· ' / '';
+    color: var(--texte-2);
+    font: var(--t-note);
+  }
+  .journal-heure > time {
+    color: var(--texte-2);
+    font: var(--t-donnee);
+    white-space: nowrap;
+  }
+  .journal-issue {
+    display: flex;
+    grid-area: issue;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--esp-2);
+  }
+  .journal-chevron {
+    flex: none;
+    inline-size: var(--ico-s);
+    block-size: var(--ico-s);
+    color: var(--texte-2);
+    transition: rotate var(--duree-1) var(--courbe-standard);
+  }
+  .journal-ligne[data-ouverte] .journal-chevron {
+    rotate: 90deg;
+  }
+
+  /* Le bouton : son texte est l'opération, sa zone d'appui la ligne entière, son anneau autour de la ligne. */
+  .journal-ouvrir {
+    display: inline;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--texte);
+    font: var(--t-interface);
+    text-align: start;
+    cursor: pointer;
+  }
+  .journal-ouvrir::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+  }
+  .journal-ouvrir:focus-visible {
+    outline: none;
+  }
+  .journal-ouvrir:focus-visible::after {
+    outline: 2px solid var(--anneau);
+    outline-offset: -2px;
+  }
+  .journal-tui {
+    margin-inline-start: var(--esp-2);
+    color: var(--texte-2);
+    font: var(--t-note);
+  }
+  @media (hover: hover) {
+    .journal-ligne:hover {
+      background-color: color-mix(in srgb, var(--texte) 4%, transparent);
+    }
+  }
+  .journal-ligne[data-ouverte],
+  .journal-detail {
+    background-color: var(--surface-1);
+  }
+
+  /* Le détail, dans la largeur de la page : refus, phrase, commande, faits, sortie, données brutes. */
+  .journal-detail {
+    border-block-end: 1px solid var(--trait);
+  }
+  .journal-detail > td {
+    padding: var(--esp-2) var(--esp-2) var(--esp-4);
+  }
+  .journal-fiche {
+    display: grid;
+    gap: var(--esp-3);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+  .journal-phrase {
+    margin: 0;
+    color: var(--texte);
+  }
+  .journal-lien {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--ctl-m);
+    color: var(--or);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .journal-lien:hover {
+    color: var(--texte);
+  }
+  .journal-brut > summary {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--ctl-m);
+    color: var(--texte-2);
+    font: var(--t-note);
+    font-weight: var(--graisse-moyenne);
+    cursor: pointer;
+  }
+  .journal-brut > pre {
+    margin: var(--esp-2) 0 0;
+    padding: var(--esp-3) var(--esp-4);
+    border: 1px solid var(--trait-2);
+    border-radius: var(--r-controle);
+    background: var(--creux);
+    color: var(--texte-2);
+    font: var(--t-code);
+    font-variant-ligatures: none;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .journal-suite {
+    display: flex;
+    justify-content: center;
+    padding-block-start: var(--esp-2);
+  }
+
+  /* ------------------------------------------------------------ 28 à 44 rem : heure, opération (type dessous), résultat */
+  @container page (width >= 28rem) {
+    .journal-table thead {
+      position: static;
+      inline-size: auto;
+      block-size: auto;
+      overflow: visible;
+      clip-path: none;
+    }
+    .journal-table thead > tr,
+    .journal-ligne {
+      display: grid;
+      grid-template-columns: var(--journal-heure) minmax(0, 1fr) var(--journal-issue);
+      column-gap: var(--esp-3);
+    }
+    .journal-table thead > tr {
+      grid-template-areas: 'heure op issue';
+      padding: var(--esp-2);
+      border-block-end: 1px solid var(--trait-2);
+    }
+    .journal-table thead .journal-type {
+      display: none;
+    }
+    .journal-table thead .journal-heure {
+      grid-area: heure;
+    }
+    .journal-table thead .journal-operation {
+      grid-area: op;
+    }
+    .journal-table thead .journal-issue {
+      display: block;
+      grid-area: issue;
+      text-align: end;
+    }
+    /* Une ligne d'une ligne de texte fait --ligne-min, son texte au milieu : 36 px au pointeur fin, 44 au doigt (le jeton suit le
+       pointeur), et le centre du bouton reste au centre de sa zone d'appui. */
+    .journal-ligne {
+      grid-template-areas:
+        'heure op issue'
+        '. type .';
+      align-items: start;
+      min-block-size: var(--ligne-min);
+      padding-block: calc((var(--ligne-min) - 1lh) / 2);
+    }
+    .journal-ligne .journal-heure::before {
+      content: none;
+    }
+    .journal-ligne > .journal-issue {
+      align-self: start;
+    }
+    .journal-detail > td {
+      padding-inline-start: calc(var(--journal-heure) + var(--esp-3) + var(--esp-2));
+    }
+  }
+
+  /* ------------------------------------------------------------ À partir de 44 rem : heure, type, opération, résultat */
+  @container page (width >= 44rem) {
+    .journal-table thead > tr,
+    .journal-ligne {
+      grid-template-columns: var(--journal-heure) var(--journal-type) minmax(0, 1fr) var(--journal-issue);
+    }
+    .journal-table thead > tr {
+      grid-template-areas: 'heure type op issue';
+    }
+    .journal-table thead .journal-type {
+      display: block;
+      grid-area: type;
+    }
+    .journal-ligne {
+      grid-template-areas: 'heure type op issue';
+    }
+    .journal-detail > td {
+      padding-inline-start: calc(var(--journal-heure) + var(--journal-type) + 2 * var(--esp-3) + var(--esp-2));
+    }
+  }
+}

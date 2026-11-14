@@ -97,3 +97,30 @@
   --ton-trait: var(--ton-eteint-trait);
   --ton-plein: var(--ton-eteint-plein);
 }
+
+/*
+ * Jetons de la TUI (CD : C-jetons-tui). Déclarés sous le cadre de la TUI seulement, jamais sur :root : hors d'un cadre, un
+ * var(--tui-plan) ne vaut rien, et une fuite se voit au premier rendu. Un seul sélecteur pour tous les cadres, data-cadre="tui",
+ * posé par l'élément qui dessine la TUI (la démo, une ligne d'invite), avec le fond, les filets, le texte et la police du cadre.
+ * Ils colorent du texte de TUI, en mono, sur le fond du cadre : invite, glyphe d'un mode, sortie, diff. Jamais un fond (sauf les
+ * deux du diff), un filet, une bordure, une icône, un titre, une étiquette, un lien ou un bouton de la page.
+ * Les noms disent un rôle : --tui-accent est l'ORANGE de theme.py (invite, puces, bordure active). Un mode se traduit en jeton par
+ * son nom (lib/modesTui.ts) : demande en --tui-accent, les autres en --tui-<mode>.
+ * Dans le cadre, un refus de la TUI reste jaune (--tui-alerte), comme dans la vraie TUI. Le critère 15 porte sur la console.
+ */
+[data-cadre='tui'] {
+  --tui-accent: var(--ambre);
+  --tui-dim: var(--texte-3);
+  --tui-ok: var(--p-tui-vert);
+  --tui-danger: var(--danger);
+  --tui-alerte: var(--p-tui-jaune);
+  --tui-code: var(--p-tui-vert-vif);
+  --tui-direct: var(--p-tui-rose);
+  --tui-memoire: var(--p-tui-bleu);
+  --tui-plan: var(--p-tui-cyan);
+  --tui-agent: var(--p-tui-violet);
+  --tui-moins-fond: var(--p-tui-moins-fond);
+  --tui-moins: var(--p-tui-moins);
+  --tui-plus-fond: var(--p-tui-plus-fond);
+  --tui-plus: var(--p-tui-plus);
+}

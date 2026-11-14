@@ -26,11 +26,16 @@
   position: relative;
   isolation: isolate;
   display: inline-flex;
-  align-items: center;
+  /* La ligne de base d'un bouton est celle de son libellé, même quand une icône le précède (CD, revue de F4 : l'action d'un
+     message s'aligne sur la phrase). Centrée, la première boîte du bouton donnait la sienne, et une icône n'en a pas : sa ligne
+     de base était son bas, 4 px trop haut pour « Réessayer ». Le libellé s'aligne donc sur la ligne de base, en haut d'une boîte
+     de contenu d'une ligne, et le remplissage le centre dans la hauteur du contrôle (le 1px est le contour). L'icône se centre
+     sur la même ligne. Le dessin ne change pas. */
+  align-items: baseline;
   justify-content: center;
   gap: var(--esp-2);
   min-block-size: var(--bouton-h);
-  padding: 0 var(--esp-3);
+  padding: calc((var(--bouton-h) - 1lh) / 2 - 1px) var(--esp-3);
   border: 1px solid transparent;
   border-radius: var(--r-controle);
   background: none;
@@ -54,6 +59,9 @@
   inline-size: var(--ico-s);
   block-size: var(--ico-s);
   stroke-width: var(--ico-trait);
+}
+.bouton > :is(svg, .occupe) {
+  align-self: center;
 }
 .bouton svg > * {
   vector-effect: non-scaling-stroke;

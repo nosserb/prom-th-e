@@ -55,17 +55,32 @@ export function Issue({ kind, mot = MOT_DE_L_ISSUE[kind], detail }: { kind: Issu
   )
 }
 
+/**
+ * Le carré d'issue : 4 × 4 cellules (2 unités chacune), en cellules pleines, sans trait (CD, revue de F4). Un trait d'une
+ * cellule reste sur la grille des pixels à toute densité, comme la jauge de gravité et l'indicateur occupé.
+ * Contour : un anneau d'une cellule autour d'un trou de 2 × 2. Demi : la rangée du haut, les deux côtés de la deuxième, les
+ * deux rangées du bas (trou de 2 × 1).
+ */
 function Carre({ forme }: { forme: 'plein' | 'demi' | 'contour' }) {
   return (
     <svg className="issue-carre" viewBox="0 0 8 8">
       {forme === 'plein' ? <rect width="8" height="8" /> : null}
       {forme === 'demi' ? (
         <>
-          <rect x="0.5" y="0.5" width="7" height="7" data-trait="" />
+          <rect width="8" height="2" />
+          <rect y="2" width="2" height="2" />
+          <rect x="6" y="2" width="2" height="2" />
           <rect y="4" width="8" height="4" />
         </>
       ) : null}
-      {forme === 'contour' ? <rect x="0.5" y="0.5" width="7" height="7" data-trait="" /> : null}
+      {forme === 'contour' ? (
+        <>
+          <rect width="8" height="2" />
+          <rect y="2" width="2" height="4" />
+          <rect x="6" y="2" width="2" height="4" />
+          <rect y="6" width="8" height="2" />
+        </>
+      ) : null}
     </svg>
   )
 }

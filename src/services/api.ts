@@ -106,7 +106,38 @@ export async function apiText(path: string): Promise<string> {
 }
 
 /** Lit un flux d'événements (une ligne JSON par événement) et appelle onEvent au fur et à mesure. */
+/*
+ * Exécutions en vol depuis cette page : un flux POST /api/engine/run ouvert. Compté dès l'appel, avant la réponse du serveur :
+ * la colonne de la console dit « Moteur, 1 en cours » sans attendre le relevé suivant de l'état (5 s), et ne montre jamais un
+ * moteur au repos pendant qu'une commande tourne (recette du QA, P1).
+ */
+let executions = 0
+const suiveursExecutions = new Set<() => void>()
+const prevenirExecutions = (): void => {
+  for (const f of suiveursExecutions) f()
+}
+/** Nombre d'exécutions en vol depuis cette page. */
+export const executionsEnVol = (): number => executions
+export function suivreExecutions(f: () => void): () => void {
+  suiveursExecutions.add(f)
+  return () => {
+    suiveursExecutions.delete(f)
+  }
+}
+
 export async function apiStream<E>(path: string, body: unknown, onEvent: (event: E) => void, signal?: AbortSignal): Promise<void> {
+  if (path !== '/api/engine/run') return lireLeFlux(path, body, onEvent, signal)
+  executions++
+  prevenirExecutions()
+  try {
+    await lireLeFlux(path, body, onEvent, signal)
+  } finally {
+    executions--
+    prevenirExecutions()
+  }
+}
+
+async function lireLeFlux<E>(path: string, body: unknown, onEvent: (event: E) => void, signal?: AbortSignal): Promise<void> {
   const res = await send('POST', path, body, signal, true)
   if (!res.body) return
   const reader = res.body.getReader()

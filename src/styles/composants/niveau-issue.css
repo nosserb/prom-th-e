@@ -2,8 +2,10 @@
  * Niveau et issue (ARB 2.1, T22, T23, décision 9). Deux signaux, deux formes, jamais dans le même élément.
  * Niveau : icône de 16 px et mot, en --t-note 500, sans boîte ni capitales. Le niveau colore son mot. Destructrice et
  * Interdite : rouge et 600.
- * Issue : la marque porte la couleur, le mot reste en --texte 500 (CD, décision 4, T18 corrigé). Marque : carré de 4 cellules
- * (plein, demi, contour) dans une marge de 24 px, ou pour « Refusée » le bouclier barré de 16 px en --danger, à la place du carré.
+ * Issue : la marque porte la couleur, le mot reste en --texte 500 (CD, décision 4, T18 corrigé), sauf « Refusée » : le verdict
+ * de la politique prend la couleur et la graisse des niveaux qu'elle refuse, --danger 600 (arbitrage de P3 et P7, critère 24).
+ * Marque : carré de 4 cellules (plein, demi, contour, dessinés en cellules pleines, sans trait) dans une marge de 24 px, ou pour
+ * « Refusée » le bouclier barré de 16 px en --danger, à la place du carré.
  * « En cours » clignote sur l'horloge du feu (960 ms, 8 pas).
  * Attributs lus : data-niveau, data-issue (sur la marque, MarqueIssue, que l'issue, le message et la notification partagent).
  * Variable : --issue-c (couleur de la marque).
@@ -50,6 +52,10 @@
   color: var(--texte);
   white-space: nowrap;
 }
+.issue[data-issue='refusee'] .issue-mot {
+  color: var(--danger);
+  font-weight: var(--graisse-forte);
+}
 .marge-etat {
   display: inline-flex;
   flex: none;
@@ -66,11 +72,6 @@
 }
 .issue-carre > rect {
   fill: var(--issue-c);
-}
-.issue-carre > rect[data-trait] {
-  fill: none;
-  stroke: var(--issue-c);
-  stroke-width: 1;
 }
 .marge-etat[data-issue='en-cours'],
 .marge-etat[data-issue='a-toi'] {

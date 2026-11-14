@@ -1,0 +1,89 @@
+/*
+ * Présentation, γ : la TUI en démo (P8 ; MVP 2 γ ; MVT 5 ; RESP 6). Importée par DemoTerminal.tsx, avec tui.css.
+ * Les quatre scénarios en onglets, deux par ligne en étroit (44 px au doigt), puis « Pause » et « Rejouer ». Le cadre de la
+ * TUI à hauteur fixe, min(34rem, 70dvh) pour l'écran : la session défile dedans, la page ne bouge pas. Sous le cadre, le fil
+ * des phases : un carré par phase, plein sur la phase en cours (aria-current), et « non atteinte » écrit en toutes lettres.
+ * Aucune animation : chaque changement est immédiat. Écrite de l'étroit vers le large.
+ * Attributs lus : aria-current, data-etat (phase : non-atteinte ; bascule : reprendre).
+ */
+@layer pages {
+  .demo-tete {
+    display: grid;
+    gap: var(--esp-3);
+  }
+  .demo-scenarios {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .demo-commandes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--esp-2);
+  }
+  /* « Pause » et « Reprendre » dans la même case : le plus large fixe la largeur du bouton. */
+  .demo-bascule {
+    display: inline-grid;
+  }
+  .demo-bascule > * {
+    grid-area: 1 / 1;
+  }
+  .demo-bascule > :last-child,
+  .demo-bascule[data-etat='reprendre'] > :first-child {
+    visibility: hidden;
+  }
+  .demo-bascule[data-etat='reprendre'] > :last-child {
+    visibility: visible;
+  }
+
+  .demo-panneau {
+    margin-block-start: var(--esp-3);
+  }
+  .demo-vue {
+    block-size: min(34rem, 70dvh);
+  }
+
+  .demo-fil {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--esp-1) var(--esp-4);
+    margin-block-start: var(--esp-3);
+    padding: 0;
+    list-style: none;
+    color: var(--texte-2);
+    font: var(--t-note);
+  }
+  .demo-phase {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--esp-2);
+  }
+  .demo-phase::before {
+    content: '';
+    inline-size: calc(var(--cellule) * 4);
+    block-size: calc(var(--cellule) * 4);
+    border: 1px solid var(--trait-fort);
+  }
+  .demo-phase[aria-current='step'] {
+    color: var(--texte);
+    font-weight: var(--graisse-moyenne);
+  }
+  .demo-phase[aria-current='step']::before {
+    border-color: var(--ambre);
+    background: var(--ambre);
+  }
+  .demo-phase[data-etat='non-atteinte']::before {
+    border-style: dashed;
+  }
+
+  @container page (width >= 44rem) {
+    .demo-tete {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+    }
+    .demo-scenarios {
+      display: flex;
+    }
+  }
+}

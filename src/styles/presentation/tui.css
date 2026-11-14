@@ -1,0 +1,320 @@
+/*
+ * Le cadre de la TUI (P8 ; CD : C-jetons-tui ; B-decisions 12, point 6 ; MVP 2 β, γ, η, θ). Partagé par la démo (γ), la
+ * validation (β), les modes (η) et la palette (θ). Importé par DemoTerminal.tsx, ModeSwitcher.tsx et CommandPalette.tsx.
+ *
+ * Un cadre porte data-cadre="tui" : les jetons --tui-* n'existent que dessous (semantiques.css). Ils colorent du texte de TUI,
+ * en mono, sur le fond du cadre : invite, glyphe d'un mode, puce d'un appel, sortie, diff. Jamais un fond (sauf les deux
+ * fonds du diff), un filet, une bordure ou un contrôle de la page. Le cadre lui-même prend les jetons de la page : --fond,
+ * --surface-1, les traits, --texte. Les deux filets d'état (invite qui attend ta réponse, invite d'une commande qui peut
+ * détruire) lisent les tons de la page, --ton-attention-trait et --ton-danger-trait.
+ * Mono de 12 px (--t-code-tui), dans le cadre seulement. Coins à --r-flottant (cadre) et --r-controle (boîtes).
+ * Mouvement : aucun. Ni transition, ni fondu, ni curseur qui clignote dans un cadre : un état de TUI remplace le précédent.
+ * Seule exception, la retombée d'un refus qui vient d'arriver (data-frais, retombe, catalogue 16), absente sous reduce.
+ * Attributs lus : data-ton (accent, dim, ok, danger, alerte), data-mode (lib/modesTui.ts), data-etat sur un appel (attente,
+ * execution, ok, refus), data-frais, data-diff (+, -), data-variante sur une invite (danger), data-choisi et data-appui sur
+ * une option.
+ * Préfixe tui- : les noms de l'héritage (landing.css : .tui, .tui-saisie, .tui-invite…) ne sont pas repris.
+ */
+@layer pages {
+  .tui-cadre {
+    overflow: hidden;
+    border: 1px solid var(--trait-2);
+    border-radius: var(--r-flottant);
+    background: var(--fond);
+    color: var(--texte);
+    font: var(--t-code-tui);
+    font-variant-ligatures: none;
+  }
+
+  /* Couleurs de la TUI : du texte, dans un cadre. */
+  [data-cadre='tui'] [data-ton='accent'],
+  [data-cadre='tui'] [data-mode='demande'] {
+    color: var(--tui-accent);
+  }
+  [data-cadre='tui'] [data-ton='dim'] {
+    color: var(--tui-dim);
+  }
+  [data-cadre='tui'] [data-ton='ok'] {
+    color: var(--tui-ok);
+  }
+  [data-cadre='tui'] [data-ton='danger'] {
+    color: var(--tui-danger);
+  }
+  [data-cadre='tui'] [data-ton='alerte'] {
+    color: var(--tui-alerte);
+  }
+  [data-cadre='tui'] [data-mode='direct'] {
+    color: var(--tui-direct);
+  }
+  [data-cadre='tui'] [data-mode='memoire'] {
+    color: var(--tui-memoire);
+  }
+  [data-cadre='tui'] [data-mode='plan'] {
+    color: var(--tui-plan);
+  }
+  [data-cadre='tui'] [data-mode='agent'] {
+    color: var(--tui-agent);
+  }
+  [data-cadre='tui'] [data-mode='code'] {
+    color: var(--tui-code);
+  }
+  [data-cadre='tui'] b {
+    font-weight: var(--graisse-forte);
+  }
+
+  /* Barre de fenêtre du terminal (la démo seulement). Décor : cachée sous 28 rem de conteneur. */
+  .tui-chrome {
+    display: none;
+  }
+  .tui-chrome-onglet {
+    display: flex;
+    align-items: center;
+    gap: var(--esp-2);
+    block-size: 1.875rem;
+    margin-block-end: -1px;
+    padding: 0 var(--esp-4) 0 var(--esp-3);
+    border: 1px solid var(--trait);
+    border-block-end: 0;
+    border-radius: var(--r-flottant) var(--r-flottant) 0 0;
+    background: var(--fond);
+    color: var(--texte-2);
+    font: var(--t-note);
+  }
+  .tui-chrome-flamme {
+    inline-size: 0.625rem;
+  }
+  .tui-chrome-plus {
+    padding: 0 var(--esp-3) var(--esp-1);
+    color: var(--texte-3);
+    font: var(--t-note);
+  }
+  .tui-chrome-fenetre {
+    display: flex;
+    align-self: stretch;
+    margin-inline-start: auto;
+  }
+  .tui-chrome-fenetre > span {
+    display: grid;
+    place-items: center;
+    inline-size: 2.875rem;
+    color: var(--texte-3);
+    font: var(--t-note);
+  }
+
+  /* L'écran : le fil de la session, puis le pied (attente, tâches, invite ou saisie, barre d'état). */
+  .tui-vue {
+    display: flex;
+    flex-direction: column;
+    padding: var(--esp-3) var(--esp-3) var(--esp-2);
+  }
+  .tui-flux {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--esp-3);
+    min-block-size: 0;
+    overflow-y: auto;
+  }
+  .tui-flux > * {
+    max-inline-size: 100%;
+  }
+  .tui-accueil {
+    padding: var(--esp-1) var(--esp-3);
+    border: 1px solid var(--trait-fort);
+    border-radius: var(--r-controle);
+    background: var(--surface-1);
+    white-space: pre-wrap;
+  }
+  .tui-tour {
+    color: var(--tui-dim);
+    white-space: pre-wrap;
+  }
+  .tui-avis {
+    padding-inline-start: 2ch;
+    white-space: pre-wrap;
+  }
+
+  /* Un appel d'outil : sa tête (puce, nom, commande), puis sa sortie sous ⎿. */
+  .tui-appel {
+    inline-size: 100%;
+  }
+  .tui-appel-tete {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .tui-puce {
+    color: var(--tui-dim);
+  }
+  .tui-appel[data-etat='execution'] .tui-puce {
+    color: var(--tui-accent);
+  }
+  .tui-appel[data-etat='ok'] .tui-puce {
+    color: var(--tui-ok);
+  }
+  .tui-appel[data-etat='refus'] .tui-puce {
+    color: var(--tui-danger);
+  }
+  .tui-appel-sortie {
+    display: grid;
+    grid-template-columns: 3ch minmax(0, 1fr);
+    color: var(--texte-2);
+  }
+  .tui-bloc {
+    margin: 0;
+    overflow-x: auto;
+    font: inherit;
+    white-space: pre;
+  }
+  /* Un message (refus, réponse refusée) se replie. Une sortie de commande garde ses colonnes. */
+  .tui-bloc[data-pli] {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .tui-appel[data-frais] {
+      --ton-plein: var(--ton-danger-plein);
+      animation: retombe var(--duree-4) linear;
+    }
+  }
+
+  .tui-ecart {
+    display: block;
+  }
+  .tui-ecart > [data-diff='-'] {
+    background: var(--tui-moins-fond);
+    color: var(--tui-moins);
+  }
+  .tui-ecart > [data-diff='+'] {
+    background: var(--tui-plus-fond);
+    color: var(--tui-plus);
+  }
+
+  /* Réponse du modèle : la puce, puis le texte rendu par Markdown. */
+  .tui-rep {
+    display: grid;
+    grid-template-columns: 2ch minmax(0, 1fr);
+    inline-size: 100%;
+  }
+  .tui-rep code {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--tui-alerte);
+    font: inherit;
+  }
+  .tui-rep strong {
+    color: var(--texte);
+    font-weight: var(--graisse-forte);
+  }
+  .tui-rep li::marker {
+    color: var(--tui-dim);
+  }
+
+  .tui-pied {
+    padding-block-start: var(--esp-2);
+  }
+  .tui-attente {
+    margin: 0;
+    padding: 0 var(--esp-1) var(--esp-2);
+    color: var(--tui-accent);
+  }
+  .tui-liste {
+    margin: 0;
+    padding: 0 var(--esp-1) var(--esp-2);
+    list-style: none;
+    white-space: pre-wrap;
+  }
+
+  /* Zone de saisie : l'invite (glyphe du mode), le texte, le curseur plein. */
+  .tui-boite {
+    display: flex;
+    align-items: baseline;
+    gap: 1ch;
+    min-block-size: 2.25rem;
+    padding: var(--esp-2) var(--esp-3);
+    border: 1px solid var(--trait-fort);
+    border-radius: var(--r-controle);
+    background: var(--surface-1);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .tui-car {
+    flex: none;
+    font-weight: var(--graisse-forte);
+  }
+  /* Curseur plein, fixe : il dit où va le texte. Il ne clignote pas, le cadre ne compte aucune boucle. */
+  .tui-curseur {
+    display: inline-block;
+    inline-size: 1ch;
+    block-size: 1.2em;
+    vertical-align: text-bottom;
+    background: var(--texte);
+  }
+  .tui-aide {
+    margin: 0;
+    padding: var(--esp-1) var(--esp-1) 0;
+    color: var(--tui-dim);
+  }
+
+  /* Invite de validation (ChoicePrompt de la TUI). */
+  .tui-demande {
+    padding: var(--esp-2) var(--esp-3);
+    border: 1px solid var(--ton-attention-trait);
+    border-radius: var(--r-controle);
+    background: var(--surface-1);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .tui-demande[data-variante='danger'] {
+    border-color: var(--ton-danger-trait);
+  }
+  .tui-demande-ligne {
+    margin: 0;
+  }
+  .tui-demande-question {
+    margin: var(--esp-2) 0 0;
+  }
+  .tui-option {
+    color: var(--tui-dim);
+  }
+  .tui-option[data-choisi] {
+    color: var(--tui-accent);
+    font-weight: var(--graisse-forte);
+  }
+  .tui-option[data-appui] {
+    background: var(--surface-3);
+  }
+
+  .tui-etat {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--esp-3);
+    padding: var(--esp-2) var(--esp-1) 0;
+    color: var(--tui-dim);
+  }
+  .tui-etat-aide {
+    display: none;
+  }
+  .tui-etat-modele {
+    margin-inline-start: auto;
+    white-space: nowrap;
+  }
+
+  @container page (width >= 28rem) {
+    .tui-chrome {
+      display: flex;
+      align-items: flex-end;
+      block-size: 2.25rem;
+      padding-inline-start: var(--esp-2);
+      border-block-end: 1px solid var(--trait);
+      background: var(--surface-1);
+    }
+  }
+  @container page (width >= 44rem) {
+    .tui-etat-aide {
+      display: inline;
+    }
+  }
+}

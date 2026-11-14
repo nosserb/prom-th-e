@@ -16,6 +16,8 @@
 /* Héritage, déplacé sans changement et gelé. Il disparaît page par page. alias.css d'abord : à valeur égale, base.css l'emporte. */
 @import './jetons/alias.css' layer(heritage);
 @import './heritage/base.css' layer(heritage);
+/* Deux fuites de base.css (rayon de l'anneau, marge de défilement de 84 px), corrigées juste après elle, dans sa couche. */
+@import './socle/correctifs-heritage.css' layer(heritage);
 @import './heritage/console.css' layer(heritage);
 @import './heritage/landing.css' layer(heritage);
 
@@ -26,6 +28,7 @@
 @import './jetons/mouvement.css' layer(jetons);
 
 @import './socle/elements.css' layer(socle);
+@import './socle/polices.css' layer(socle);
 @import './socle/mouvement.css' layer(socle);
 
 @import './composants/vue.css' layer(composants);
@@ -40,6 +43,7 @@
 @import './composants/releve.css' layer(composants);
 @import './composants/niveau-issue.css' layer(composants);
 @import './composants/gravite.css' layer(composants);
+@import './composants/graphiques.css' layer(composants);
 @import './composants/message.css' layer(composants);
 @import './composants/etats.css' layer(composants);
 @import './composants/marque.css' layer(composants);
