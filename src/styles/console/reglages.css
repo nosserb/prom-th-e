@@ -60,6 +60,22 @@
   .reglages-vers-savoir {
     justify-self: start;
   }
+  /* Mode full cyber : l'interrupteur et, quand il est actif, le cadre de responsabilité, bordé en feu pour rester à l'œil. */
+  .reglages-cyber {
+    display: grid;
+    gap: var(--esp-2);
+  }
+  .reglages-cyber[data-actif] {
+    padding: var(--esp-3);
+    border: 1px solid color-mix(in srgb, var(--feu) 45%, transparent);
+    border-radius: var(--r-controle);
+    background-color: color-mix(in srgb, var(--feu) 7%, transparent);
+  }
+  .reglages-cyber-cadre {
+    margin: 0;
+    color: var(--texte-2);
+    font: var(--t-note);
+  }
 
   /* Un champ et son bouton : l'un sous l'autre sous 28 rem de page, côte à côte au-delà (plus bas). */
   .reglages-rangee,

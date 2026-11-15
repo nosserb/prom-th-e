@@ -69,5 +69,6 @@ export function defaultSettings(config: Config): Settings {
     allowlist: { custom: [], unlocked: [] },
     ollama: { baseUrl: config.defaultOllamaUrl, replyTimeoutSec: 180 },
     search: { enabled: config.searchEnabled, url: DEFAULT_SEARXNG_URL, learn: true },
+    fullCyber: false,
   }
 }

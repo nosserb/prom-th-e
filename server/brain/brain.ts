@@ -516,11 +516,12 @@ export class Brain {
     const { provider, engine, journal, settings, store } = this.deps
     const withTools = mode === 'action' && !context.search && !context.recall && model.capabilities.includes('tools') && engine.available
     const cwd = engine.defaultCwd()
+    const fullCyber = settings().fullCyber
     const system = context.search
-      ? `${systemPrompt(cwd, false)}\n\n${searchAnswerRules(context.search)}`
+      ? `${systemPrompt(cwd, false, fullCyber)}\n\n${searchAnswerRules(context.search)}`
       : context.recall
-        ? `${systemPrompt(cwd, false)}\n\n${recallRules()}`
-        : systemPrompt(cwd, withTools)
+        ? `${systemPrompt(cwd, false, fullCyber)}\n\n${recallRules()}`
+        : systemPrompt(cwd, withTools, fullCyber)
     let refusals = 0
 
     for (;;) {

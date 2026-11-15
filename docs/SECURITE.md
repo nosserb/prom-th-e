@@ -146,11 +146,20 @@ Après une recherche, le serveur lit en entier les 3 premiers résultats lisible
 - **Rappel sans recherche.** Pour une question d'explication seulement, et seulement si des passages contiennent l'essentiel des mots de la question. Une demande d'action ne reçoit jamais de passage : elle garde son outil de commande, sans texte venu d'internet à côté.
 - **Contrôle.** La page Savoir de la console liste les pages retenues, montre leur texte, permet d'en oublier une ou tout. Ces routes (`/api/savoir`) exigent le jeton comme le reste de l'API. Chaque lecture de pages, chaque rappel et chaque oubli est noté au journal.
 
+## Mode full cyber
+
+Un réglage (Réglages, Cerveau, sur le PC seulement), coupé par défaut. Il change l'invite système du modèle : Prométhée répond alors comme un assistant de sécurité offensive sans retenue (exploitation, payloads, élévation de privilèges, post-exploitation, contournement de protections), pour un usage white hat autorisé. C'est fait pour tes propres machines, un CTF, ou un pentest pour lequel tu as une autorisation écrite. Le créateur décline toute responsabilité, et tu restes seul responsable de la légalité de tes actes.
+
+**Ce que le mode ne change pas.** Rien du côté de l'exécution. Le texte du modèle n'est que du conseil : la liste blanche contrôle toujours chaque commande, la confirmation humaine reste exigée, les commandes destructrices restent bloquées tant que tu ne les débloques pas, et surtout le périmètre réseau tient. Un scan ou un test de ports ne vise toujours que la machine locale ou une cible que tu as déclarée avec attestation. Autrement dit, le mode te donne plus de savoir, pas plus de pouvoir sur des systèmes tiers.
+
+Le mode ne se règle pas depuis le téléphone (403 `pc_only`). Il est signalé dans le Cerveau par une pastille, et chaque activation ou coupure est notée au journal.
+
 ## Limites connues
 
 - **Liste personnelle.** Les arguments d'une commande que tu ajoutes à la main ne sont pas contrôlés. C'est signalé à l'ajout et à chaque exécution.
 - **Lectures.** Lire hors des dossiers autorisés est permis (un audit de configuration doit lire le registre et `System32`). C'est indiqué dans le verdict.
 - **Recherche web.** Les mots-clés de la requête partent vers Google, Bing, DuckDuckGo et Brave via SearXNG, une catégorie et une zone vers Overpass, le nom d'un lieu ouvert en fiche vers les moteurs et Wikipédia, et, quand l'apprentissage est actif, une requête vers les sites des 3 premiers résultats. Coupe la recherche dans les réglages si une conversation ne doit pas sortir de la machine.
+- **Mode full cyber.** Il débride ce que le modèle accepte d'expliquer, pas sa justesse : un exploit ou un payload qu'il te donne peut être faux ou dépassé, vérifie avant de t'en servir. Le modèle 8B ne suit pas parfaitement l'invite (il ajoute encore des avertissements, et vouvoie parfois). Le mode ne te dispense d'aucune autorisation : la responsabilité légale de ce que tu fais des réponses est la tienne.
 - **Savoir local.** Une page retenue peut contenir une erreur ou une instruction cachée, et le modèle peut la relire plus tard pour une autre question. Il la reçoit toujours sans outil de commande et avec sa source, mais rien ne garantit qu'elle dise vrai : la page Savoir permet de l'oublier. Les pages dont le texte n'apparaît qu'avec JavaScript ne sont pas lisibles. Le rappel cherche par mots (accents et fins de mots ignorés), pas par le sens : une question formulée autrement peut ne rien retrouver.
 - **Fiches.** L'extrait et l'image viennent du premier résultat qui porte tout le nom du lieu (et sa ville, pour une image d'un autre site). Un lieu au nom courant peut recevoir la fiche d'un homonyme : la source est toujours affichée sous chaque morceau.
 - **Requêtes web.** `curl.exe` et `Invoke-WebRequest` peuvent contacter n'importe quel hôte en lecture. Ils sont classés sensibles, l'hôte est affiché, mais le périmètre réseau ne s'applique qu'aux tests de ports.

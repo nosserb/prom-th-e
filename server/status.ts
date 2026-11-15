@@ -153,6 +153,7 @@ export class StatusService {
       ollama: { available: health.available, version: health.version, latencyMs: health.latencyMs, error: health.error, baseUrl: s.ollama.baseUrl },
       models,
       search,
+      fullCyber: s.fullCyber,
       engine: { available: probe.available, version: probe.version, codePage: probe.codePage, constrained: s.engine.constrainedLanguage, running: engine.running, timeoutSec: s.engine.timeoutSec, error: probe.error },
       policy: { ...levels, custom: s.allowlist.custom.length, targets: targets().length },
       stats: {

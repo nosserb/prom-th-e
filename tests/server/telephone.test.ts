@@ -516,7 +516,7 @@ describe.skipIf(!windows)('API par le téléphone', () => {
   })
 
   it('depuis le téléphone, la politique ne s’élargit pas et l’accès ne se gère pas', async () => {
-    for (const patch of [{ allowlist: { unlocked: ['winget'] } }, { engine: { roots: ['C:\\'] } }, { engine: { confirmRead: false } }, { engine: { constrainedLanguage: false } }, { ollama: { baseUrl: 'http://10.0.0.9:11434' } }, { search: { url: 'http://127.0.0.1:9999' } }]) {
+    for (const patch of [{ allowlist: { unlocked: ['winget'] } }, { engine: { roots: ['C:\\'] } }, { engine: { confirmRead: false } }, { engine: { constrainedLanguage: false } }, { ollama: { baseUrl: 'http://10.0.0.9:11434' } }, { search: { url: 'http://127.0.0.1:9999' } }, { fullCyber: true }]) {
       const r = await phone('PUT', '/api/settings', { body: patch, token: true })
       expect(r.status, JSON.stringify(patch)).toBe(403)
       expect(code(r)).toBe('pc_only')

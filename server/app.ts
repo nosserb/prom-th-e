@@ -201,12 +201,13 @@ export async function createApp(options: AppOptions): Promise<App> {
     if (fromPhone.getStore()) {
       const groups = patch as Record<string, unknown>
       const touched = PC_ONLY_SETTINGS.filter((key) => {
+        if (!key.includes('.')) return groups[key] !== undefined
         const [group = '', field = ''] = key.split('.')
         const g = groups[group]
         return typeof g === 'object' && g !== null && (g as Record<string, unknown>)[field] !== undefined
       })
       if (touched.length > 0)
-        throw new AppError('pc_only', 403, 'Se règle sur le PC : depuis le téléphone, la politique ne peut pas être élargie (liste blanche, dossiers autorisés, langage contraint, confirmation des lectures, adresses d’Ollama et de SearXNG).')
+        throw new AppError('pc_only', 403, 'Se règle sur le PC : depuis le téléphone, la politique ne peut pas être élargie (liste blanche, dossiers autorisés, langage contraint, confirmation des lectures, mode full cyber, adresses d’Ollama et de SearXNG).')
     }
     const next = settings.patch(patch)
     journal.add({ kind: 'settings', outcome: 'info', title: `Réglages modifiés : ${Object.keys(patch).join(', ') || 'aucun champ'}`, data: { patch } })

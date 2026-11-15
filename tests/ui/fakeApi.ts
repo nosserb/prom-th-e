@@ -29,6 +29,7 @@ export const STATUS: PlatformStatus = {
     selected: 'promethee:latest',
   },
   search: { enabled: true, url: 'http://127.0.0.1:8888', available: true, latencyMs: 9, error: null },
+  fullCyber: false,
   engine: { available: true, version: '5.1.26100.9818', codePage: 850, constrained: true, running: 0, timeoutSec: 120, error: null },
   policy: { read: 131, sensitive: 21, destructive: 40, forbidden: 63, custom: 0, targets: 0 },
   stats: {
@@ -52,6 +53,7 @@ export const SETTINGS: Settings = {
   allowlist: { custom: [], unlocked: [] },
   ollama: { baseUrl: 'http://127.0.0.1:11434', replyTimeoutSec: 180 },
   search: { enabled: true, url: 'http://127.0.0.1:8888', learn: true },
+  fullCyber: false,
 }
 
 /** Le savoir local vide (GET /api/savoir), comme au premier lancement. */

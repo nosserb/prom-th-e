@@ -129,6 +129,12 @@ export interface Settings {
    */
   /** learn : après une recherche, lire en entier les meilleures pages et les retenir dans le savoir local (data/savoir.db). */
   search: { enabled: boolean; url: string; learn: boolean }
+  /**
+   * Mode full cyber : le modèle répond comme un assistant de sécurité offensive sans retenue (exploitation, payloads,
+   * élévation de privilèges, post-exploitation, contournement de protections), pour un usage white hat autorisé. Ne change
+   * que ce que le modèle explique, pas les protections d'exécution (liste blanche, confirmation, périmètre réseau).
+   */
+  fullCyber: boolean
 }
 
 export type CatalogLevel = 'read' | 'sensitive' | 'destructive' | 'forbidden'
@@ -468,6 +474,8 @@ export interface PlatformStatus {
   models: { installed: ModelInfo[]; loaded: LoadedModel[]; selected: string | null }
   /** SearXNG : available vient de /healthz. Coupée dans les réglages, elle n'est pas interrogée (available false, error null). */
   search: { enabled: boolean; url: string; available: boolean; latencyMs: number | null; error: string | null }
+  /** Mode full cyber actif (Réglages, Cerveau) : le modèle répond sans retenue sur l'offensif. L'interface le signale. */
+  fullCyber: boolean
   engine: {
     available: boolean
     version: string | null
@@ -541,7 +549,7 @@ export interface PhoneState {
  * Réglages qui se changent sur le PC seulement : depuis le téléphone, la politique ne peut pas être élargie. Le serveur
  * refuse (403, pc_only) tout changement de ces champs venu du téléphone, l'interface les y montre désactivés.
  */
-export const PC_ONLY_SETTINGS = ['engine.roots', 'engine.constrainedLanguage', 'engine.confirmRead', 'allowlist.custom', 'allowlist.unlocked', 'ollama.baseUrl', 'search.url'] as const
+export const PC_ONLY_SETTINGS = ['engine.roots', 'engine.constrainedLanguage', 'engine.confirmRead', 'allowlist.custom', 'allowlist.unlocked', 'ollama.baseUrl', 'search.url', 'fullCyber'] as const
 export type PcOnlySetting = (typeof PC_ONLY_SETTINGS)[number]
 
 // ------------------------------------------------------------------ Savoir : les pages lues et retenues

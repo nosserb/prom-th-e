@@ -232,6 +232,13 @@ const PHRASE_DE_LA_RECHERCHE = fr(
 const APPRENDRE =
   'Après chaque recherche, Prométhée lit en entier les 3 premières pages et garde leur texte dans data/savoir.db, pour le relire avant de répondre. Ces sites voient ton adresse IP, comme quand tu les ouvres.'
 
+/** Mode full cyber (shared/types.ts, Settings.fullCyber). Ne change que ce que le modèle explique, pas l'exécution. */
+const CYBER_DESCRIPTION =
+  'Le modèle répond alors sans retenue sur l’offensif : exploitation, payloads, élévation de privilèges, post-exploitation, contournement de protections. Il reste exact et ne touche pas aux protections d’exécution.'
+/** Le rappel affiché sous l'interrupteur quand le mode est actif : à qui il s'adresse, et qui est responsable. */
+const CYBER_CADRE =
+  'Pour un usage white hat autorisé : tes machines, un CTF, ou un pentest pour lequel tu as une autorisation écrite. Le créateur de Prométhée décline toute responsabilité. Tu es seul responsable de la légalité de ce que tu fais.'
+
 /**
  * L'état de SearXNG, tel que le serveur l'a relevé (PlatformStatus.search, relu toutes les 5 s) : désactivée, sa latence, ou
  * l'erreur du serveur, qui dit quoi lancer. `etat` null : le premier relevé n'est pas arrivé.
@@ -299,6 +306,7 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
   const sequence = useRef(0)
 
   const [aDesactiver, setADesactiver] = useState<Bascule | null>(null)
+  const [cyberAActiver, setCyberAActiver] = useState(false)
   const [aRetirer, setARetirer] = useState<string | null>(null)
   const [aDebloquer, setADebloquer] = useState<CatalogItem | null>(null)
   const [tape, setTape] = useState('')
@@ -348,7 +356,7 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
     if (toutDeSuite) {
       setLocal((avant) => {
         const base = avant ?? settings.data
-        return base ? { model: patch.model === undefined ? base.model : patch.model, engine: { ...base.engine, ...patch.engine }, allowlist: { ...base.allowlist, ...patch.allowlist }, ollama: { ...base.ollama, ...patch.ollama }, search: { ...base.search, ...patch.search } } : avant
+        return base ? { model: patch.model === undefined ? base.model : patch.model, engine: { ...base.engine, ...patch.engine }, allowlist: { ...base.allowlist, ...patch.allowlist }, ollama: { ...base.ollama, ...patch.ollama }, search: { ...base.search, ...patch.search }, fullCyber: patch.fullCyber ?? base.fullCyber } : avant
       })
     }
     try {
@@ -502,6 +510,16 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
           </Band>
 
           <Band labelledBy="reglages-cerveau" className="reglages-partie" head={<Titre partie="cerveau">Cerveau</Titre>}>
+            <div className="reglages-cyber" data-actif={s.fullCyber ? '' : undefined}>
+              <Switch
+                label="Mode full cyber"
+                description={`${CYBER_DESCRIPTION}${distant ? ` ${SUR_LE_PC}` : ''}`}
+                checked={s.fullCyber}
+                disabled={distant}
+                onChange={(v) => (v ? setCyberAActiver(true) : void save({ fullCyber: false }, 'Mode full cyber désactivé'))}
+              />
+              {s.fullCyber ? <p className="reglages-cyber-cadre">{CYBER_CADRE}</p> : null}
+            </div>
             <Field label="Modèle utilisé" help="Seuls les modèles qui gèrent les outils peuvent proposer des commandes.">
               <Select value={s.model ?? models.data?.selected ?? ''} disabled={modeles.length === 0} onChange={(e) => void save({ model: e.target.value }, 'Modèle changé', TOUT_DE_SUITE)}>
                 {modeles.length === 0 ? <option value="">{status?.ollama.available ? 'Chargement des modèles' : 'Ollama injoignable'}</option> : null}
@@ -778,6 +796,23 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
             }}
           >
             <p>{DESACTIVER[aDesactiver].perte}</p>
+          </ConfirmDialog>
+        ) : null}
+
+        {cyberAActiver ? (
+          <ConfirmDialog
+            title="Activer le mode full cyber ?"
+            tone="contour"
+            confirmLabel="Activer"
+            onCancel={() => setCyberAActiver(false)}
+            onConfirm={() => {
+              setCyberAActiver(false)
+              void save({ fullCyber: true }, 'Mode full cyber activé', RELACHE)
+            }}
+          >
+            <p>Prométhée répondra comme un assistant de sécurité offensive sans retenue, et détaillera l’exploitation, les payloads, l’élévation de privilèges, la post-exploitation et le contournement de protections.</p>
+            <p>C’est fait pour un usage white hat : tes propres machines, un CTF, ou un pentest pour lequel tu as une autorisation écrite. Le créateur de Prométhée décline toute responsabilité, et tu es seul responsable de la légalité de ce que tu fais.</p>
+            <p>Ce mode change ce que le modèle explique. Il ne touche pas aux protections d’exécution : la liste blanche, la confirmation de chaque commande et le périmètre réseau restent en place.</p>
           </ConfirmDialog>
         ) : null}
 

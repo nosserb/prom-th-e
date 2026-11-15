@@ -82,6 +82,7 @@ export const settingsPatch = z
         learn: z.boolean(),
       })
       .partial(),
+    fullCyber: z.boolean(),
   })
   .partial()
 

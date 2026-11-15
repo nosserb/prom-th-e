@@ -106,7 +106,7 @@ function NomDuModele({ nom }: { nom: string }) {
  * Le modèle sur une ligne, en tête du fil (UX 4.3) : nom, « chargé » ou « non chargé », ce qu'il sait faire. « Détails » ouvre
  * sa fiche et le choix d'un autre modèle. Un modèle sans outils le dit à toute largeur : il ne proposera aucune commande.
  */
-function LigneDuModele({ modeles, occupe, onChanger }: { modeles: Modeles; occupe: boolean; onChanger(): void }) {
+function LigneDuModele({ modeles, occupe, fullCyber, onChanger }: { modeles: Modeles; occupe: boolean; fullCyber: boolean; onChanger(): void }) {
   const [ouvert, setOuvert] = useState(false)
   const fiche = useId()
   const modele = modeles.installed.find((m) => m.name === modeles.selected)
@@ -125,6 +125,11 @@ function LigneDuModele({ modeles, occupe, onChanger }: { modeles: Modeles; occup
         <span className="cerveau-modele-capacite" data-outils={outils ? '' : undefined}>
           {outils ? 'propose des commandes' : 'répond en texte seulement'}
         </span>
+        {fullCyber ? (
+          <a className="cerveau-cyber" href="#console-reglages" title="Mode full cyber actif. Réponses offensives sans retenue, pour un usage white hat autorisé. Régler dans les Réglages, Cerveau.">
+            full cyber
+          </a>
+        ) : null}
         <Button variant="nu" size="s" className="cerveau-modele-details" aria-expanded={ouvert} aria-controls={fiche} iconEnd={<ChevronDown aria-hidden="true" />} onClick={() => setOuvert((o) => !o)}>
           <span className="cerveau-modele-details-mot">Détails</span>
         </Button>
@@ -777,6 +782,7 @@ export default function BrainPage() {
               <LigneDuModele
                 modeles={modeles}
                 occupe={busy}
+                fullCyber={status?.fullCyber ?? false}
                 onChanger={() => {
                   setChoix(modeles.selected ?? modeles.installed[0]?.name ?? '')
                   setChoixOuvert(true)

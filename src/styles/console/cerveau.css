@@ -209,6 +209,23 @@
   .cerveau-modele-etat[data-charge] {
     color: var(--texte);
   }
+  /* Mode full cyber actif : une pastille feu dans la ligne du modèle, qui mène aux Réglages. Visible tant que le mode est là. */
+  .cerveau-cyber {
+    flex: none;
+    padding-inline: var(--esp-2);
+    border-radius: var(--r-controle);
+    background-color: color-mix(in srgb, var(--feu) 16%, transparent);
+    color: var(--feu);
+    font: var(--t-etiquette);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .cerveau-cyber:hover,
+  .cerveau-cyber:focus-visible {
+    background-color: color-mix(in srgb, var(--feu) 26%, transparent);
+  }
   .cerveau-modele-details {
     flex: none;
     margin-inline-start: auto;
@@ -238,6 +255,11 @@
     .cerveau-modele-capacite {
       grid-column: 1 / -1;
       order: 1;
+    }
+    .cerveau-cyber {
+      grid-column: 1 / -1;
+      order: 2;
+      justify-self: start;
     }
     .cerveau-modele-details {
       grid-column: 4;

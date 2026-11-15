@@ -47,6 +47,7 @@ export class SettingsStore {
       allowlist: { ...this.defaults.allowlist, ...saved.allowlist },
       ollama: { ...this.defaults.ollama, ...saved.ollama },
       search: { ...this.defaults.search, ...saved.search },
+      fullCyber: saved.fullCyber ?? this.defaults.fullCyber,
     }
   }
 
@@ -64,6 +65,7 @@ export class SettingsStore {
       allowlist: { ...base.allowlist, ...patch.allowlist },
       ollama: { ...base.ollama, ...patch.ollama },
       search: { ...base.search, ...patch.search },
+      fullCyber: patch.fullCyber ?? base.fullCyber,
     }
     if (patch.engine?.roots) {
       next.engine.roots = patch.engine.roots.map((root) => {
