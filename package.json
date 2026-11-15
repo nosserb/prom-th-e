@@ -2,24 +2,43 @@
   "name": "promethee",
   "private": true,
   "version": "2.0.0",
-  "description": "Prométhée : plateforme locale de cybersécurité (console web + moteur PowerShell + Ollama).",
+  "description": "Prométhée : plateforme locale de cybersécurité (console web + TUI + moteur PowerShell + Ollama).",
   "type": "module",
   "engines": {
     "node": ">=24"
   },
+  "bin": {
+    "prmt": "bin/prmt.mjs"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "dist/",
+    "tui/",
+    "searxng/",
+    "docs/",
+    "README.md"
+  ],
   "scripts": {
     "dev": "node scripts/dev.ts",
     "build": "npm run typecheck && vite build",
     "build:statique": "npm run typecheck && vite build --mode statique --base ./ --outDir dist-statique",
     "start": "node server/index.ts",
+    "prmt": "node bin/prmt.mjs",
     "lier": "node scripts/lier.ts",
     "searxng": "node scripts/searxng.ts",
+    "pack:tui": "node scripts/pack-tui.mjs",
+    "build:server": "tsc -p tsconfig.pack.json",
+    "prepack": "npm run pack:tui && npm run build && npm run build:server",
     "typecheck": "tsc -p tsconfig.web.json && tsc -p tsconfig.server.json && tsc -p tsconfig.e2e.json",
     "test": "vitest run",
     "test:e2e": "npm run build && playwright test",
     "verify": "npm run typecheck && npm test && npm run test:e2e"
   },
   "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.0",
     "@fontsource-variable/geist": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
@@ -27,9 +46,6 @@
     "lucide-react": "^1.72.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "zod": "^4.6.7"
-  },
-  "devDependencies": {
     "@playwright/test": "^1.65.0",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",

@@ -1,9 +1,27 @@
 /** Configuration du serveur local : ports, dossiers, valeurs par défaut. */
+import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import type { Settings } from '../shared/types.ts'
 
 export const VERSION = '2.0.0'
+
+/**
+ * La racine du paquet, où vivent dist/ et searxng/. On remonte jusqu'au package.json, pour que ça marche aussi bien depuis la
+ * source (server/) que depuis le JS compilé (lib/server/), car la profondeur n'est pas la même.
+ */
+function findRoot(): string {
+  let dir = import.meta.dirname
+  for (let i = 0; i < 6; i++) {
+    if (fs.existsSync(path.join(dir, 'package.json'))) return dir
+    const up = path.dirname(dir)
+    if (up === dir) break
+    dir = up
+  }
+  return path.resolve(import.meta.dirname, '..')
+}
+
+export const PACKAGE_ROOT = findRoot()
 
 /** SearXNG tel que l'installe « npm run searxng » : publié sur la boucle locale seulement. */
 export const DEFAULT_SEARXNG_URL = 'http://127.0.0.1:8888'
@@ -39,7 +57,7 @@ export function ollamaUrlFromEnv(env: NodeJS.ProcessEnv): string {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Partial<Config> = {}): Config {
-  const root = path.resolve(import.meta.dirname, '..')
+  const root = PACKAGE_ROOT
   const home = os.homedir()
   return {
     host: '127.0.0.1',

@@ -15,7 +15,7 @@ import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { loadConfig } from '../server/config.ts'
+import { PACKAGE_ROOT, loadConfig } from '../server/config.ts'
 
 const NOM = 'promethee-searxng'
 const IMAGE = 'searxng/searxng:latest'
@@ -46,7 +46,7 @@ if (!moteur.ok) stop('Docker ne répond pas. Lance Docker Desktop, attends qu’
 fs.mkdirSync(dossier, { recursive: true })
 const reglages = path.join(dossier, 'settings.yml')
 if (!fs.existsSync(reglages)) {
-  fs.copyFileSync(path.join(import.meta.dirname, '..', 'searxng', 'settings.yml'), reglages)
+  fs.copyFileSync(path.join(PACKAGE_ROOT, 'searxng', 'settings.yml'), reglages)
   console.log(`Réglages copiés : ${reglages}`)
 } else console.log(`Réglages gardés : ${reglages}`)
 

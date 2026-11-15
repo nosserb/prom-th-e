@@ -1,6 +1,9 @@
 node_modules/
 dist/
 dist-statique/
+lib/
+tui/
+*.tgz
 data/
 data-essai/
 test-results/

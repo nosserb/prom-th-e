@@ -4,19 +4,51 @@ IA locale de cybersécurité. Le modèle tourne sur ta machine avec Ollama, prop
 
 Ce dépôt contient la **console web locale** (version 2) et sa page de présentation. La TUI `prmt` (Python, Textual) vit à part dans `ollama/promethee`. Les deux interfaces partagent le modèle, la liste blanche, le périmètre réseau et un journal que chacune sait lire : la politique est écrite une fois, ici, et la TUI l'interroge.
 
-## Démarrer
+## Installer sur une autre machine
 
-Prérequis : Windows, Node.js 24 ou plus, [Ollama](https://ollama.com) avec au moins un modèle installé. PowerShell 5.1 est déjà dans Windows.
+Prométhée s'empaquette en un seul paquet npm qui porte la console **et** la TUI. Une commande, `prmt`, lance tout.
+
+Sur la machine de développement, fabrique le paquet (il construit l'interface, compile le serveur et copie la TUI) :
+
+```powershell
+npm install
+npm pack          # produit promethee-2.0.0.tgz
+```
+
+Copie `promethee-2.0.0.tgz` sur l'autre PC, puis :
+
+```powershell
+npm install -g .\promethee-2.0.0.tgz
+prmt run          # la console web : démarre le serveur et ouvre le navigateur
+prmt              # la TUI : l'interface dans le terminal
+```
+
+C'est tout. `npm install` ne tire qu'une dépendance (`zod`) : l'interface est déjà construite dans le paquet, et le serveur y est en JavaScript compilé.
+
+Prérequis sur la machine cible :
+
+- **Node.js 24 ou plus** et **Windows** (le moteur de commandes vise PowerShell 5.1).
+- **[Ollama](https://ollama.com)** avec au moins un modèle, pour le cerveau.
+- **Python 3.10 ou plus** pour la TUI : au premier `prmt`, un environnement Python est créé tout seul et `textual` y est installé (dans `~/.promethee/tui-venv`). La console (`prmt run`) n'a pas besoin de Python.
+- **Docker** seulement si tu veux la recherche web (`prmt searxng`).
+
+Les données vont dans `~/.promethee/data` (console) et `Documents\Promethee` (partagé avec la TUI), jamais dans le paquet. Mets `PROMETHEE_DATA` pour en changer.
+
+> Pour taper littéralement `npm install promethee` (sans le fichier `.tgz`), il faudrait publier le paquet sur le registre npm public. Ce n'est pas fait : le paquet est marqué privé pour éviter une publication par accident. Dis-le-moi si tu veux le publier.
+
+## Démarrer (développement)
+
+Dans le dépôt, Node.js 24+, [Ollama](https://ollama.com) avec un modèle, PowerShell 5.1 (déjà dans Windows) :
 
 ```powershell
 npm install
 npm run build
-npm start
+npm start          # ou : prmt run
 ```
 
 Ouvre ensuite `http://127.0.0.1:4317`. Le serveur n'écoute que sur la boucle locale : il est inaccessible depuis le réseau, sauf si tu ouvres l'accès téléphone.
 
-Pendant le développement, `npm run dev` lance le serveur (relancé à chaque modification) et Vite sur `http://127.0.0.1:5173`.
+Pendant le développement, `npm run dev` lance le serveur (relancé à chaque modification) et Vite sur `http://127.0.0.1:5173`. `prmt` depuis le dépôt marche aussi : il utilise la source TypeScript et copie la TUI au besoin.
 
 ## Relier la TUI
 
