@@ -4,28 +4,19 @@ IA locale de cybersécurité. Le modèle tourne sur ta machine avec Ollama, prop
 
 Ce dépôt contient la **console web locale** (version 2) et sa page de présentation. La TUI `prmt` (Python, Textual) vit à part dans `ollama/promethee`. Les deux interfaces partagent le modèle, la liste blanche, le périmètre réseau et un journal que chacune sait lire : la politique est écrite une fois, ici, et la TUI l'interroge.
 
-## Installer sur une autre machine
+## Installer
 
 Prométhée s'empaquette en un seul paquet npm qui porte la console **et** la TUI. Une commande, `prmt`, lance tout.
 
-Sur la machine de développement, fabrique le paquet (il construit l'interface, compile le serveur et copie la TUI) :
-
 ```powershell
-npm install
-npm pack          # produit promethee-2.0.0.tgz
-```
-
-Copie `promethee-2.0.0.tgz` sur l'autre PC, puis :
-
-```powershell
-npm install -g .\promethee-2.0.0.tgz
+npm install -g @nosserb/prmt
 prmt run          # la console web : démarre le serveur et ouvre le navigateur
 prmt              # la TUI : l'interface dans le terminal
 ```
 
-C'est tout. `npm install` ne tire qu'une dépendance (`zod`) : l'interface est déjà construite dans le paquet, et le serveur y est en JavaScript compilé.
+C'est tout. L'installation ne tire qu'une dépendance (`zod`) : l'interface est déjà construite dans le paquet, et le serveur y est en JavaScript compilé.
 
-Prérequis sur la machine cible :
+Prérequis sur la machine :
 
 - **Node.js 24 ou plus** et **Windows** (le moteur de commandes vise PowerShell 5.1).
 - **[Ollama](https://ollama.com)** avec au moins un modèle, pour le cerveau.
@@ -34,7 +25,7 @@ Prérequis sur la machine cible :
 
 Les données vont dans `~/.promethee/data` (console) et `Documents\Promethee` (partagé avec la TUI), jamais dans le paquet. Mets `PROMETHEE_DATA` pour en changer.
 
-> Pour taper littéralement `npm install promethee` (sans le fichier `.tgz`), il faudrait publier le paquet sur le registre npm public. Ce n'est pas fait : le paquet est marqué privé pour éviter une publication par accident. Dis-le-moi si tu veux le publier.
+Sans accès au registre, le paquet s'installe aussi depuis une archive : `npm pack` produit un `.tgz` que l'on installe par `npm install -g .\<fichier>.tgz`.
 
 ## Démarrer (développement)
 

@@ -35,5 +35,16 @@ for (const entry of ['promethee', 'prmt_tui.py', 'Modelfile', 'README.md']) {
 // textual tire rich, markdown-it-py, linkify-it-py et pygments. On épingle la version testée.
 fs.writeFileSync(path.join(dest, 'requirements.txt'), 'textual>=8,<9\n')
 
+// Le paquet peut être public : on retire des docs les chemins de la machine de dev (C:\Users\<nom>\…), pour n'exposer aucun nom.
+const genericisePaths = (s) => s.replace(/([A-Za-z]:\\Users\\|\/home\/|\/Users\/)[^\\/\r\n"'`\]]+/g, '$1<utilisateur>')
+for (const nom of fs.readdirSync(dest, { recursive: true })) {
+  const p = path.join(dest, String(nom))
+  if (!fs.statSync(p).isFile()) continue
+  if (!/\.(md|txt|py)$|(^|[\\/])Modelfile$/.test(String(nom))) continue
+  const avant = fs.readFileSync(p, 'utf8')
+  const apres = genericisePaths(avant)
+  if (apres !== avant) fs.writeFileSync(p, apres)
+}
+
 const count = (dir) => fs.readdirSync(dir, { recursive: true }).filter((n) => String(n).endsWith('.py')).length
 console.log(`TUI copiée dans tui/ (${count(dest)} fichiers .py) depuis ${src}`)
