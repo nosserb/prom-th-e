@@ -75,7 +75,7 @@ describe('couleurs de la TUI dans le code', () => {
   })
 
   it('landing/data.ts ne nomme que des jetons qui existent sous [data-cadre=\'tui\']', () => {
-    // --alerte, --ambre : jetons de la console ou alias de l'héritage, absents du cadre, ou appelés à disparaître (alias.css).
+    // --alerte, --ambre : noms absents du cadre (l'un est un jeton de la console, l'autre un ancien alias, parti avec l'héritage).
     expect(horsDuCadre(fs.readFileSync(new URL('landing/data.ts', SRC), 'utf8'), jetonsDuCadre())).toEqual([])
   })
 

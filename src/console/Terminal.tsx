@@ -637,7 +637,7 @@ export default function TerminalPage() {
       <div ref={page} className="vue-contenu terminal-page">
         <ActionDeBarre>{exemples}</ActionDeBarre>
         <header className="terminal-entete" data-barre={dansLaBarre ? '' : undefined}>
-          <h1 className={dansLaBarre ? 'terminal-titre sr' : 't-titre-2 terminal-titre'} tabIndex={-1}>
+          <h1 className={dansLaBarre ? 't-titre-2 terminal-titre sr' : 't-titre-2 terminal-titre'} tabIndex={-1}>
             Terminal
           </h1>
           <p className="terminal-moteur">

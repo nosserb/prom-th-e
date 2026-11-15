@@ -1,6 +1,5 @@
 /**
  * Textes communs (B-plan 1.4) : rubrique en capitales, ordinal grec, en-tête de page, liste repliable.
- * L'en-tête des pages héritées, avec son surtitre, est resté dans ui.tsx.
  */
 import { Children, cloneElement, isValidElement, useId, useState, type ElementType, type ReactElement, type ReactNode } from 'react'
 import { cx } from '@/lib/format.ts'

@@ -97,6 +97,7 @@
   font-weight: var(--graisse-forte);
   letter-spacing: normal;
   color: var(--texte);
+  text-wrap: balance;
 }
 .calque-sous-titre {
   margin-block-start: var(--esp-1);

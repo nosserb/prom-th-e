@@ -1,7 +1,7 @@
 /**
  * Calques (B-plan 1.4) : fenêtre modale, confirmation, volet, notifications. Tous vivent dans `#calques`, hors de `#root`.
  * Un calque ouvert rend le reste de la page `inert`, garde le focus chez lui, se ferme à Échap et rend le focus à l'élément
- * d'origine. Les pages héritées passent par le même `useCalque` (ui.tsx) : seul l'endroit du DOM change pour elles.
+ * d'origine.
  */
 import { X } from 'lucide-react'
 import {
@@ -73,7 +73,7 @@ const abonner = (f: () => void): (() => void) => {
   }
 }
 /**
- * Un calque est ouvert : fenêtre modale, modale héritée ou volet. Tous passent par useCalque : ils gardent le focus, se ferment
+ * Un calque est ouvert : fenêtre modale ou volet. Tous passent par useCalque : ils gardent le focus, se ferment
  * par Échap et rendent le reste inerte. Le tiroir de la console en est un, comme une fenêtre (recette de P1, §2).
  */
 const calqueOuvert = (): boolean => pile.length > 0
@@ -83,7 +83,7 @@ export function useCalqueOuvert(): boolean {
   return useSyncExternalStore(abonner, calqueOuvert, () => false)
 }
 
-/** Le calque du haut est une fenêtre modale (son voile), pas un volet ni une modale héritée. */
+/** Le calque du haut est une fenêtre modale (son voile), pas un volet. */
 const modaleEnHaut = (): boolean => pile.at(-1)?.classList.contains('calque-voile') ?? false
 
 /**
@@ -137,7 +137,7 @@ interface OptionsCalque {
   focus?: () => HTMLElement | null | undefined
 }
 
-/** Piège de focus, Échap, inertie du reste de la page, focus rendu. Partagé par Modal, Volet et la modale héritée. */
+/** Piège de focus, Échap, inertie du reste de la page, focus rendu. Partagé par Modal et Volet. */
 export function useCalque({ racine, panneau, actif, onEchap, focus }: OptionsCalque): void {
   const echap = useRef(onEchap)
   const choix = useRef(focus)
@@ -394,7 +394,7 @@ export function PanneauCalque({ ref, title, subtitle, onClose, children, footer,
       {lintel ? <Meander className="calque-linteau" opacity={1} /> : null}
       <div className="calque-tete">
         <div className="calque-titres">
-          <h2 id={titleId} className={question ? 'calque-question' : 'calque-titre t-titre-3'}>
+          <h2 id={titleId} className={question ? 't-interface calque-question' : 'calque-titre t-titre-3'}>
             {title}
           </h2>
           {subtitle ? (
@@ -565,7 +565,7 @@ export function Volet({ side, title, open, onClose, children, hideTitle = false,
       <div className="volet-voile" onMouseDown={onClose} />
       <div ref={panneau} className="volet" data-cote={side} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <div className="volet-tete" data-cache={hideTitle ? '' : undefined}>
-          <h2 id={titleId} className={hideTitle ? 'sr' : 't-titre-3'}>
+          <h2 id={titleId} className={hideTitle ? 't-titre-3 sr' : 't-titre-3'}>
             {title}
           </h2>
           <IconButton className="volet-fermer" label={closeLabel} icon={<X />} onClick={onClose} data-fermer="" />

@@ -87,7 +87,7 @@ export function Constat({ finding, context }: { finding: Finding; context?: Reac
         <SeverityGauge severity={finding.severity} />
         {context ? <span className="audit-constat-origine">{context}</span> : null}
       </p>
-      <h3 className="audit-constat-titre">{finding.title}</h3>
+      <h3 className="t-interface audit-constat-titre">{finding.title}</h3>
       <p className="audit-constat-detail">{fr(finding.detail)}</p>
       {finding.evidence ? (
         <Output label={`Preuve : ${finding.title}`} className="audit-constat-preuve">

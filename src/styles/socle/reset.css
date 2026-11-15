@@ -1,7 +1,7 @@
 /*
- * Socle bas : la remise à zéro. Couche « reset », placée sous « heritage » : posée au-dessus, `p { margin: 0 }` écraserait
- * `.hero p` de l'héritage quelle que soit sa spécificité. Le contenu est celui de l'héritage, rien de plus : il prend le relais
- * quand base.css part. Aucune typographie ici.
+ * Socle bas : la remise à zéro et la police du corps. Couche « reset », la plus basse : une règle de n'importe quelle autre couche
+ * l'emporte, quelle que soit sa spécificité. Rien sur les titres : chaque h1 à h4 porte sa classe .t-* (garde.test.tsx), hors
+ * de .markdown. Pas de overflow-x sur body : une page qui déborde se corrige dans sa feuille (CD, D-arbitrage-integration §1).
  */
 :root {
   color-scheme: dark;
@@ -20,10 +20,12 @@ body,
 #root {
   height: 100%;
 }
+/* Police du corps, un filet : ce qui n'a pas de style de texte à lui en hérite (les calques, dans #calques, hors des ossatures). */
 body {
   margin: 0;
   background: var(--fond);
   color: var(--texte);
+  font: var(--t-interface);
   -webkit-font-smoothing: antialiased;
 }
 h1,

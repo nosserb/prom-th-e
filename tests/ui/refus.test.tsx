@@ -35,8 +35,8 @@ const lister = (dossier: URL, fin: string): string[] =>
 /** Les composants de src, chemins relatifs à src. */
 const tsx = (): string[] => lister(SRC, '.tsx')
 const lire = (f: string): string => fs.readFileSync(new URL(f, SRC), 'utf8')
-/** Les feuilles de la refonte : l'héritage est gelé, et garde.test.tsx l'exclut aussi. */
-const feuilles = (): string[] => lister(STYLES, '.css').filter((f) => !f.startsWith('heritage/'))
+/** Toutes les feuilles de src/styles. */
+const feuilles = (): string[] => lister(STYLES, '.css')
 
 /** Les règles d'une feuille, à plat (celles d'un @container comprises), commentaires retirés. */
 function regles(css: string): { selecteur: string; corps: string }[] {

@@ -69,15 +69,4 @@
   --p-tui-moins: #ffd7d7;
   --p-tui-plus-fond: #1f4f1f;
   --p-tui-plus: #d7ffd7;
-
-  /* Valeurs d'avant la refonte sans équivalent, lues seulement par alias.css. Elles partent avec la dernière page héritée. */
-  --p-ancien-panneau-2: #181410;
-  --p-ancien-panneau-3: #201a14;
-  --p-ancien-ok: #58b97a;
-  --p-ancien-alerte: #f2c230;
-  --p-ancien-feu-clair: #ffb340;
-  --p-ancien-or-clair: #f3d27a;
-  --p-ancien-or-sombre: #b87a12;
-  --p-ancien-lueur: #ff6e00;
-  --p-ancien-reflet: #ffffff;
 }

@@ -31,7 +31,7 @@ import { Label } from '@/components/Text.tsx'
 import { ago, bytes, duration, num, plural } from '@/lib/format.ts'
 import { Markdown } from '@/lib/markdown.tsx'
 import { PAS_CONTENEUR_REM, pxParRem, SEUILS_FENETRE_REM, useAuMoins } from '@/lib/seuils.ts'
-import { issueDeLaFin, issueDeLaProposition, niveauDuRisque } from '@/lib/tons.ts'
+import { ARRETEE_PAR_TOI, issueDeLaFin, issueDeLaProposition, niveauDuRisque } from '@/lib/tons.ts'
 import { api, apiStream, errorMessage } from '@/services/api.ts'
 import { commencerActivite, useConnection, useLoad, useStatus, useToast } from '@/services/stores.tsx'
 import { ActionDeBarre, useActionDeBarre } from './actionDeBarre.tsx'
@@ -274,7 +274,7 @@ function Proposition({ proposal, live, enTete, occupe, frais, onRelire, onEcarte
   const issue = (status === 'done' || status === 'failed') && result ? issueDeLaFin(result) : issueDeLaProposition(proposal)
   return (
     <section className="cerveau-prop" data-etat={status} aria-labelledby={titre} aria-busy={status === 'running' ? true : undefined}>
-      <h2 id={titre} className="cerveau-prop-titre">
+      <h2 id={titre} className="t-interface cerveau-prop-titre">
         {TITRE_DE_LA_PROPOSITION[status]}
       </h2>
       <Ps as="bloc" code={proposal.command} />
@@ -368,7 +368,7 @@ const Tour = memo(function Tour({ message, enFlux, flamme, live, enTete, occupe,
         ) : null}
         {message.error ? (
           message.error === REPONSE_INTERROMPUE ? (
-            <Message issue="neutre" word="Annulée">
+            <Message issue={ARRETEE_PAR_TOI.kind} word={ARRETEE_PAR_TOI.mot}>
               Tu as arrêté la réponse.
             </Message>
           ) : (
@@ -721,7 +721,7 @@ export default function BrainPage() {
       <div ref={page} className="vue-contenu cerveau-page">
         <ActionDeBarre>{boutonConversations}</ActionDeBarre>
         {dansLaBarre ? (
-          <h1 className="sr" tabIndex={-1}>
+          <h1 className="t-titre-2 sr" tabIndex={-1}>
             Cerveau
           </h1>
         ) : (

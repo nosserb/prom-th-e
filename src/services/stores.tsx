@@ -268,7 +268,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     (tone: ToastTone, title: string, body?: string) => {
       const id = nextId.current++
       // Quatre au plus. Au-delà, la plus ancienne qui n'est pas une erreur part : une erreur ne part que sur sa croix (MVT 9).
-      // La durée d'affichage appartient au composant qui les montre (ui.tsx pour l'héritage, Overlay.tsx ensuite).
+      // La durée d'affichage appartient au composant qui les montre (Toasts, dans Overlay.tsx).
       setToasts((list) => [...evincer(list), { id, tone, title, ...(body ? { body } : {}) }])
     },
     [],

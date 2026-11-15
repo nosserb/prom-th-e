@@ -126,8 +126,8 @@ textarea.entree {
   color: var(--texte-2);
   white-space: nowrap;
 }
-/* Glissière : piste de 4 px en --trait-fort, pouce carré or de 16 px. L'héritage pose appearance: none sur tout input range,
-   piste et pouce sont donc dessinés ici, pour les deux moteurs. */
+/* Glissière : piste de 4 px en --trait-fort, pouce carré or de 16 px. Sans apparence native : piste et pouce sont dessinés ici,
+   pour les deux moteurs. */
 .glissiere {
   appearance: none;
   inline-size: 100%;

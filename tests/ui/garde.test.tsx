@@ -1,6 +1,6 @@
 /**
- * Garde des feuilles de style (B-plan F0, critères 3, 5 et 7 d'ARB). Lit `src/styles` hors de l'héritage.
- * L'héritage, ce sont les trois feuilles d'avant la refonte, rangées telles quelles dans `heritage/` : elles disparaissent page par page.
+ * Garde des feuilles de style (B-plan F0, critères 3, 5 et 7 d'ARB). Lit tout `src/styles` : l'héritage est parti à l'intégration
+ * (phase D), et rien ne doit le faire revenir.
  * Chaque règle est d'abord éprouvée sur une feuille fautive écrite ici : une garde qui ne voit rien ne prouve rien.
  */
 import { describe, expect, it } from 'vitest'
@@ -370,11 +370,13 @@ function read(dir: URL): Sheet[] {
 }
 
 describe('garde des feuilles de style', () => {
-  const all = read(ROOT)
-  const guarded = all.filter((s) => !s.file.startsWith('heritage/'))
+  const guarded = read(ROOT)
 
-  it('lit les feuilles de src/styles hors héritage, index.css compris', () => {
-    expect(guarded.map((s) => s.file)).toContain('index.css')
+  it('lit toutes les feuilles de src/styles, index.css compris, et l’héritage n’y est plus', () => {
+    const fichiers = guarded.map((s) => s.file)
+    expect(fichiers).toContain('index.css')
+    expect(fichiers.filter((f) => /^heritage\/|alias\.css$|correctifs-heritage\.css$/.test(f))).toEqual([])
+    expect(guarded.find((s) => s.file === 'index.css')?.css).not.toMatch(/heritage/)
   })
 
   for (const [name, rule] of Object.entries(RULES)) {
@@ -383,9 +385,91 @@ describe('garde des feuilles de style', () => {
         expect(rule(FAULTY[name]?.sheets ?? [])).toEqual(FAULTY[name]?.expected)
       })
 
-      it('src/styles hors héritage la respecte', () => {
+      it('src/styles la respecte', () => {
         expect(rule(guarded)).toEqual([])
       })
     })
   }
+})
+
+// ------------------------------------------------------------------ Titres
+
+/** Un composant : chemin depuis `src`, avec des `/`, et son texte. */
+interface Source {
+  file: string
+  text: string
+}
+
+/** Longueur du bloc qui ouvre `texte` : jusqu'au premier `>` (balise) ou à l'accolade fermante (expression), hors des chaînes. */
+function bloc(texte: string, fin: '>' | '}'): number {
+  let profondeur = 0
+  let chaine = ''
+  for (let i = 0; i < texte.length; i++) {
+    const c = texte[i]
+    if (chaine) {
+      if (c === chaine) chaine = ''
+    } else if (c === '"' || c === "'" || c === '`') chaine = c
+    else if (c === '{') profondeur++
+    else if (c === '}') {
+      profondeur--
+      if (fin === '}' && profondeur === 0) return i + 1
+    } else if (c === '>' && fin === '>' && profondeur === 0) return i
+  }
+  return texte.length
+}
+
+/**
+ * Chaque <h1> à <h4> écrit dans un composant porte une classe .t-* (CD, D-arbitrage-integration §1 c) : un titre a le style de
+ * texte de son rôle, rien ne le règle sur la balise. Chaque chaîne de son className en a une, chaque branche d'un choix comprise.
+ * Les titres d'une réponse du modèle sont des paragraphes de .markdown (lib/markdown.tsx), réglés par markdown.css.
+ */
+function titresSansStyle(sources: Source[]): string[] {
+  const fautes: string[] = []
+  for (const { file, text } of sources)
+    for (const m of text.matchAll(/<h([1-4])[\s>]/g)) {
+      const debut = m.index ?? 0
+      const balise = text.slice(debut, debut + bloc(text.slice(debut), '>'))
+      const attribut = /\sclassName=(["'{])/.exec(balise)
+      let chaines: string[] = []
+      if (attribut) {
+        const reste = balise.slice(attribut.index + attribut[0].length - 1)
+        const valeur = attribut[1] === '{' ? reste.slice(0, bloc(reste, '}')) : reste.slice(0, reste.indexOf(attribut[1] ?? '"', 1) + 1)
+        chaines = [...valeur.matchAll(/(["'`])((?:(?!\1)[^\\])*)\1/g)].map((x) => x[2] ?? '')
+      }
+      if (chaines.length === 0 || chaines.some((c) => !/(^|\s)t-[a-z]/.test(c))) fautes.push(`${file}:${text.slice(0, debut).split('\n').length} : <h${m[1]}>`)
+    }
+  return fautes
+}
+
+describe('titres : chaque h1 à h4 porte sa classe .t-*', () => {
+  it('relève chaque titre fautif d’un composant écrit ici, et rien d’autre', () => {
+    const essai = [
+      'const a = <h1 className="t-titre-2 page-titre" tabIndex={-1}>Titre</h1>',
+      'const b = <h2 className="sr">Caché</h2>',
+      'const c = <h3>Nu</h3>',
+      "const d = <h2 id={x} className={ouvert ? 't-titre-3 x' : 'y'}>Choix</h2>",
+      'const e = <h4 onClick={() => f(a > b)} className="t-note">Ok</h4>',
+      'const g = (',
+      '  <h2',
+      '    id={titre}',
+      "    className={question ? 't-interface q' : 'r t-titre-3'}",
+      '  >',
+      '    Ok',
+      '  </h2>',
+      ')',
+      'const h = <header className="tete"><hr /></header>',
+    ].join('\n')
+    expect(titresSansStyle([{ file: 'essai.tsx', text: essai }])).toEqual(['essai.tsx:2 : <h2>', 'essai.tsx:3 : <h3>', 'essai.tsx:4 : <h2>'])
+  })
+
+  it('src la respecte, hors de lib/markdown.tsx', () => {
+    const SRC = new URL('../../src/', here)
+    const sources = fs
+      .readdirSync(SRC, { recursive: true, encoding: 'utf8' })
+      .map((f) => f.replaceAll('\\', '/'))
+      .filter((f) => f.endsWith('.tsx') && f !== 'lib/markdown.tsx')
+      .map((file) => ({ file, text: fs.readFileSync(new URL(file, SRC), 'utf8') }))
+    expect(sources.length).toBeGreaterThan(30)
+    expect(titresSansStyle(sources)).toEqual([])
+  })
 })

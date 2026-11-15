@@ -167,7 +167,7 @@ function FlameCells({ animated }: { animated: boolean }) {
 /** La flamme seule, sur son pupitre. `animated` : elle vacille sur l'horloge du feu (fixe sous mouvement réduit). */
 export function Flame({ animated = false, className, title }: { animated?: boolean; className?: string; title?: string }) {
   return (
-    <svg className={className ? `flamme-ico ${className}` : 'flamme-ico'} viewBox="0 0 18 22" shapeRendering="crispEdges" role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
+    <svg className={className ? `flamme ${className}` : 'flamme'} viewBox="0 0 18 22" shapeRendering="crispEdges" role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
       <FlameCells animated={animated} />
     </svg>
   )
@@ -220,8 +220,7 @@ export function Logo({ className, svgRef, entrance = 'aucune' }: { className?: s
       onPointerLeave={() => changerFoyer({ survol: false })}
     >
       <FlameCells animated={auto || survol} />
-      {/* logo-grave : la classe que hero.css lit encore, à retirer quand le hero passe à `entrance` (et avec l'héritage). */}
-      <g className="logo-grave logo-entree" data-entree={retard === null ? undefined : 'inscription'} style={retard === null ? undefined : ({ '--logo-retard': `${Math.round(retard)}ms` } as CSSProperties)}>
+      <g className="logo-entree" data-entree={retard === null ? undefined : 'inscription'} style={retard === null ? undefined : ({ '--logo-retard': `${Math.round(retard)}ms` } as CSSProperties)}>
         {name.map((row, i) => (row.d ? <path key={i} d={row.d} fill={row.color} /> : null))}
         <path d={frieze} fill={BRONZE} />
         <text x={21 + (width - 21) / 2} y={21.55} textAnchor="middle" fontSize={2.25} letterSpacing={0.55} fill={NAME_GOLD[5]} fontFamily="Georgia, 'Times New Roman', serif">

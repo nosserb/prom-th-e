@@ -1,7 +1,6 @@
 /*
- * Utilitaires, couche la plus haute. Valeurs identiques à l'héritage pour .sr et .num.
- * .pile et .rangee attendent F3 : leurs écarts d'aujourd'hui (14 et 10 px) sont hors de l'échelle, et posés dans la couche
- * la plus haute ils écraseraient les écarts que les pages héritées leur donnent.
+ * Utilitaires, couche la plus haute : l'axe optique, .sr (hors de la vue, lu par un lecteur d'écran), .num (chiffres tabulaires),
+ * la marge de défilement sous la pile des notifications.
  */
 
 /* Axe optique de Bricolage. Le fichier chargé (opsz.css) vaut 96 par défaut, et tout raccourci font remet l'axe à zéro, quelle que

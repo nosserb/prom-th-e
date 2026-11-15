@@ -25,6 +25,7 @@
   font: var(--t-titre-3);
   letter-spacing: var(--suivi-titre);
   --opsz: var(--opsz-titre-3);
+  text-wrap: balance;
 }
 .t-chapeau {
   font: var(--t-chapeau);

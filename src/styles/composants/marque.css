@@ -1,5 +1,6 @@
 /*
  * Motifs (ARB 2.6). La flamme, la frise et le logo gardent leurs couleurs dans brand.tsx (critère 18).
+ * La flamme : classe .flamme, un bloc. La page la dimensionne.
  * Jauge de méandre : la frise rognée à une clé par vérification. Clés faites en or, à faire en --trait-2 (CD, décision 6).
  * Taille en cellules (--cellule, décision 9) : 6 de haut, 8 par clé. --cles (posée par le composant) : le nombre de clés.
  * Entrée du logo (CD, arbitrage de P3 et P7) : un mouvement de la primitive, choisi par sa propriété `entrance`, jamais éteint
@@ -23,6 +24,11 @@
 }
 .jauge-meandre-reste {
   fill: var(--trait-2);
+}
+
+/* La flamme (Flame) : un bloc, que la page dimensionne par sa classe (inline-size, block-size: auto). */
+.flamme {
+  display: block;
 }
 
 /* Par défaut, le logo est là, gravé, sans mouvement : le volet continu d'origine (grave, 1,5 s, dans l'héritage) est retiré

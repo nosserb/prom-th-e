@@ -17,8 +17,7 @@ import { ConfirmDialog, DUREE_NOTIFICATION_MS, Modal, SECOURS_SORTIE_MS, texteDu
 import { Issue, Level } from '@/components/Status.tsx'
 import { Segmented, TabPanel, Tabs } from '@/components/Tabs.tsx'
 import { Repli } from '@/components/Text.tsx'
-import { Modal as ModalHeritee, Toasts as ToastsHeritees } from '@/components/ui.tsx'
-import { issueDeLaFin, issueDeLaProposition, issueDuJournal, ISSUE_DE_LA_PROPOSITION, MOT_DE_L_ISSUE, niveauDuRisque, TON_DE_L_ISSUE } from '@/lib/tons.ts'
+import { ARRETEE_PAR_TOI, issueDeLaFin, issueDeLaProposition, issueDuJournal, ISSUE_DE_LA_PROPOSITION, MOT_DE_L_ISSUE, niveauDuRisque, TON_DE_L_ISSUE } from '@/lib/tons.ts'
 import { ToastProvider, useToast } from '@/services/stores.tsx'
 
 afterEach(() => {
@@ -55,34 +54,32 @@ function finAnimation(el: Element): void {
 }
 
 /** Un déclencheur et une modale : le cas de chaque page. */
-function Banc({ legacy = false, children }: { legacy?: boolean; children?: ReactNode }) {
+function Banc({ children }: { children?: ReactNode }) {
   const [open, setOpen] = useState(false)
-  const Fenetre = legacy ? ModalHeritee : Modal
   return (
     <>
       <button type="button" onClick={() => setOpen(true)}>
         Ouvrir
       </button>
       {open ? (
-        <Fenetre title="Supprimer l’audit ?" onClose={() => setOpen(false)}>
+        <Modal title="Supprimer l’audit ?" onClose={() => setOpen(false)}>
           {children ?? (
             <>
               <button type="button">Un</button>
               <button type="button">Deux</button>
             </>
           )}
-        </Fenetre>
+        </Modal>
       ) : null}
     </>
   )
 }
 
 describe('calques en portail', () => {
-  for (const legacy of [false, true]) {
-    const nom = legacy ? 'modale héritée (ui.tsx)' : 'Modal'
-    it(`${nom} : portail dans #calques, page inerte, focus piégé, Échap, focus rendu au déclencheur`, async () => {
+  {
+    it('Modal : portail dans #calques, page inerte, focus piégé, Échap, focus rendu au déclencheur', async () => {
       const user = userEvent.setup()
-      const { container } = render(<Banc legacy={legacy} />)
+      const { container } = render(<Banc />)
       const ouvrir = screen.getByRole('button', { name: 'Ouvrir' })
       await user.click(ouvrir)
 
@@ -115,14 +112,12 @@ describe('calques en portail', () => {
   }
 
   it('focus d’un dialogue à champ (UX C2) : [data-autofocus], le premier champ, le corps, le pied, la croix en dernier', () => {
-    const ouvrir = (corps: ReactNode, pied?: ReactNode, legacy = false) => {
-      const Fenetre = legacy ? ModalHeritee : Modal
-      return render(
-        <Fenetre title="Déclarer une cible" onClose={() => undefined} footer={pied}>
+    const ouvrir = (corps: ReactNode, pied?: ReactNode) =>
+      render(
+        <Modal title="Déclarer une cible" onClose={() => undefined} footer={pied}>
           {corps}
-        </Fenetre>,
+        </Modal>,
       )
-    }
     const ajouter = <button type="button">Ajouter</button>
     const champ = (
       <Field label="Adresse">
@@ -130,21 +125,18 @@ describe('calques en portail', () => {
       </Field>
     )
 
-    // Un lien avant le champ : le champ passe quand même devant, dans la primitive comme dans la modale héritée.
-    for (const legacy of [false, true]) {
-      const vue = ouvrir(
-        <>
-          <a href="#aide">Aide</a>
-          {champ}
-        </>,
-        ajouter,
-        legacy,
-      )
-      expect(screen.getByRole('textbox', { name: 'Adresse' })).toHaveFocus()
-      vue.unmount()
-    }
-
+    // Un lien avant le champ : le champ passe quand même devant.
     let vue = ouvrir(
+      <>
+        <a href="#aide">Aide</a>
+        {champ}
+      </>,
+      ajouter,
+    )
+    expect(screen.getByRole('textbox', { name: 'Adresse' })).toHaveFocus()
+    vue.unmount()
+
+    vue = ouvrir(
       <>
         {champ}
         <button type="button" data-autofocus="">
@@ -169,15 +161,14 @@ describe('calques en portail', () => {
     expect(screen.getByRole('button', { name: 'Ajouter' })).toHaveFocus()
     vue.unmount()
 
-    // Les suppressions héritées (« Retirer cette cible ? », « Supprimer cet audit ? ») : rien dans le corps, « Annuler » en
-    // tête du pied. Le focus y va, plus à la croix.
+    // Une suppression (« Retirer cette cible ? », « Supprimer cet audit ? ») : rien dans le corps, « Annuler » en tête du pied.
+    // Le focus y va, pas à la croix.
     vue = ouvrir(
       <p>Ses résultats seront effacés du disque.</p>,
       <>
         <button type="button">Annuler</button>
         <button type="button">Supprimer définitivement</button>
       </>,
-      true,
     )
     expect(screen.getByRole('button', { name: 'Annuler' })).toHaveFocus()
     vue.unmount()
@@ -988,6 +979,9 @@ describe('signaux d’état', () => {
       mot: 'Échec, code 2',
     })
     expect(issueDeLaProposition({ status: 'denied' })).toEqual({ kind: 'neutre', mot: 'Écartée par toi' })
+    // Une réponse arrêtée par toi : ton geste, en neutre, jamais un échec.
+    expect(ARRETEE_PAR_TOI).toEqual({ kind: 'neutre', mot: 'Arrêtée' })
+    expect(TON_DE_L_ISSUE[ARRETEE_PAR_TOI.kind]).toBe('eteint')
     const { container } = render(<Issue kind="reussie" detail="1,2 s" />)
     expect(container).toHaveTextContent(/^Réussie, 1,2 s$/)
   })
@@ -1913,24 +1907,4 @@ describe('notifications', () => {
     expect(screen.queryByText('Rapport exporté')).toBeNull()
   })
 
-  it('notifications héritées : mêmes durées qu’avant la refonte (4,5 s, 8 s pour une erreur), hors de la page inerte', () => {
-    vi.useFakeTimers()
-    render(
-      <ToastProvider>
-        <Pousse
-          items={[
-            ['ok', 'Enregistré'],
-            ['erreur', 'Échec'],
-          ]}
-        />
-        <ToastsHeritees />
-      </ToastProvider>,
-    )
-    expect(screen.getByText('Enregistré').closest('#calques')).not.toBeNull()
-    act(() => vi.advanceTimersByTime(4500))
-    expect(screen.queryByText('Enregistré')).toBeNull()
-    expect(screen.getByText('Échec')).toBeInTheDocument()
-    act(() => vi.advanceTimersByTime(3500))
-    expect(screen.queryByText('Échec')).toBeNull()
-  })
 })

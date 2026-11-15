@@ -234,7 +234,7 @@ function Couleurs({ m }: { m: Lecture }) {
     <Partie id="atelier-couleurs" titre="Couleurs et contrastes">
       <p className="atelier-chapeau t-interface">
         Chaque nombre est le rapport de contraste WCAG de la teinte de sa ligne, écrite sur le fond de sa colonne. Les valeurs sont lues dans la page à
-        l’affichage. Le même calcul que <span className="t-donnee">.equipe/cd-contraste-final.ts</span> doit donner les mêmes nombres.
+        l’affichage.
       </p>
       <ul className="atelier-nuancier">
         {FONDS.map((f) => (

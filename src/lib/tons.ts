@@ -34,6 +34,7 @@ export type MotDIssue =
   | 'Échec'
   | 'Refusée'
   | 'Annulée'
+  | 'Arrêtée'
   | 'Écartée par toi'
   | 'Expirée'
   | 'Délai dépassé'
@@ -74,6 +75,9 @@ export const EXPOSEE = { kind: 'a-toi', mot: 'Exposée' } as const satisfies { k
 
 /** Ton refus d'une proposition du modèle : ta décision, rien n'a tourné. La famille d'« Annulée », jamais le rouge (CD, décision 5). */
 export const ECARTEE_PAR_TOI: IssueEtMot = { kind: 'neutre', mot: 'Écartée par toi' }
+
+/** Une réponse du modèle que tu as arrêtée pendant qu'il l'écrivait : ton geste, pas un échec. La famille d'« Annulée », en neutre. */
+export const ARRETEE_PAR_TOI: IssueEtMot = { kind: 'neutre', mot: 'Arrêtée' }
 
 /**
  * Issue d'une entrée du journal. Le serveur écrit `outcome: 'refused'` dans deux cas qui ne se ressemblent pas (UX C9) :

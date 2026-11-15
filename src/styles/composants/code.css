@@ -1,38 +1,36 @@
 /*
- * Code PowerShell, sortie, touches (B-plan 1.4, ARB 2.2). Les classes k-* sont le contrat de test de la coloration : elles valent
- * dans l'ancien rendu (.ps, pages héritées) comme dans le neuf (.bloc-code), avec les mêmes valeurs. Le code coloré s'affiche
- * toujours sur --creux : chaque couleur y passe 4,5:1 (tests/ui/contraste.test.tsx). Seul le commentaire est en italique.
+ * Code PowerShell, sortie, touches (B-plan 1.4, ARB 2.2). Les classes k-* sont le contrat de test de la coloration. Le code coloré
+ * s'affiche toujours sur --creux : chaque couleur y passe 4,5:1 (tests/ui/contraste.test.tsx). Seul le commentaire est en italique.
  * La coloration reste dans les blocs : bloc de code, terminal, commande à confirmer (CD, décision 24). En ligne (.code, dans une
  * phrase ou une cellule) : --texte, le nom de la commande en 600, les paramètres en --texte-2.
- * .code est un <code> : les règles de l'héritage sur l'élément code (fond, contour, couleur) sont remises à plat ici.
  */
-:is(.ps, .bloc-code) .k-cmd {
+.bloc-code .k-cmd {
   color: var(--code-commande);
   font-weight: var(--graisse-forte);
 }
-:is(.ps, .bloc-code) .k-param {
+.bloc-code .k-param {
   color: var(--code-parametre);
 }
-:is(.ps, .bloc-code) .k-str {
+.bloc-code .k-str {
   color: var(--code-chaine);
 }
-:is(.ps, .bloc-code) .k-var {
+.bloc-code .k-var {
   color: var(--code-variable);
 }
-:is(.ps, .bloc-code) .k-num {
+.bloc-code .k-num {
   color: var(--code-nombre);
 }
-:is(.ps, .bloc-code) .k-op {
+.bloc-code .k-op {
   color: var(--code-operateur);
 }
-:is(.ps, .bloc-code) .k-com {
+.bloc-code .k-com {
   color: var(--code-commentaire);
   font-style: italic;
 }
-:is(.ps, .bloc-code) .k-mot {
+.bloc-code .k-mot {
   color: var(--code-mot);
 }
-:is(.ps, .bloc-code) .k-type {
+.bloc-code .k-type {
   color: var(--code-type);
 }
 .code .k-cmd {
@@ -44,10 +42,6 @@
 
 /* Dans une ligne de texte : le littéral garde la taille du code, sans boîte. */
 .code {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
   color: var(--texte);
   font: var(--t-code);
   font-variant-ligatures: none;
@@ -100,10 +94,6 @@
   position: relative;
 }
 .bloc-code > code {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
   color: inherit;
   font: inherit;
 }

@@ -113,7 +113,7 @@ function Faits({ s, latence }: { s: PlatformStatus; latence: number | null }) {
       <summary>Détail des systèmes</summary>
       <Register columns={4}>
         <Cell>
-          <h3 className="tdb-faits-rubrique">Cerveau</h3>
+          <h3 className="t-interface tdb-faits-rubrique">Cerveau</h3>
           <DataList layout="pile">
             {s.ollama.available ? (
               <>
@@ -134,7 +134,7 @@ function Faits({ s, latence }: { s: PlatformStatus; latence: number | null }) {
           </DataList>
         </Cell>
         <Cell>
-          <h3 className="tdb-faits-rubrique">Moteur d’exécution</h3>
+          <h3 className="t-interface tdb-faits-rubrique">Moteur d’exécution</h3>
           <DataList layout="pile">
             {s.engine.available ? (
               <>
@@ -155,7 +155,7 @@ function Faits({ s, latence }: { s: PlatformStatus; latence: number | null }) {
           </DataList>
         </Cell>
         <Cell>
-          <h3 className="tdb-faits-rubrique">Politique</h3>
+          <h3 className="t-interface tdb-faits-rubrique">Politique</h3>
           {/* Le mot d'état de la bande, expliqué (UX, C-libelles-P2 §12). Vrai pour la console : le moteur juge la commande sans
               regarder qui l'a tapée, et un refus ne donne aucun ticket. */}
           <p className="phrase-note">{fr('Stricte : une commande hors de la liste blanche est refusée, même tapée par toi.')}</p>
@@ -168,7 +168,7 @@ function Faits({ s, latence }: { s: PlatformStatus; latence: number | null }) {
           </DataList>
         </Cell>
         <Cell>
-          <h3 className="tdb-faits-rubrique">Connexions</h3>
+          <h3 className="t-interface tdb-faits-rubrique">Connexions</h3>
           <DataList layout="pile">
             <Fact label="Interface ↔ serveur" literal={latence !== null}>
               {latence === null ? 'mesure en cours' : `${latence} ms`}
@@ -363,7 +363,7 @@ function Activite({ s }: { s: PlatformStatus }) {
         </Fact>
       </DataList>
       <div className="tdb-vitesse">
-        <h3 className="tdb-vitesse-titre">Vitesse du modèle</h3>
+        <h3 className="t-interface tdb-vitesse-titre">Vitesse du modèle</h3>
         {vitesse === undefined ? (
           <Empty>
             <span className="tdb-vide-tete">Pas encore de réponse</span>. La vitesse s’affiche dès la première réponse du modèle.
@@ -472,7 +472,7 @@ export default function Dashboard() {
           <PageHead title="Tableau de bord">{PHRASE}</PageHead>
           {error ? <ErrorBlock message={error} onRetry={refresh} /> : null}
           <section className="tdb-etat" aria-labelledby={etat} aria-busy="true">
-            <h2 id={etat} className="sr">
+            <h2 id={etat} className="t-titre-3 sr">
               État des systèmes
             </h2>
             <Register columns={4}>
@@ -503,7 +503,7 @@ export default function Dashboard() {
         </PageHead>
 
         <section className="tdb-etat" aria-labelledby={etat}>
-          <h2 id={etat} className="sr">
+          <h2 id={etat} className="t-titre-3 sr">
             État des systèmes
           </h2>
           <Register columns={4}>

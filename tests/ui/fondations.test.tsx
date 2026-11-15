@@ -28,12 +28,12 @@ afterEach(() => {
 
 // ------------------------------------------------------------------ Seuils
 
-/** Toutes les feuilles d'après la refonte (sans l'héritage gelé), en chemins depuis src/styles. */
+/** Toutes les feuilles, en chemins depuis src/styles. */
 function feuilles(): string[] {
   return fs
     .readdirSync(STYLES, { recursive: true, encoding: 'utf8' })
     .map((f) => f.replaceAll('\\', '/'))
-    .filter((f) => f.endsWith('.css') && !f.startsWith('heritage/'))
+    .filter((f) => f.endsWith('.css'))
 }
 
 describe('lib/seuils', () => {
