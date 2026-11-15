@@ -50,6 +50,17 @@ Dossier courant : ${cwd}. Date : ${new Date().toLocaleDateString('fr-FR')}.
 - Après le résultat, réponds avec les VRAIES données de la sortie (valeurs, noms, chiffres). N'invente aucune information absente de la sortie.`
 }
 
+/** Consignes du mode auto : le modèle poursuit le but en enchaînant les commandes, qui s'exécutent sans validation à chaque pas. */
+export function autoRunRules(maxSteps: number): string {
+  return `## Mode auto
+Tu travailles en autonomie pour atteindre le but de l'utilisateur. Les commandes que tu proposes avec l'outil \`${TOOL_NAME}\` s'exécutent toutes seules, sans qu'il valide à chaque fois, et tu reçois leur sortie.
+- Avance pas à pas : une commande à la fois, puis lis sa sortie avant la suivante. Appuie-toi sur les VRAIES sorties, n'invente rien.
+- Enchaîne jusqu'à atteindre le but. ${maxSteps} commandes au plus : sois efficace, va au plus court.
+- Quand le but est atteint, ARRÊTE de proposer des commandes et donne une conclusion claire (ce que tu as fait, ce que tu as trouvé).
+- Préfère les commandes de lecture. Une commande destructrice, interdite ou visant une cible hors du périmètre déclaré est refusée automatiquement : ne t'acharne pas dessus, trouve une autre voie ou explique à l'utilisateur ce qu'il doit débloquer ou déclarer lui-même.
+- Si tu es bloqué ou si le but sort de ce que tu peux faire en sécurité, arrête-toi et dis-le, au lieu de tourner en rond.`
+}
+
 /** Classement de la demande avant de répondre, comme l'interpréteur de la TUI. */
 export const ROUTER_SYSTEM = `Tu es un classificateur. L'utilisateur parle à un assistant de cybersécurité qui peut exécuter des commandes sur son PC Windows. Classe sa DERNIÈRE demande :
 - "action" : il veut que l'assistant FASSE quelque chose maintenant ou obtienne une information réelle (sur son PC, son réseau, un site, un fichier) : afficher, lire, vérifier, chercher, scanner, auditer, tester, lister. Une relance courte (« vas-y », « c'est pas ça ») après une action est aussi une action.

@@ -83,6 +83,7 @@ export const settingsPatch = z
       })
       .partial(),
     fullCyber: z.boolean(),
+    autoRun: z.boolean(),
   })
   .partial()
 

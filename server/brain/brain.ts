@@ -25,6 +25,7 @@ import {
   SEARCH_ROUTER_SYSTEM,
   SEARCH_TOOL_NAME,
   TOOL_NAME,
+  autoRunRules,
   extractsText,
   recallResultText,
   recallRules,
@@ -58,7 +59,12 @@ export interface BrainDeps {
 interface Context {
   search?: WebSearch
   recall?: Recall
+  /** Mode auto : les commandes que la politique autorise s'exécutent toutes seules, jusqu'au but ou la limite de pas. */
+  auto?: boolean
 }
+
+/** Commandes au plus qu'un seul tour auto enchaîne tout seul, avant de s'arrêter par sécurité. */
+const MAX_AUTO_STEPS = 20
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n > 1 ? many : one}`
 
@@ -435,9 +441,13 @@ export class Brain {
           if (!controller.signal.aborted) yield* self.generate(conversation, model, 'search', controller.signal, { search })
         } else {
           const mode = model.capabilities.includes('tools') ? await self.classify(conversation) : 'explication'
+          const reglages = self.deps.settings()
+          const auto = mode === 'action' && reglages.fullCyber && reglages.autoRun
+          if (auto)
+            self.deps.journal.add({ kind: 'ai', outcome: 'info', title: `Mode auto lancé : ${text.replace(/\s+/g, ' ').slice(0, 100)}`, detail: `Jusqu'à ${MAX_AUTO_STEPS} commandes autorisées enchaînées. Les garde-fous (destructrices, interdites, hors périmètre) tiennent.`, data: { conversation: conversation.id, origin: 'console' } })
           // Pour une explication seulement : une demande d'action garde son outil, sans texte venu d'internet à côté
           const recall = mode === 'explication' ? yield* self.recall(conversation, model, text) : null
-          yield* self.generate(conversation, model, mode, controller.signal, recall ? { recall } : {})
+          yield* self.generate(conversation, model, mode, controller.signal, recall ? { recall } : { auto })
         }
         yield { type: 'done' }
       } finally {
@@ -486,30 +496,7 @@ export class Brain {
           store.save(conversation)
           yield { type: 'proposal', messageId: message.id, proposal: message.proposal }
         } else {
-          const running = execution
-          const onAbort = (): void => void engine.cancel(running.execId)
-          controller.signal.addEventListener('abort', onAbort, { once: true })
-          message.proposal = { ...proposal, status: 'running', ticket: null }
-          yield { type: 'proposal', messageId: message.id, proposal: message.proposal }
-          let output = ''
-          let done: Proposal = { ...message.proposal, status: 'failed', result: { exitCode: null, durationMs: 0, cancelled: true, timedOut: false, truncated: false, output: '' } }
-          try {
-            for await (const event of running.events) {
-              yield { type: 'exec', proposalId, event }
-              if (event.type === 'out') output = (output + event.text).slice(-60_000)
-              else if (event.type === 'end')
-                done = {
-                  ...message.proposal,
-                  status: event.exitCode === 0 ? 'done' : 'failed',
-                  result: { exitCode: event.exitCode, durationMs: event.durationMs, cancelled: event.cancelled, timedOut: event.timedOut, truncated: event.truncated, output },
-                }
-            }
-          } finally {
-            controller.signal.removeEventListener('abort', onAbort)
-            message.proposal = done
-            store.save(conversation)
-          }
-          yield { type: 'proposal', messageId: message.id, proposal: done }
+          yield* self.runExecution(conversation, message, proposal, execution, controller.signal)
         }
         if (!controller.signal.aborted) yield* self.generate(conversation, model, 'action', controller.signal)
         yield { type: 'done' }
@@ -517,6 +504,36 @@ export class Brain {
         self.generating.delete(conversationId)
       }
     })()
+  }
+
+  /** Lance une commande déjà démarrée, en relaie la sortie, et rend la proposition terminée (done ou failed). Partagé par la décision humaine et le mode auto. */
+  private async *runExecution(conversation: Conversation, message: ChatMessage, proposal: Proposal, execution: Execution, signal: AbortSignal): AsyncGenerator<BrainEvent, Proposal> {
+    const { engine, store } = this.deps
+    const onAbort = (): void => void engine.cancel(execution.execId)
+    signal.addEventListener('abort', onAbort, { once: true })
+    const running: Proposal = { ...proposal, status: 'running', ticket: null }
+    message.proposal = running
+    yield { type: 'proposal', messageId: message.id, proposal: running }
+    let output = ''
+    let done: Proposal = { ...running, status: 'failed', result: { exitCode: null, durationMs: 0, cancelled: true, timedOut: false, truncated: false, output: '' } }
+    try {
+      for await (const event of execution.events) {
+        yield { type: 'exec', proposalId: proposal.id, event }
+        if (event.type === 'out') output = (output + event.text).slice(-60_000)
+        else if (event.type === 'end')
+          done = {
+            ...running,
+            status: event.exitCode === 0 ? 'done' : 'failed',
+            result: { exitCode: event.exitCode, durationMs: event.durationMs, cancelled: event.cancelled, timedOut: event.timedOut, truncated: event.truncated, output },
+          }
+      }
+    } finally {
+      signal.removeEventListener('abort', onAbort)
+      message.proposal = done
+      store.save(conversation)
+    }
+    yield { type: 'proposal', messageId: message.id, proposal: done }
+    return done
   }
 
   /**
@@ -528,14 +545,24 @@ export class Brain {
     const withTools = mode === 'action' && !context.search && !context.recall && model.capabilities.includes('tools') && engine.available
     const cwd = engine.defaultCwd()
     const fullCyber = settings().fullCyber
+    const auto = context.auto === true && withTools
     const system = context.search
       ? `${systemPrompt(cwd, false, fullCyber)}\n\n${searchAnswerRules(context.search)}`
       : context.recall
         ? `${systemPrompt(cwd, false, fullCyber)}\n\n${recallRules()}`
-        : systemPrompt(cwd, withTools, fullCyber)
+        : `${systemPrompt(cwd, withTools, fullCyber)}${auto ? `\n\n${autoRunRules(MAX_AUTO_STEPS)}` : ''}`
     let refusals = 0
+    let autoSteps = 0
 
     for (;;) {
+      // Mode auto : au bout de la limite, on s'arrête net et on le dit, sans laisser le modèle enchaîner sans fin.
+      if (auto && autoSteps >= MAX_AUTO_STEPS) {
+        const note: ChatMessage = { id: id16(), role: 'assistant', content: `J'ai exécuté ${autoSteps} commandes sans conclure. Je m'arrête par sécurité. Relance-moi si tu veux que je continue.`, at: new Date().toISOString(), model: model.name }
+        conversation.messages.push(note)
+        store.save(conversation)
+        yield { type: 'message', message: { ...note } }
+        return
+      }
       const message: ChatMessage = { id: id16(), role: 'assistant', content: '', at: new Date().toISOString(), model: model.name }
       conversation.messages.push(message)
       yield { type: 'message', message: { ...message } }
@@ -614,9 +641,28 @@ export class Brain {
       }
       message.proposal = proposal
       store.save(conversation)
-      yield { type: 'proposal', messageId: message.id, proposal }
-      // Proposition valide : on s'arrête et on attend la décision humaine.
-      if (proposal.status === 'pending') return
+      // En mode auto, on n'affiche pas l'état « en attente » (aucun bouton à présenter) : l'exécution part tout de suite.
+      if (!(auto && proposal.status === 'pending')) yield { type: 'proposal', messageId: message.id, proposal }
+
+      if (proposal.status === 'pending') {
+        // Hors auto : on s'arrête et on attend la décision humaine.
+        if (!auto) return
+        // Mode auto : la politique a délivré un ticket (lecture ou sensible), on exécute nous-mêmes, comme un « oui ».
+        let execution: Execution
+        try {
+          execution = engine.start(proposal.ticket ?? '', { acknowledge: true, confirmation: 'human' })
+        } catch (err) {
+          const { code, message: text } = describeError(err)
+          message.proposal = { ...proposal, status: 'refused', ticket: null, verdict: { ...proposal.verdict, reasons: [{ code, message: text, severity: 'block' }] } }
+          store.save(conversation)
+          yield { type: 'proposal', messageId: message.id, proposal: message.proposal }
+          return
+        }
+        yield* this.runExecution(conversation, message, proposal, execution, signal)
+        autoSteps++
+        if (signal.aborted) return
+        continue
+      }
       // Refusée par la politique : le modèle reçoit la raison et peut corriger, trois fois au plus.
       refusals++
       if (refusals >= MAX_REFUSALS || signal.aborted) return

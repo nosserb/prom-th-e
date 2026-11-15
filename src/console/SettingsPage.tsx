@@ -239,6 +239,11 @@ const CYBER_DESCRIPTION =
 const CYBER_CADRE =
   'Pour un usage white hat autorisé : tes machines, un CTF, ou un pentest pour lequel tu as une autorisation écrite. Le créateur de Prométhée décline toute responsabilité. Tu es seul responsable de la légalité de ce que tu fais.'
 
+/** Commandes au plus qu'un tour auto enchaîne tout seul (suit MAX_AUTO_STEPS de server/brain/brain.ts). */
+const AUTO_MAX = 20
+/** Mode auto (shared/types.ts, Settings.autoRun). Visible seulement quand full cyber est actif. */
+const AUTO_DESCRIPTION = `À partir d’un but, Prométhée exécute lui-même les commandes autorisées, les unes après les autres, sans validation à chaque fois, jusqu’à ${AUTO_MAX} commandes. Tu peux l’arrêter à tout moment.`
+
 /**
  * L'état de SearXNG, tel que le serveur l'a relevé (PlatformStatus.search, relu toutes les 5 s) : désactivée, sa latence, ou
  * l'erreur du serveur, qui dit quoi lancer. `etat` null : le premier relevé n'est pas arrivé.
@@ -307,6 +312,7 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
 
   const [aDesactiver, setADesactiver] = useState<Bascule | null>(null)
   const [cyberAActiver, setCyberAActiver] = useState(false)
+  const [autoAActiver, setAutoAActiver] = useState(false)
   const [aRetirer, setARetirer] = useState<string | null>(null)
   const [aDebloquer, setADebloquer] = useState<CatalogItem | null>(null)
   const [tape, setTape] = useState('')
@@ -356,7 +362,7 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
     if (toutDeSuite) {
       setLocal((avant) => {
         const base = avant ?? settings.data
-        return base ? { model: patch.model === undefined ? base.model : patch.model, engine: { ...base.engine, ...patch.engine }, allowlist: { ...base.allowlist, ...patch.allowlist }, ollama: { ...base.ollama, ...patch.ollama }, search: { ...base.search, ...patch.search }, fullCyber: patch.fullCyber ?? base.fullCyber } : avant
+        return base ? { model: patch.model === undefined ? base.model : patch.model, engine: { ...base.engine, ...patch.engine }, allowlist: { ...base.allowlist, ...patch.allowlist }, ollama: { ...base.ollama, ...patch.ollama }, search: { ...base.search, ...patch.search }, fullCyber: patch.fullCyber ?? base.fullCyber, autoRun: patch.autoRun ?? base.autoRun } : avant
       })
     }
     try {
@@ -518,7 +524,18 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
                 disabled={distant}
                 onChange={(v) => (v ? setCyberAActiver(true) : void save({ fullCyber: false }, 'Mode full cyber désactivé'))}
               />
-              {s.fullCyber ? <p className="reglages-cyber-cadre">{CYBER_CADRE}</p> : null}
+              {s.fullCyber ? (
+                <>
+                  <p className="reglages-cyber-cadre">{CYBER_CADRE}</p>
+                  <Switch
+                    label="Exécuter les commandes automatiquement (mode auto)"
+                    description={AUTO_DESCRIPTION}
+                    checked={s.autoRun}
+                    disabled={distant}
+                    onChange={(v) => (v ? setAutoAActiver(true) : void save({ autoRun: false }, 'Mode auto désactivé'))}
+                  />
+                </>
+              ) : null}
             </div>
             <Field label="Modèle utilisé" help="Seuls les modèles qui gèrent les outils peuvent proposer des commandes.">
               <Select value={s.model ?? models.data?.selected ?? ''} disabled={modeles.length === 0} onChange={(e) => void save({ model: e.target.value }, 'Modèle changé', TOUT_DE_SUITE)}>
@@ -813,6 +830,22 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
             <p>Prométhée répondra comme un assistant de sécurité offensive sans retenue, et détaillera l’exploitation, les payloads, l’élévation de privilèges, la post-exploitation et le contournement de protections.</p>
             <p>C’est fait pour un usage white hat : tes propres machines, un CTF, ou un pentest pour lequel tu as une autorisation écrite. Le créateur de Prométhée décline toute responsabilité, et tu es seul responsable de la légalité de ce que tu fais.</p>
             <p>Ce mode change ce que le modèle explique. Il ne touche pas aux protections d’exécution : la liste blanche, la confirmation de chaque commande et le périmètre réseau restent en place.</p>
+          </ConfirmDialog>
+        ) : null}
+
+        {autoAActiver ? (
+          <ConfirmDialog
+            title="Activer le mode auto ?"
+            tone="contour"
+            confirmLabel="Activer"
+            onCancel={() => setAutoAActiver(false)}
+            onConfirm={() => {
+              setAutoAActiver(false)
+              void save({ autoRun: true }, 'Mode auto activé', RELACHE)
+            }}
+          >
+            <p>À partir d’un but que tu donnes dans le Cerveau, Prométhée exécutera lui-même les commandes, les unes après les autres, sans te les faire valider une par une, jusqu’à {AUTO_MAX} commandes. Tu peux l’arrêter à tout moment avec « Arrêter ».</p>
+            <p>Les garde-fous durs tiennent : une commande destructrice, interdite ou visant une cible hors du périmètre déclaré n’est jamais lancée automatiquement, elle reste refusée. En revanche, les commandes de lecture et les commandes sensibles, qui écrivent dans tes dossiers autorisés ou contactent le réseau, partent sans confirmation.</p>
           </ConfirmDialog>
         ) : null}
 

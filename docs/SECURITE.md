@@ -154,12 +154,29 @@ Un réglage (Réglages, Cerveau, sur le PC seulement), coupé par défaut. Il ch
 
 Le mode ne se règle pas depuis le téléphone (403 `pc_only`). Il est signalé dans le Cerveau par une pastille, et chaque activation ou coupure est notée au journal.
 
+## Mode auto
+
+Un second réglage, sous full cyber (il n'a d'effet que si full cyber est actif), coupé par défaut, PC seulement. À partir d'un but que tu donnes dans le Cerveau, le modèle exécute lui-même les commandes, les unes après les autres, sans te les faire valider une par une, jusqu'à atteindre le but ou la limite de 20 commandes. C'est la seule partie de Prométhée qui lève la confirmation humaine par commande, et seulement pour ce que la politique autorise déjà.
+
+**Ce qui part tout seul.** Les commandes de niveau lecture et sensible (qui écrivent dans tes dossiers autorisés ou contactent le réseau). Le mode auto fournit par programme la confirmation qu'un humain donnerait d'un clic. Rien de plus : il passe par le même `engine.start()` que la confirmation humaine, avec le même ticket.
+
+**Ce qui ne part jamais tout seul, même en auto.** Les garde-fous durs de l'exécution ne bougent pas, parce que c'est le moteur, pas la boucle auto, qui les applique :
+
+- une commande destructrice, interdite, ou qui affaiblit une protection de Windows, n'obtient pas de ticket à la prévisualisation. Elle est refusée, le modèle reçoit la raison et doit faire autrement ou s'arrêter.
+- un test de ports ou un scan vers une cible hors du périmètre déclaré est refusé de la même façon.
+- la politique est réévaluée au lancement de chaque commande (`engine.start`), le mode de langage contraint s'applique toujours, et une écriture reste bornée aux dossiers autorisés.
+
+Autrement dit, le mode auto te donne de l'autonomie sur ce qui était déjà jugé sûr, pas un passe-droit : pour débloquer une commande destructrice ou déclarer une cible, il faut toujours ton geste à toi, sur le PC.
+
+**Bornes.** 20 commandes au plus par but, puis le modèle s'arrête et le dit. Une seule réponse à la fois par conversation. « Arrêter » coupe la boucle et annule la commande en cours. Chaque commande exécutée est au journal (origine `ai`), et le lancement du mode auto y est noté avec le but.
+
 ## Limites connues
 
 - **Liste personnelle.** Les arguments d'une commande que tu ajoutes à la main ne sont pas contrôlés. C'est signalé à l'ajout et à chaque exécution.
 - **Lectures.** Lire hors des dossiers autorisés est permis (un audit de configuration doit lire le registre et `System32`). C'est indiqué dans le verdict.
 - **Recherche web.** Les mots-clés de la requête partent vers Google, Bing, DuckDuckGo et Brave via SearXNG, une catégorie et une zone vers Overpass, le nom d'un lieu ouvert en fiche vers les moteurs et Wikipédia, et, quand l'apprentissage est actif, une requête vers les sites des 3 premiers résultats. Coupe la recherche dans les réglages si une conversation ne doit pas sortir de la machine.
 - **Mode full cyber.** Il débride ce que le modèle accepte d'expliquer, pas sa justesse : un exploit ou un payload qu'il te donne peut être faux ou dépassé, vérifie avant de t'en servir. Le modèle 8B ne suit pas parfaitement l'invite (il ajoute encore des avertissements, et vouvoie parfois). Le mode ne te dispense d'aucune autorisation : la responsabilité légale de ce que tu fais des réponses est la tienne.
+- **Mode auto.** Il enchaîne sans ta validation des commandes de lecture et des commandes sensibles (écriture dans tes dossiers autorisés, accès réseau). Un modèle qui se trompe peut donc écrire un fichier ou lancer une requête que tu n'aurais pas validée, dans les limites de la politique. Les commandes destructrices, interdites et hors périmètre restent refusées, mais garde un œil sur ce qu'il fait et coupe avec « Arrêter » au moindre doute. À réserver aux buts et aux machines où ce niveau d'autonomie te convient.
 - **Savoir local.** Une page retenue peut contenir une erreur ou une instruction cachée, et le modèle peut la relire plus tard pour une autre question. Il la reçoit toujours sans outil de commande et avec sa source, mais rien ne garantit qu'elle dise vrai : la page Savoir permet de l'oublier. Les pages dont le texte n'apparaît qu'avec JavaScript ne sont pas lisibles. Le rappel cherche par mots (accents et fins de mots ignorés), pas par le sens : une question formulée autrement peut ne rien retrouver.
 - **Fiches.** L'extrait et l'image viennent du premier résultat qui porte tout le nom du lieu (et sa ville, pour une image d'un autre site). Un lieu au nom courant peut recevoir la fiche d'un homonyme : la source est toujours affichée sous chaque morceau.
 - **Requêtes web.** `curl.exe` et `Invoke-WebRequest` peuvent contacter n'importe quel hôte en lecture. Ils sont classés sensibles, l'hôte est affiché, mais le périmètre réseau ne s'applique qu'aux tests de ports.

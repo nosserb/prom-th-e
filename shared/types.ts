@@ -135,6 +135,13 @@ export interface Settings {
    * que ce que le modèle explique, pas les protections d'exécution (liste blanche, confirmation, périmètre réseau).
    */
   fullCyber: boolean
+  /**
+   * Mode auto (effet seulement si fullCyber est actif) : à partir d'un but, le modèle exécute lui-même les commandes que la
+   * politique autorise (lecture et sensible), les unes après les autres, sans validation à chaque fois, jusqu'à atteindre le
+   * but ou la limite de pas. Les garde-fous durs tiennent : une commande destructrice, interdite ou hors périmètre n'est
+   * jamais lancée automatiquement, elle est refusée comme d'habitude.
+   */
+  autoRun: boolean
 }
 
 export type CatalogLevel = 'read' | 'sensitive' | 'destructive' | 'forbidden'
@@ -488,6 +495,8 @@ export interface PlatformStatus {
   search: { enabled: boolean; url: string; available: boolean; latencyMs: number | null; error: string | null }
   /** Mode full cyber actif (Réglages, Cerveau) : le modèle répond sans retenue sur l'offensif. L'interface le signale. */
   fullCyber: boolean
+  /** Mode auto actif (seulement si fullCyber) : le modèle exécute lui-même les commandes autorisées jusqu'au but. */
+  autoRun: boolean
   engine: {
     available: boolean
     version: string | null
@@ -561,7 +570,7 @@ export interface PhoneState {
  * Réglages qui se changent sur le PC seulement : depuis le téléphone, la politique ne peut pas être élargie. Le serveur
  * refuse (403, pc_only) tout changement de ces champs venu du téléphone, l'interface les y montre désactivés.
  */
-export const PC_ONLY_SETTINGS = ['engine.roots', 'engine.constrainedLanguage', 'engine.confirmRead', 'allowlist.custom', 'allowlist.unlocked', 'ollama.baseUrl', 'search.url', 'fullCyber'] as const
+export const PC_ONLY_SETTINGS = ['engine.roots', 'engine.constrainedLanguage', 'engine.confirmRead', 'allowlist.custom', 'allowlist.unlocked', 'ollama.baseUrl', 'search.url', 'fullCyber', 'autoRun'] as const
 export type PcOnlySetting = (typeof PC_ONLY_SETTINGS)[number]
 
 // ------------------------------------------------------------------ Savoir : les pages lues et retenues

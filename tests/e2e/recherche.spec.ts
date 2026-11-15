@@ -29,6 +29,7 @@ const STATUS: PlatformStatus = {
   },
   search: { enabled: true, url: 'http://127.0.0.1:8888', available: true, latencyMs: 9, error: null },
   fullCyber: false,
+  autoRun: false,
   engine: { available: true, version: '5.1.26100.9818', codePage: 850, constrained: true, running: 0, timeoutSec: 120, error: null },
   policy: { read: 131, sensitive: 21, destructive: 40, forbidden: 63, custom: 0, targets: 0 },
   stats: { days: [], executed: 0, refused: 0, failed: 0, audits: 0, aiReplies: 0, speeds: [], findings: { critical: 0, high: 0, medium: 0, low: 0, info: 0 } },

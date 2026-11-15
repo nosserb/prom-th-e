@@ -70,5 +70,6 @@ export function defaultSettings(config: Config): Settings {
     ollama: { baseUrl: config.defaultOllamaUrl, replyTimeoutSec: 180 },
     search: { enabled: config.searchEnabled, url: DEFAULT_SEARXNG_URL, learn: true },
     fullCyber: false,
+    autoRun: false,
   }
 }

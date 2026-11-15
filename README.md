@@ -165,3 +165,5 @@ Les données restent dans `data/` (ignoré par git) : journal, réglages, périm
 Prométhée sert à apprendre, à se défendre et à s'entraîner en CTF, sur des machines et des sites que tu as le droit de tester.
 
 Un réglage **Mode full cyber** (Réglages, Cerveau) débride les réponses du modèle sur l'offensif, pour un usage white hat autorisé. Il change ce que le modèle explique, jamais les protections d'exécution : la liste blanche, la confirmation de chaque commande et le périmètre réseau tiennent. Le détail et la responsabilité qui t'incombe sont dans [docs/SECURITE.md](docs/SECURITE.md#mode-full-cyber).
+
+Sous full cyber, un **mode auto** (coupé par défaut) laisse Prométhée exécuter lui-même les commandes autorisées, à partir d'un but, jusqu'à l'atteindre ou 20 commandes. Il lève la confirmation par commande seulement pour ce que la politique permet déjà : une commande destructrice, interdite ou hors périmètre reste refusée, jamais lancée toute seule. « Arrêter » coupe la boucle. Détail dans [docs/SECURITE.md](docs/SECURITE.md#mode-auto).

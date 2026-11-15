@@ -154,6 +154,7 @@ export class StatusService {
       models,
       search,
       fullCyber: s.fullCyber,
+      autoRun: s.autoRun,
       engine: { available: probe.available, version: probe.version, codePage: probe.codePage, constrained: s.engine.constrainedLanguage, running: engine.running, timeoutSec: s.engine.timeoutSec, error: probe.error },
       policy: { ...levels, custom: s.allowlist.custom.length, targets: targets().length },
       stats: {

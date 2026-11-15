@@ -110,7 +110,7 @@ function NomDuModele({ nom }: { nom: string }) {
  * Le modèle sur une ligne, en tête du fil (UX 4.3) : nom, « chargé » ou « non chargé », ce qu'il sait faire. « Détails » ouvre
  * sa fiche et le choix d'un autre modèle. Un modèle sans outils le dit à toute largeur : il ne proposera aucune commande.
  */
-function LigneDuModele({ modeles, occupe, fullCyber, onChanger }: { modeles: Modeles; occupe: boolean; fullCyber: boolean; onChanger(): void }) {
+function LigneDuModele({ modeles, occupe, fullCyber, auto, onChanger }: { modeles: Modeles; occupe: boolean; fullCyber: boolean; auto: boolean; onChanger(): void }) {
   const [ouvert, setOuvert] = useState(false)
   const fiche = useId()
   const modele = modeles.installed.find((m) => m.name === modeles.selected)
@@ -131,7 +131,7 @@ function LigneDuModele({ modeles, occupe, fullCyber, onChanger }: { modeles: Mod
         </span>
         {fullCyber ? (
           <a className="cerveau-cyber" href="#console-reglages" title="Mode full cyber actif. Réponses offensives sans retenue, pour un usage white hat autorisé. Régler dans les Réglages, Cerveau.">
-            full cyber
+            full cyber{auto ? ' · auto' : ''}
           </a>
         ) : null}
         <Button variant="nu" size="s" className="cerveau-modele-details" aria-expanded={ouvert} aria-controls={fiche} iconEnd={<ChevronDown aria-hidden="true" />} onClick={() => setOuvert((o) => !o)}>
@@ -749,6 +749,7 @@ export default function BrainPage() {
   // La proposition qui attend ta décision : la dernière, elle porte le feu (U3).
   const attente = [...messages].reverse().find((m) => m.proposal?.status === 'pending')?.proposal?.id ?? null
   const modeles = status && status.ollama.available && status.models.installed.length > 0 ? status.models : null
+  const autoActif = (status?.fullCyber ?? false) && (status?.autoRun ?? false)
   // Le modèle doit parler et n'a encore rien envoyé : ni réponse en cours, ni commande qui attend ou qui tourne.
   const enAttente = busy && streamingId === null && !messages.some((m) => m.proposal?.status === 'pending' || m.proposal?.status === 'running')
   const charge = modeles?.loaded.some((m) => m.name === modeles.selected) ?? false
@@ -845,6 +846,7 @@ export default function BrainPage() {
                 modeles={modeles}
                 occupe={busy}
                 fullCyber={status?.fullCyber ?? false}
+                auto={(status?.fullCyber ?? false) && (status?.autoRun ?? false)}
                 onChanger={() => {
                   setChoix(modeles.selected ?? modeles.installed[0]?.name ?? '')
                   setChoixOuvert(true)
@@ -930,7 +932,7 @@ export default function BrainPage() {
                 onKeyDown={onKeyDown}
                 onPaste={onPaste}
                 rows={Math.min(6, Math.max(1, text.split('\n').length))}
-                placeholder={ready ? (aideVisible ? `Ta question. ${AIDE_DU_CHAMP}` : 'Ta question') : status === null ? 'Connexion au modèle…' : 'Le cerveau n’est pas disponible.'}
+                placeholder={ready ? (autoActif ? 'Ton but. Prométhée exécutera les commandes autorisées jusqu’à l’atteindre.' : aideVisible ? `Ta question. ${AIDE_DU_CHAMP}` : 'Ta question') : status === null ? 'Connexion au modèle…' : 'Le cerveau n’est pas disponible.'}
                 disabled={!ready}
                 aria-label="Message pour Prométhée"
                 aria-describedby={ready && !aideVisible ? aideDuChamp : undefined}

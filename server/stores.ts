@@ -48,6 +48,7 @@ export class SettingsStore {
       ollama: { ...this.defaults.ollama, ...saved.ollama },
       search: { ...this.defaults.search, ...saved.search },
       fullCyber: saved.fullCyber ?? this.defaults.fullCyber,
+      autoRun: saved.autoRun ?? this.defaults.autoRun,
     }
   }
 
@@ -66,6 +67,7 @@ export class SettingsStore {
       ollama: { ...base.ollama, ...patch.ollama },
       search: { ...base.search, ...patch.search },
       fullCyber: patch.fullCyber ?? base.fullCyber,
+      autoRun: patch.autoRun ?? base.autoRun,
     }
     if (patch.engine?.roots) {
       next.engine.roots = patch.engine.roots.map((root) => {

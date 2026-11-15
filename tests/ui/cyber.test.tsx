@@ -64,6 +64,34 @@ describe('Réglages : le mode full cyber', () => {
   })
 })
 
+describe('Réglages : le mode auto', () => {
+  it('n’apparaît que sous full cyber, et son activation est confirmée', async () => {
+    const { calls } = fakeApi({ ...reglages, 'GET /api/settings': { ...SETTINGS, fullCyber: true }, 'PUT /api/settings': (call: Call) => ({ ...SETTINGS, fullCyber: true, ...(call.body as { autoRun?: boolean }) }) })
+    window.location.hash = '#console-reglages'
+    render(<App />)
+    const user = userEvent.setup()
+    const partie = await screen.findByRole('region', { name: 'Cerveau' })
+    const bascule = within(partie).getByRole('switch', { name: 'Exécuter les commandes automatiquement (mode auto)' })
+    expect(bascule).not.toBeChecked()
+
+    await user.click(bascule)
+    const dialogue = await screen.findByRole('alertdialog')
+    expect(dialogue).toHaveTextContent('sans te les faire valider une par une')
+    expect(dialogue).toHaveTextContent('destructrice, interdite ou visant une cible hors du périmètre déclaré n’est jamais lancée automatiquement')
+    await user.click(await arme(within(dialogue).getByRole('button', { name: 'Activer' })))
+    await waitFor(() => expect(bascule).toBeChecked())
+    expect(calls.filter((c) => c.method === 'PUT').map((c) => c.body)).toEqual([{ autoRun: true }])
+  })
+
+  it('full cyber coupé : pas d’interrupteur de mode auto', async () => {
+    fakeApi({ ...reglages, 'GET /api/settings': { ...SETTINGS, fullCyber: false } })
+    window.location.hash = '#console-reglages'
+    render(<App />)
+    const partie = await screen.findByRole('region', { name: 'Cerveau' })
+    expect(within(partie).queryByRole('switch', { name: 'Exécuter les commandes automatiquement (mode auto)' })).toBeNull()
+  })
+})
+
 describe('Cerveau : la pastille du mode full cyber', () => {
   const cerveau = { 'GET /api/brain/conversations': { conversations: [] }, 'GET /api/tui/sessions': { sessions: [] } }
 
@@ -73,6 +101,13 @@ describe('Cerveau : la pastille du mode full cyber', () => {
     render(<App />)
     const pastille = await screen.findByRole('link', { name: 'full cyber' })
     expect(pastille).toHaveAttribute('href', '#console-reglages')
+  })
+
+  it('dit « auto » quand le mode auto est aussi actif', async () => {
+    fakeApi({ ...cerveau, 'GET /api/status': { ...STATUS, fullCyber: true, autoRun: true } })
+    window.location.hash = '#console-ia'
+    render(<App />)
+    expect(await screen.findByRole('link', { name: 'full cyber · auto' })).toBeInTheDocument()
   })
 
   it('absente quand le mode est coupé', async () => {
