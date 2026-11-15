@@ -98,8 +98,9 @@ test('terminal : une écriture exige la confirmation renforcée, puis écrit vra
   const name = 'essai.txt'
   await page.goto('/#console-terminal')
   await runInTerminal(page, `cd "${folder}"`)
-  // La note dans l'écran : l'en-tête porte aussi « Dossier courant : », caché à l'œil, pour le lecteur d'écran.
-  await expect(page.getByRole('log', { name: 'Écran du terminal' }).getByText(/^Dossier courant : /)).toBeVisible()
+  // La note dans l'écran : l'en-tête porte aussi « Dossier courant : », caché à l'œil, pour le lecteur d'écran. \s accepte
+  // l'insécable devant les deux-points (D1).
+  await expect(page.getByRole('log', { name: 'Écran du terminal' }).getByText(/^Dossier courant\s:\s/)).toBeVisible()
   await runInTerminal(page, `Set-Content -Path ${name} -Value 'ok'; Get-Content ${name}`)
   const dialog = page.getByRole('alertdialog', { name: 'Exécuter cette commande ?' })
   await expect(dialog).toContainText('Sensible')

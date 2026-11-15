@@ -70,14 +70,14 @@ describe('routage et mise en forme', () => {
   })
 
   it('met en forme durées, tailles, dates relatives et typographie française', () => {
-    expect(duration(420)).toBe('420 ms')
-    expect(duration(2469)).toBe('2,5 s')
-    expect(duration(125_000)).toBe('2 min 5 s')
-    expect(bytes(5_027_785_798)).toBe('4,7 Go')
+    expect(duration(420)).toBe('420\u00a0ms')
+    expect(duration(2469)).toBe('2,5\u00a0s')
+    expect(duration(125_000)).toBe('2\u00a0min 5\u00a0s')
+    expect(bytes(5_027_785_798)).toBe('4,7\u00a0Go')
     expect(plural(1, 'port', 'ports')).toBe('1 port')
     expect(plural(3, 'port', 'ports')).toBe('3 ports')
-    expect(ago('2026-11-12T10:00:00Z', Date.parse('2026-11-12T10:03:00Z'))).toBe('il y a 3 min')
-    expect(fr('Attention : 8 192 tokens « ici » ?')).toBe('Attention : 8 192 tokens « ici » ?')
+    expect(ago('2026-11-12T10:00:00Z', Date.parse('2026-11-12T10:03:00Z'))).toBe('il y a 3\u00a0min')
+    expect(fr('Attention : 8 192 tokens « ici » ?')).toBe('Attention : 8 192 tokens « ici » ?')
   })
 })
 

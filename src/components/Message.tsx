@@ -9,7 +9,7 @@ import { RefreshCw } from 'lucide-react'
 import { useState, type ComponentPropsWithoutRef, type ReactNode } from 'react'
 import type { CatalogLevel } from '@shared/types.ts'
 import { TON_DE_L_ISSUE, TON_DU_NIVEAU, type IssueKind } from '@/lib/tons.ts'
-import { cx } from '@/lib/format.ts'
+import { cx, frTexte } from '@/lib/format.ts'
 import { Flame } from './brand.tsx'
 import { Button, ButtonLink } from './Button.tsx'
 import { MarqueIssue, NIVEAUX } from './Status.tsx'
@@ -99,7 +99,7 @@ export type ActionDuVide = { label: string; icon?: ReactNode } & ({ href: string
 export function Empty({ children, action }: { children: ReactNode; action?: ActionDuVide }) {
   return (
     <div className="etat-vide">
-      <p>{children}</p>
+      <p>{frTexte(children)}</p>
       {action ? (
         action.href !== undefined ? (
           <ButtonLink href={action.href} icon={action.icon}>

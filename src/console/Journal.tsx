@@ -21,6 +21,7 @@ import { Issue, Level } from '@/components/Status.tsx'
 import { Segmented } from '@/components/Tabs.tsx'
 import { PageHead } from '@/components/Text.tsx'
 import { duration, fr, num, plural } from '@/lib/format.ts'
+import { detailDuJournal, titreDuJournal } from '@/lib/litteraux.ts'
 import { pxParRem, SEUIL_HAUTEUR_REM } from '@/lib/seuils.ts'
 import { issueDuJournal } from '@/lib/tons.ts'
 import { api, apiText, errorMessage, saveText } from '@/services/api.ts'
@@ -227,7 +228,7 @@ function Detail({ entry, id }: { entry: JournalEntry; id: string }) {
   const commande = texte(d.command)
   const sortie = texte(d.tail)
   const refus = issueDuJournal(entry)?.kind === 'refusee'
-  const phrase = entry.kind === 'security' ? null : texte(entry.detail)
+  const phrase = entry.kind === 'security' ? null : detailDuJournal(entry)
   return (
     <div className="journal-fiche" id={id}>
       {refus ? (
@@ -237,7 +238,7 @@ function Detail({ entry, id }: { entry: JournalEntry; id: string }) {
           className="journal-refus"
           action={lienQuiLeve(lieuDuRefusAuJournal(entry), 'journal-lien')}
         >
-          {phrase ?? entry.title}
+          {phrase ?? titreDuJournal(entry)}
         </Message>
       ) : phrase ? (
         <p className="journal-phrase">{phrase}</p>
@@ -277,7 +278,7 @@ const Ligne = memo(function Ligne({ entry, ouverte, onBascule }: LigneProps) {
         </td>
         <td role="cell" className="journal-operation">
           <button type="button" id={`journal-op-${entry.id}`} className="journal-ouvrir" aria-expanded={ouverte} aria-controls={ouverte ? detail : undefined} onClick={() => onBascule(entry.id)}>
-            {commande === entry.title ? <Ps code={entry.title} /> : entry.title}
+            {commande === entry.title ? <Ps code={entry.title} /> : titreDuJournal(entry)}
           </button>
           {entry.data?.origin === 'tui' ? <span className="journal-tui">TUI</span> : null}
         </td>

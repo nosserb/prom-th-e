@@ -102,7 +102,7 @@ function Trajet() {
       <div className="trajet-tete">
         <Segmented label="Trajet d’une commande" value={trajet} onChange={choisir} options={TRAJETS} className="trajet-choix" />
         <p className="trajet-legende" aria-live={geste ? 'polite' : 'off'}>
-          {image.legende}
+          {fr(image.legende)}
         </p>
       </div>
       <ol ref={liste} id={`${id}-etapes`} className="trajet-etapes" data-plie={!large && !detail ? '' : undefined}>

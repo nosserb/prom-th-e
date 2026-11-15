@@ -167,7 +167,7 @@ function Releve({ phase, statut }: { phase: ConnectionPhase; statut: PlatformSta
           <LigneDuReleve rubrique="Moteur" issue={moteur[0]}>
             {moteur[1]}
           </LigneDuReleve>
-          <LigneDuReleve rubrique="Politique" className="hero-releve-politique">{lu ? `Refus par défaut : ${num(lu.policy.read + lu.policy.sensitive)} commandes autorisées, ${num(lu.policy.destructive)} destructrices` : vide}</LigneDuReleve>
+          <LigneDuReleve rubrique="Politique" className="hero-releve-politique">{lu ? `Refus par défaut : ${num(lu.policy.read + lu.policy.sensitive)}\u00a0commandes autorisées, ${num(lu.policy.destructive)}\u00a0destructrices` : vide}</LigneDuReleve>
         </Register>
         {phase === 'offline' || phase === 'statique' ? (
           <div className="hero-releve-phrase">
@@ -210,7 +210,7 @@ export function Hero({ statut }: { statut: PlatformStatus | null }) {
         <div className="hero-corps">
           <div className="hero-principal">
             <h1 id={titre} className="t-affiche hero-titre">
-              Une IA de cybersécurité qui tourne sur ton PC, et qui ne modifie rien sans toi.
+              Une IA de cybersécurité qui tourne sur ton PC et ne modifie rien sans toi.
             </h1>
             <p className="t-chapeau hero-phrase">
               {fr('Prométhée lance des commandes PowerShell, lit et modifie tes fichiers, et audite les systèmes que tu as le droit de tester. Le modèle tourne en local avec Ollama. Avant qu’une commande change quoi que ce soit, tu la vois en entier et tu réponds oui ou non.')}
@@ -245,7 +245,7 @@ export function Hero({ statut }: { statut: PlatformStatus | null }) {
             <span>{fr('8 192 tokens')}</span>
           </Cell>
           <Cell label="Vitesse">
-            <span>≈ 60 tokens/s sur une RTX 5060 Laptop</span>
+            <span>≈{'\u00a0'}60{'\u00a0'}tokens/s sur une RTX 5060 Laptop</span>
           </Cell>
           <Cell label="Deux interfaces">
             <span>Console web locale, et TUI dans le terminal</span>

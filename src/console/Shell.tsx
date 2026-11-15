@@ -212,7 +212,7 @@ function HorsLigne() {
         </h1>
         <p className="ossature-ecran-texte">La console ne simule rien. Sans le serveur local de Prométhée, elle ne peut ni exécuter une commande, ni interroger le modèle, ni lancer un audit.</p>
         <div className="ossature-ecran-pas">
-          <p>Dans le dossier du projet :</p>
+          <p>Dans le dossier du projet{'\u00a0'}:</p>
           <Ps as="bloc" code="npm start" />
           <p>puis ouvre l’adresse affichée, ou recharge cette page.</p>
         </div>

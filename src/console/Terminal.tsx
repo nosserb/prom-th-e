@@ -87,7 +87,7 @@ const TOUCHES: readonly { touches: readonly string[]; lien: string; role: string
   { touches: ['Échap'], lien: '', role: 'annuler la commande en cours' },
 ]
 
-const AUTRE_SAISIE = 'Toute autre saisie est une commande PowerShell. Elle est analysée, puis classée dans l’un de ces niveaux :'
+const AUTRE_SAISIE = 'Toute autre saisie est une commande PowerShell. Elle est analysée, puis classée dans l’un de ces niveaux\u00a0:'
 const JAMAIS = ['Invoke-Expression', 'cmd', 'powershell'] as const
 
 const HELP = [
@@ -122,7 +122,7 @@ function useSecondes(depuis: number | null): number | null {
   return depuis === null ? null : Math.max(0, Math.floor((maintenant - depuis) / 1000))
 }
 
-const secondes = (s: number): string => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`)
+const secondes = (s: number): string => (s < 60 ? `${s}\u00a0s` : `${Math.floor(s / 60)}\u00a0min ${s % 60}\u00a0s`)
 
 /**
  * Un bloc de l'écran : l'invite et la commande, puis ce qui arrive (sortie, refus, erreur), puis la ligne d'état. La ligne
@@ -186,7 +186,7 @@ function BlocCommande({ entry, onCancel }: { entry: CommandEntry; onCancel(): vo
           <Issue kind={fin.kind} mot={fin.mot} />
           <span>{duration(end.durationMs)}</span>
           {niveau ? <Level level={niveau} /> : null}
-          {end.truncated ? <span>sortie coupée à 1 Mo</span> : null}
+          {end.truncated ? <span>sortie coupée à 1{'\u00a0'}Mo</span> : null}
           {entry.output.length === 0 && !end.cancelled ? <span>aucune sortie</span> : null}
         </p>
       ) : null}
@@ -311,7 +311,7 @@ function Panneau({ onglet, onOnglet, onChoisir, past, journalCharge, autorisees,
               </dl>
             </div>
             <p className="phrase-note">
-              Jamais exécutés :{' '}
+              Jamais exécutés{'\u00a0'}:{' '}
               {JAMAIS.map((nom) => (
                 <span key={nom}>
                   <Ps code={nom} />,{' '}
@@ -324,7 +324,7 @@ function Panneau({ onglet, onOnglet, onChoisir, past, journalCharge, autorisees,
       </div>
       <p className="phrase-note terminal-politique">
         Refus par défaut
-        {autorisees !== null && verrouillees !== null ? ` : ${num(autorisees)} commandes autorisées, ${num(verrouillees)} destructrices` : ''}.{' '}
+        {autorisees !== null && verrouillees !== null ? ` : ${num(autorisees)}\u00a0commandes autorisées, ${num(verrouillees)}\u00a0destructrices` : ''}.{' '}
         <a className="terminal-lien" href={href({ page: 'settings', partie: 'liste-blanche' })}>
           Voir la liste blanche
         </a>
@@ -524,7 +524,7 @@ export default function TerminalPage() {
         try {
           const next = await api<{ cwd: string }>('POST', '/api/engine/cwd', { from: cwd, to: target })
           setCwd(next.cwd)
-          note(`Dossier courant : ${next.cwd}`)
+          note(`Dossier courant\u00a0: ${next.cwd}`)
         } catch (err) {
           report(err)
           note(errorMessage(err), 'erreur')

@@ -9,6 +9,7 @@
  */
 import { isInaccessible, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fr } from '@/lib/format.ts'
 import { CASE_SENSIBLE, CommandConfirm, PHRASE_DU_NIVEAU, type PreviewAConfirmer } from '@/components/CommandConfirm.tsx'
 
 const echappe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -111,7 +112,7 @@ describe('confirmation qui écrit six chemins : la description les lit tous, une
       it(`commande ${cas}, liste ${etat}`, () => {
         if (etat === 'repliée') replier()
         render(<CommandConfirm preview={apercu} origine="modele" onConfirm={rien} onCancel={rien} />)
-        const fenetre = screen.getByRole('alertdialog', { name: 'Exécuter cette commande ?' })
+        const fenetre = screen.getByRole('alertdialog', { name: fr('Exécuter cette commande ?') })
         // L'état de la liste : une région nommée et focalisable quand elle est repliée, rien de tel dépliée.
         if (etat === 'repliée') expect(screen.getByRole('region', { name: REGION })).toHaveAttribute('tabindex', '0')
         else expect(screen.queryByRole('region', { name: REGION })).toBeNull()
@@ -154,7 +155,7 @@ describe('confirmation : le nombre de chemins dès deux, « Contacte » sans che
     const commande = deux.map((c) => `Get-Date | Out-File ${c}`).join('; ')
     const apercu: PreviewAConfirmer = { ...ECRIT, command: commande, verdict: { ...ECRIT.verdict, writes: deux, commands: ECRIT.verdict.commands.slice(0, 4) } }
     render(<CommandConfirm preview={apercu} origine="modele" onConfirm={rien} onCancel={rien} />)
-    const fenetre = screen.getByRole('alertdialog', { name: 'Exécuter cette commande ?' })
+    const fenetre = screen.getByRole('alertdialog', { name: fr('Exécuter cette commande ?') })
     expect(fenetre).toHaveAccessibleDescription(
       new RegExp(`^${echappe(commande)}\\s*Sensible\\s*${echappe(PHRASE_DU_NIVEAU.sensitive)}\\s*Écrit dans 2 chemins\\s*${deux.map(echappe).join('\\s*')}$`),
     )
@@ -173,7 +174,7 @@ describe('confirmation : le nombre de chemins dès deux, « Contacte » sans che
       verdict: { ...ECRIT.verdict, writes: [], network: hotes, commands: [{ ...C, name: 'Test-NetConnection', level: 'sensitive' }] },
     }
     render(<CommandConfirm preview={apercu} origine="toi" onConfirm={rien} onCancel={rien} />)
-    const fenetre = screen.getByRole('alertdialog', { name: 'Exécuter cette commande ?' })
+    const fenetre = screen.getByRole('alertdialog', { name: fr('Exécuter cette commande ?') })
     expect(fenetre).toHaveAccessibleDescription(
       new RegExp(`^${echappe(CONTACTE)}\\s*Sensible\\s*${echappe(PHRASE_DU_NIVEAU.sensitive)}\\s*Contacte\\s*${echappe(hotes.join(', '))}$`),
     )

@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest'
 import type { AuditSummary, ModuleInfo } from '@shared/types.ts'
 import App from '@/App.tsx'
 import { apresSuppression } from '@/console/auditUtils.ts'
-import { dateTime } from '@/lib/format.ts'
+import { dateTime, fr } from '@/lib/format.ts'
 import { fakeApi } from './fakeApi.ts'
 
 const PORTS: ModuleInfo = {
@@ -55,7 +55,7 @@ async function dialogue(historique: AuditSummary[], cible: AuditSummary): Promis
   render(<App />)
   const user = userEvent.setup()
   await user.click(await screen.findByRole('button', { name: `Supprimer le passage « Ports autorisés » du ${dateTime(cible.startedAt)}` }))
-  const fenetre = await screen.findByRole('alertdialog', { name: 'Supprimer ce passage ?' })
+  const fenetre = await screen.findByRole('alertdialog', { name: fr('Supprimer ce passage ?') })
   const texte = fenetre.textContent ?? ''
   await user.click(within(fenetre).getByRole('button', { name: 'Annuler' }))
   expect(api.calls.some((c) => c.method === 'DELETE')).toBe(false)

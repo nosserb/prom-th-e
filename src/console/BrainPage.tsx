@@ -28,7 +28,7 @@ import { ConfirmDialog, Modal, Volet } from '@/components/Overlay.tsx'
 import { DataList, Fact } from '@/components/Register.tsx'
 import { Issue, Level } from '@/components/Status.tsx'
 import { Label } from '@/components/Text.tsx'
-import { ago, bytes, duration, num, plural } from '@/lib/format.ts'
+import { ago, bytes, duration, fr, num, plural } from '@/lib/format.ts'
 import { Markdown } from '@/lib/markdown.tsx'
 import { PAS_CONTENEUR_REM, pxParRem, SEUILS_FENETRE_REM, useAuMoins } from '@/lib/seuils.ts'
 import { ARRETEE_PAR_TOI, issueDeLaFin, issueDeLaProposition, niveauDuRisque } from '@/lib/tons.ts'
@@ -284,10 +284,10 @@ function Proposition({ proposal, live, enTete, occupe, frais, onRelire, onEcarte
       {sortie ? <Output className="cerveau-sortie">{sortie}</Output> : null}
       {status !== 'refused' ? (
         <p className="cerveau-prop-etat">
-          <Issue kind={issue.kind} mot={issue.mot} detail={status === 'running' && ecoule !== null && ecoule >= 1 ? `${ecoule} s` : undefined} />
+          <Issue kind={issue.kind} mot={issue.mot} detail={status === 'running' && ecoule !== null && ecoule >= 1 ? `${ecoule}\u00a0s` : undefined} />
           {result && !(result.cancelled && result.durationMs === 0) ? <span>{duration(result.durationMs)}</span> : null}
           {status !== 'pending' && niveau ? <Level level={niveau} /> : null}
-          {result?.truncated ? <span>sortie coupée à 1 Mo</span> : null}
+          {result?.truncated ? <span>sortie coupée à 1{'\u00a0'}Mo</span> : null}
           {result && !result.cancelled && !result.output ? <span>aucune sortie</span> : null}
         </p>
       ) : null}
@@ -363,7 +363,7 @@ const Tour = memo(function Tour({ message, enFlux, flamme, live, enTete, occupe,
         {message.proposal ? <Proposition proposal={message.proposal} live={live} enTete={enTete} occupe={occupe} frais={frais} onRelire={onRelire} onEcarter={onEcarter} /> : null}
         {message.unverified && message.unverified.length > 0 ? (
           <Message issue="a-toi" word="À vérifier">
-            Ces valeurs n’apparaissent dans aucune sortie de commande, le modèle a pu les inventer : <span className="cerveau-litteral">{message.unverified.join(', ')}</span>
+            Ces valeurs n’apparaissent dans aucune sortie de commande, le modèle a pu les inventer{'\u00a0'}: <span className="cerveau-litteral">{message.unverified.join(', ')}</span>
           </Message>
         ) : null}
         {message.error ? (
@@ -747,7 +747,7 @@ export default function BrainPage() {
         ) : null}
         {noModel ? (
           <Message issue="a-toi" word="Aucun modèle">
-            Installe un modèle dans Ollama, par exemple avec <Ps code="ollama pull qwen3.5:4b" />, ou crée « promethee » à partir de son Modelfile.
+            Installe un modèle dans Ollama, par exemple avec <Ps code="ollama pull qwen3.5:4b" />, ou crée «{'\u00a0'}promethee{'\u00a0'}» à partir de son Modelfile.
           </Message>
         ) : null}
 
@@ -790,14 +790,14 @@ export default function BrainPage() {
               {messages.length === 0 && !loadError ? (
                 <div className="cerveau-accueil">
                   <p className="cerveau-accueil-phrase">
-                    Pose une question à Prométhée. Sur ta machine, il peut proposer une commande : tu la relis, puis tu l’exécutes ou tu l’écartes. Une question de cours reçoit une réponse directe.
+                    Pose une question à Prométhée. Sur ta machine, il peut proposer une commande{'\u00a0'}: tu la relis, puis tu l’exécutes ou tu l’écartes. Une question de cours reçoit une réponse directe.
                   </p>
                   {ready ? (
                     <ul className="cerveau-suggestions" aria-label="Exemples de questions">
                       {SUGGESTIONS.map((s) => (
                         <li key={s}>
                           <button type="button" className="cerveau-suggestion" onClick={() => remplir(s)}>
-                            {s}
+                            {fr(s)}
                           </button>
                         </li>
                       ))}
@@ -930,6 +930,7 @@ export default function BrainPage() {
         <Modal
           open={sessionOuverte}
           title={session.title}
+          litteraux={[session.title]}
           subtitle={`Session de la TUI, ${session.model}${session.updated ? `, ${ago(session.updated)}` : ''}`}
           onClose={() => setSessionOuverte(false)}
           footer={<Button onClick={() => setSessionOuverte(false)}>Fermer</Button>}

@@ -7,6 +7,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect, useState, type ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fr } from '@/lib/format.ts'
 import { Ps } from '@/components/Code.tsx'
 import { Meander } from '@/components/brand.tsx'
 import { Button } from '@/components/Button.tsx'
@@ -83,7 +84,7 @@ describe('calques en portail', () => {
       const ouvrir = screen.getByRole('button', { name: 'Ouvrir' })
       await user.click(ouvrir)
 
-      const dialog = screen.getByRole('dialog', { name: 'Supprimer l’audit ?' })
+      const dialog = screen.getByRole('dialog', { name: fr('Supprimer l’audit ?') })
       expect(dialog.closest('#calques')).not.toBeNull()
       expect(container.contains(dialog)).toBe(false)
       expect(container).toHaveAttribute('inert')
@@ -543,7 +544,7 @@ describe('ConfirmDialog', () => {
         </p>
       </ConfirmDialog>,
     )
-    const execution = screen.getByRole('alertdialog', { name: 'Exécuter cette commande ?' })
+    const execution = screen.getByRole('alertdialog', { name: fr('Exécuter cette commande ?') })
     expect(execution).toHaveAccessibleDescription(/^Get-Date\s*Lecture\s*Lecture seule : la commande ne modifie rien\.$/)
     // Rien avant la commande : pas de sous-titre, et les boutons ne font pas partie de la description.
     expect(execution.querySelector('.calque-sous-titre')).toBeNull()
@@ -554,7 +555,7 @@ describe('ConfirmDialog', () => {
         <p>Le rapport du 12 novembre quitte la liste des rapports. Ses constats restent dans le journal.</p>
       </ConfirmDialog>,
     )
-    expect(screen.getByRole('alertdialog', { name: 'Supprimer ce rapport ?' })).toHaveAccessibleDescription(
+    expect(screen.getByRole('alertdialog', { name: fr('Supprimer ce rapport ?') })).toHaveAccessibleDescription(
       'Le rapport du 12 novembre quitte la liste des rapports. Ses constats restent dans le journal.',
     )
   })
@@ -596,7 +597,7 @@ describe('ConfirmDialog', () => {
       </ConfirmDialog>
     )
     const { rerender } = render(dialogue(true))
-    const fenetre = screen.getByRole('alertdialog', { name: 'Supprimer ce rapport ?' })
+    const fenetre = screen.getByRole('alertdialog', { name: fr('Supprimer ce rapport ?') })
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(within(fenetre).queryByRole('button', { name: 'Fermer' })).toBeNull()
     expect(within(fenetre).getByRole('button', { name: 'Supprimer' })).toHaveAttribute('aria-busy', 'true')
@@ -663,7 +664,7 @@ describe('CommandConfirm', () => {
 
   it('alertdialog sans croix ni sous-titre. Lu à l’ouverture : la question, la commande, la ligne du niveau, puis ce qu’elle écrit et ce qu’elle contacte (UX C3, B-decisions 20)', () => {
     let vue = render(<CommandConfirm preview={LECTURE} origine="toi" onConfirm={rien} onCancel={rien} />)
-    let fenetre = screen.getByRole('alertdialog', { name: 'Exécuter cette commande ?' })
+    let fenetre = screen.getByRole('alertdialog', { name: fr('Exécuter cette commande ?') })
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(within(fenetre).queryByRole('button', { name: 'Fermer' })).toBeNull()
     expect(fenetre.querySelector('.calque-sous-titre')).toBeNull()
@@ -673,14 +674,14 @@ describe('CommandConfirm', () => {
     vue.unmount()
 
     vue = render(<CommandConfirm preview={SENSIBLE} origine="modele" explication="Pour garder l’état des trois profils." onConfirm={rien} onCancel={rien} />)
-    fenetre = screen.getByRole('alertdialog', { name: 'Exécuter cette commande ?' })
+    fenetre = screen.getByRole('alertdialog', { name: fr('Exécuter cette commande ?') })
     // Puis les faits (« Écrit dans », « Contacte ») : ce que la commande touche s'entend avant la case (recette de P3, 1.6).
     expect(fenetre).toHaveAccessibleDescription(
       new RegExp(`^${echappe(ECRITURE)}\\s*Sensible\\s*${echappe(PHRASE_DU_NIVEAU.sensitive)}\\s*Écrit dans\\s*${echappe(String.raw`C:\Users\toi\Documents\pare-feu.csv`)}$`),
     )
     // La case n'est pas dans la description : son libellé et son aide sont lus une fois, quand elle prend le focus.
     const accord = screen.getByRole('checkbox', { name: CASE_SENSIBLE })
-    expect(accord).toHaveAccessibleDescription(AIDE_CASE)
+    expect(accord).toHaveAccessibleDescription(fr(AIDE_CASE))
     // L'ordre (B-decisions 15 bis) : la commande, le niveau, la note du modèle, « Écrit dans », la case, l'explication, les boutons.
     const ordre = [
       fenetre.querySelector('pre[data-commande]'),
@@ -705,7 +706,7 @@ describe('CommandConfirm', () => {
     const note = { code: 'custom', severity: 'info' as const, message: 'mon-outil vient de ta liste blanche personnelle : ses arguments ne sont pas contrôlés.' }
     const perso = apercu('mon-outil --tout', 'read', { reasons: [note] })
     render(<CommandConfirm preview={perso} origine="toi" onConfirm={rien} onCancel={rien} />)
-    const fenetre = screen.getByRole('alertdialog', { name: 'Exécuter cette commande ?' })
+    const fenetre = screen.getByRole('alertdialog', { name: fr('Exécuter cette commande ?') })
     expect(fenetre).toHaveAccessibleDescription(new RegExp(`^mon-outil --tout\\s*Lecture\\s*${echappe(PHRASE_LECTURE_PERSONNELLE)}$`))
     expect(within(fenetre).queryByText(PHRASE_DU_NIVEAU.read)).toBeNull()
     // Seule, la phrase dit ce que disait la note : elle ne paraît pas deux fois.
@@ -1589,7 +1590,7 @@ describe('notifications', () => {
 
     // Une fenêtre par-dessus prend la ligne. Fermée, elle la rend à celle de dessous.
     await user.click(screen.getByRole('button', { name: 'Confirmer par-dessus' }))
-    expect(lignesDeCompte()).toEqual(['panneau « Exécuter cette commande ? », en tête : 3 erreurs en attente'])
+    expect(lignesDeCompte()).toEqual([`panneau « ${fr('Exécuter cette commande ?')} », en tête : 3 erreurs en attente`])
     await user.keyboard('{Escape}')
     expect(lignesDeCompte()).toEqual(['panneau « Déclarer une cible », en tête : 3 erreurs en attente'])
 

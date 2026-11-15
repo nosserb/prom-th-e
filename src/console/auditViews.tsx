@@ -17,6 +17,7 @@ import { Band } from '@/components/Register.tsx'
 import { Issue, MarqueIssue, SeverityGauge } from '@/components/Status.tsx'
 import { Table, type Colonne } from '@/components/Table.tsx'
 import { ago, dateTime, duration, fr } from '@/lib/format.ts'
+import { frCadre } from '@/lib/litteraux.ts'
 import { useFenetreBasse } from '@/lib/seuils.ts'
 import { api, apiText, errorMessage, saveText } from '@/services/api.ts'
 import { useLoad, useToast } from '@/services/stores.tsx'
@@ -63,7 +64,7 @@ export function Cible({ target, className, enPhrase = false }: { target: string;
  */
 export function Verifications({ checks }: { checks: readonly AuditCheck[] }) {
   const colonnes: Colonne<{ c: AuditCheck; i: number }>[] = [
-    { key: 'libelle', label: 'Vérification', render: ({ c }) => c.label },
+    { key: 'libelle', label: 'Vérification', render: ({ c }) => fr(c.label) },
     {
       key: 'etat',
       label: 'État',
@@ -87,10 +88,10 @@ export function Constat({ finding, context }: { finding: Finding; context?: Reac
         <SeverityGauge severity={finding.severity} />
         {context ? <span className="audit-constat-origine">{context}</span> : null}
       </p>
-      <h3 className="t-interface audit-constat-titre">{finding.title}</h3>
+      <h3 className="t-interface audit-constat-titre">{frCadre(finding.title)}</h3>
       <p className="audit-constat-detail">{fr(finding.detail)}</p>
       {finding.evidence ? (
-        <Output label={`Preuve : ${finding.title}`} className="audit-constat-preuve">
+        <Output label={`Preuve\u00a0: ${frCadre(finding.title)}`} className="audit-constat-preuve">
           {finding.evidence}
         </Output>
       ) : null}
@@ -318,7 +319,7 @@ export function Perimetre({ titreId }: { titreId: string }) {
           </li>
         ))}
       </ul>
-      {scope.data && cibles.length === 0 ? <p className="phrase-note audits-perimetre-note">Aucune cible extérieure : les audits ne peuvent viser que cette machine.</p> : null}
+      {scope.data && cibles.length === 0 ? <p className="phrase-note audits-perimetre-note">Aucune cible extérieure{'\u00a0'}: les audits ne peuvent viser que cette machine.</p> : null}
       {ajout ? (
         <DeclarerUneCible
           onClose={() => setAjout(false)}

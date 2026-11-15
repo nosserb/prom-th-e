@@ -9,6 +9,7 @@ import { aConfirmer, CommandConfirm, detailUtile, notesDuVerdict, phraseDuNiveau
 import { Message } from '@/components/Message.tsx'
 import { DataList, Fact } from '@/components/Register.tsx'
 import { Level } from '@/components/Status.tsx'
+import { frRaison } from '@/lib/litteraux.ts'
 import { niveauDuRisque } from '@/lib/tons.ts'
 import { href, type Route } from '@/lib/router.ts'
 import '@/styles/console/commande.css'
@@ -96,7 +97,7 @@ export function VerdictDetails({ verdict, cwd }: { verdict: Verdict; cwd?: strin
       </p>
       {avis.map((r) => (
         <p key={r.code + r.message} className="commande-avis">
-          {r.message}
+          {frRaison(r)}
         </p>
       ))}
       {verdict.writes.length > 0 || verdict.network.length > 0 || cwd || detail ? (
@@ -133,7 +134,7 @@ export function VerdictDetails({ verdict, cwd }: { verdict: Verdict; cwd?: strin
       ) : null}
       {notes.map((r) => (
         <p key={r.code + r.message} className="phrase-note">
-          {r.message}
+          {frRaison(r)}
         </p>
       ))}
     </div>

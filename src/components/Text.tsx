@@ -2,7 +2,7 @@
  * Textes communs (B-plan 1.4) : rubrique en capitales, ordinal grec, en-tête de page, liste repliable.
  */
 import { Children, cloneElement, isValidElement, useId, useState, type ElementType, type ReactElement, type ReactNode } from 'react'
-import { cx } from '@/lib/format.ts'
+import { cx, frTexte } from '@/lib/format.ts'
 
 /** Rubrique : en-tête de colonne ou de cellule. Le seul texte en capitales de l'interface (ARB T7), par la classe .t-etiquette. */
 export function Label({ children, as: Tag = 'span', className }: { children: ReactNode; as?: ElementType; className?: string }) {
@@ -29,7 +29,7 @@ export function PageHead({ title, children, actions }: { title: string; children
         <h1 className="t-titre-2" tabIndex={-1}>
           {title}
         </h1>
-        {children ? <p className="tete-page-phrase">{children}</p> : null}
+        {children ? <p className="tete-page-phrase">{frTexte(children)}</p> : null}
       </div>
       {actions ? <div className="tete-page-actions">{actions}</div> : null}
     </header>

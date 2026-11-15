@@ -6,7 +6,7 @@
  */
 import { ChevronDown, Search } from 'lucide-react'
 import { cloneElement, isValidElement, useId, type ComponentPropsWithRef, type ReactElement, type ReactNode } from 'react'
-import { cx } from '@/lib/format.ts'
+import { cx, frTexte } from '@/lib/format.ts'
 import { MarqueIssue } from './Status.tsx'
 
 interface EnfantDeChamp {
@@ -44,7 +44,7 @@ export function Field({ label, help, error, optional = false, hideLabel = false,
       {enfant}
       {help ? (
         <p id={aide ?? undefined} className="champ-aide">
-          {help}
+          {frTexte(help)}
         </p>
       ) : null}
       {error ? (
@@ -126,7 +126,7 @@ export function Checkbox({ label, description, checked, onChange, className, ...
         <span id={nom}>{label}</span>
         {description ? (
           <span id={desc} className="case-description">
-            {description}
+            {frTexte(description)}
           </span>
         ) : null}
       </span>
@@ -147,7 +147,7 @@ export function Switch({ label, description, checked, onChange, className, ...re
         <span id={nom}>{label}</span>
         {description ? (
           <span id={desc} className="case-description">
-            {description}
+            {frTexte(description)}
           </span>
         ) : null}
       </span>

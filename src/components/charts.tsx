@@ -107,12 +107,12 @@ export function ActivityChart({ days }: { days: readonly DayStat[] }) {
             <span className="graphique-bulle-jour">{dayLabel(focused.date)}</span>
             <span className="graphique-bulle-ligne">
               <span className="graphique-pastille" data-serie="1" />
-              Exécutées : {num(focused.executed + focused.failed)}
+              Exécutées{'\u00a0'}: {num(focused.executed + focused.failed)}
               {focused.failed > 0 ? `, dont ${num(focused.failed)} en échec` : ''}
             </span>
             <span className="graphique-bulle-ligne">
               <span className="graphique-pastille" data-serie="2" />
-              Refusées : {num(focused.refused)}
+              Refusées{'\u00a0'}: {num(focused.refused)}
             </span>
           </div>
         ) : null}

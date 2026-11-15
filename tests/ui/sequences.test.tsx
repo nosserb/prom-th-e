@@ -260,15 +260,15 @@ function delta(c: HTMLElement): string {
   return refusees.length > 0 ? `${vu} (${refusees.join(', ')} refusée)` : vu
 }
 
-const LECTURE = 'Lecture : les 8 étapes.'
-const REFUS = 'Refusée à l’étape 5 : ni validation ni exécution.'
+const LECTURE = 'Lecture\u00a0: les 8 étapes.'
+const REFUS = 'Refusée à l’étape 5\u00a0: ni validation ni exécution.'
 /** 01 à 04, deux pas chacune, puis 05 « Politique » tenue quatre pas : le début commun aux deux trajets. */
 const JUSQUA_LA_POLITIQUE = [...fois(2, '01'), ...fois(2, '02'), ...fois(2, '03'), ...fois(2, '04'), ...fois(4, '05')]
 
 describe('δ, le trajet d’une commande', () => {
   it('lecture : l’étape 1 et aucune minuterie avant l’entrée, puis chaque étape à son pas, les deux barrières tenues, puis la légende de fin', () => {
     const { container } = render(<Fonctionnement />)
-    expect(container.querySelector('.trajet-legende')?.textContent).toBe('Étape 1 sur 8 : Interpréteur.')
+    expect(container.querySelector('.trajet-legende')?.textContent).toBe('Étape 1 sur 8\u00a0: Interpréteur.')
     avancer(10 * PAS_FEU)
     expect(vi.getTimerCount()).toBe(0)
     voir(0.6)

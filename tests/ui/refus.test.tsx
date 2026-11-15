@@ -12,6 +12,7 @@ import { Message } from '@/components/Message.tsx'
 import { Issue } from '@/components/Status.tsx'
 import { LIEN_QUI_LEVE, lieuQuiLeve, raisonDuRefus, Refus, VerdictDetails, type LieuQuiLeve } from '@/console/command.tsx'
 import { lieuDuRefusAuJournal } from '@/console/Journal.tsx'
+import { titreDuJournal } from '@/lib/litteraux.ts'
 import { href } from '@/lib/router.ts'
 import { TON_DE_L_ISSUE, type IssueKind } from '@/lib/tons.ts'
 import { fakeApi, verdict } from './fakeApi.ts'
@@ -320,8 +321,8 @@ describe('le journal applique la même règle à ce qu’il garde : les codes, s
     const user = userEvent.setup()
     for (const [e, lieu] of ENTREES) {
       if (e.kind !== 'refusal') continue
-      await user.click(await screen.findByRole('button', { name: e.title }))
-      const detail = document.getElementById(screen.getByRole('button', { name: e.title }).getAttribute('aria-controls') ?? '') as HTMLElement
+      await user.click(await screen.findByRole('button', { name: titreDuJournal(e) }))
+      const detail = document.getElementById(screen.getByRole('button', { name: titreDuJournal(e) }).getAttribute('aria-controls') ?? '') as HTMLElement
       const message = detail.querySelector('.message[data-issue="refusee"]') as HTMLElement
       expect(message, e.id).not.toBeNull()
       const liens = within(message).queryAllByRole('link')
@@ -334,7 +335,7 @@ describe('le journal applique la même règle à ce qu’il garde : les codes, s
         const raison = within(message).getByText(e.detail ?? e.title)
         expect(raison.compareDocumentPosition(liens[0] as Node) & Node.DOCUMENT_POSITION_FOLLOWING, e.id).toBeTruthy()
       }
-      await user.click(screen.getByRole('button', { name: e.title }))
+      await user.click(screen.getByRole('button', { name: titreDuJournal(e) }))
     }
   })
 })

@@ -229,7 +229,7 @@ export default function AuditModulePage({ module }: { module: ModuleId }) {
                 </p>
               ) : null}
               {info.input === 'none' ? (
-                <p className="phrase-note">Ce module n’a rien à remplir : il lit la configuration de cette machine. Sans les droits administrateur, certaines vérifications sont marquées « Non vérifié ».</p>
+                <p className="phrase-note">Ce module n’a rien à remplir{'\u00a0'}: il lit la configuration de cette machine. Sans les droits administrateur, certaines vérifications sont marquées «{'\u00a0'}Non vérifié{'\u00a0'}».</p>
               ) : null}
               {progress ? (
                 <div className="audit-progression">
@@ -338,13 +338,13 @@ export default function AuditModulePage({ module }: { module: ModuleId }) {
             onCancel={() => setConfirming(false)}
           >
             <p className="audit-objet">
-              Cible : <Cible target={cible} />
+              Cible{'\u00a0'}: <Cible target={cible} />
             </p>
             <p>{fr(info.perimeter)}</p>
             {info.commands ? (
               <div className="audit-commandes">
                 <p id={ids.commandes} className="audit-commandes-titre">
-                  Le module exécute {plural(info.commands.length, 'commande', 'commandes')}, dans cet ordre :
+                  Le module exécute {plural(info.commands.length, 'commande', 'commandes')}, dans cet ordre{'\u00a0'}:
                 </p>
                 <div className="audit-commandes-defile" data-bloc={listeEnBloc ? '' : undefined} {...(listeEnBloc ? { role: 'region', tabIndex: 0, 'aria-labelledby': ids.commandes } : {})}>
                   <ol className="audit-commandes-liste" aria-labelledby={ids.commandes}>
@@ -357,7 +357,7 @@ export default function AuditModulePage({ module }: { module: ModuleId }) {
                 </div>
               </div>
             ) : null}
-            {reseau ? <p>Le serveur refuse toute cible hors de ton périmètre autorisé.</p> : <p>Lecture seule : rien n’est modifié sur ta machine.</p>}
+            {reseau ? <p>Le serveur refuse toute cible hors de ton périmètre autorisé.</p> : <p>Lecture seule{'\u00a0'}: rien n’est modifié sur ta machine.</p>}
           </ConfirmDialog>
         ) : null}
         {suppression ? (

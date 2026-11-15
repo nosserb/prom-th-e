@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { AuditSummary, ModuleInfo } from '@shared/types.ts'
+import { fr } from '@/lib/format.ts'
 import App from '@/App.tsx'
 import { PHRASE_DU_NIVEAU } from '@/components/CommandConfirm.tsx'
 import { ConfirmCommand } from '@/console/command.tsx'
@@ -94,7 +95,7 @@ describe('terminal', () => {
     const { user, input } = await start()
     await user.type(input, 'Get-Date{Enter}')
 
-    const dialog = await screen.findByRole('alertdialog', { name: 'Exécuter cette commande ?' })
+    const dialog = await screen.findByRole('alertdialog', { name: fr('Exécuter cette commande ?') })
     expect(api.calls.some((c) => c.path === '/api/engine/run')).toBe(false)
     expect(within(dialog).getByText(PHRASE_DU_NIVEAU.read)).toBeInTheDocument()
     await user.click(await armed(within(dialog).getByRole('button', { name: 'Exécuter' })))
@@ -125,7 +126,7 @@ describe('terminal', () => {
     open('#console-terminal')
     const { user, input } = await start()
     await user.type(input, 'Set-Content a.txt x{Enter}')
-    const dialog = await screen.findByRole('alertdialog', { name: 'Exécuter cette commande ?' })
+    const dialog = await screen.findByRole('alertdialog', { name: fr('Exécuter cette commande ?') })
     expect(within(dialog).getByText('Sensible')).toBeInTheDocument()
     const execute = within(dialog).getByRole('button', { name: 'Exécuter' })
     expect(execute).toBeDisabled()
@@ -200,7 +201,7 @@ describe('armement de la confirmation', () => {
     seen.stop()
 
     expect(api.calls.some((c) => c.path === '/api/engine/run')).toBe(false)
-    expect(screen.getByRole('alertdialog', { name: 'Exécuter cette commande ?' })).toBeInTheDocument()
+    expect(screen.getByRole('alertdialog', { name: fr('Exécuter cette commande ?') })).toBeInTheDocument()
     // La répétition a bien atteint le bouton, pendant l'entrée puis une fois armé.
     expect(seen.hits.some((h) => h.repeat && !h.armed)).toBe(true)
     expect(seen.hits.some((h) => h.repeat && h.armed)).toBe(true)
@@ -260,7 +261,7 @@ describe('armement de la confirmation', () => {
     seen.stop()
 
     expect(api.calls.some((c) => c.path === '/api/audits/run')).toBe(false)
-    expect(screen.getByRole('alertdialog', { name: 'Lancer « Configuration de la machine » ?' })).toBeInTheDocument()
+    expect(screen.getByRole('alertdialog', { name: fr('Lancer « Configuration de la machine » ?') })).toBeInTheDocument()
     expect(seen.hits.some((h) => h.repeat && h.armed)).toBe(true)
   })
 })
@@ -312,7 +313,7 @@ describe('audits', () => {
     const api = fakeApi({ 'GET /api/audits/modules': { modules: [module] }, 'GET /api/audits/history': { runs: [] }, 'GET /api/scope': { targets: [] } })
     open('#console-audit-config')
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Lancer le module Configuration de la machine' }))
-    const dialog = await screen.findByRole('alertdialog', { name: 'Lancer « Configuration de la machine » ?' })
+    const dialog = await screen.findByRole('alertdialog', { name: fr('Lancer « Configuration de la machine » ?') })
     const liste = within(dialog).getByRole('list', { name: /exécute 2 commandes, dans cet ordre/ })
     // Chaque commande, lue d'un seul tenant (Ps, .ps-lu).
     expect(within(liste).getAllByRole('listitem').map((li) => li.querySelector('.ps-lu')?.textContent)).toEqual(module.commands)
@@ -326,7 +327,7 @@ describe('audits', () => {
     const user = userEvent.setup()
     await user.type(await screen.findByLabelText('Cible', { exact: true }), 'example.org')
     await user.click(screen.getByRole('button', { name: 'Lancer le module Ports autorisés' }))
-    const dialog = await screen.findByRole('alertdialog', { name: 'Lancer « Ports autorisés » ?' })
+    const dialog = await screen.findByRole('alertdialog', { name: fr('Lancer « Ports autorisés » ?') })
     // Module réseau : le focus va sur « Annuler » (U7). On lance au clic, une fois le bouton armé.
     expect(within(dialog).getByRole('button', { name: 'Annuler' })).toHaveFocus()
     await user.click(await armed(within(dialog).getByRole('button', { name: 'Lancer' })))
@@ -348,7 +349,7 @@ describe('audits', () => {
     open('#console-rapports')
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: /^Supprimer le passage (« Configuration de la machine » )?du / }))
-    const dialog = await screen.findByRole('alertdialog', { name: 'Supprimer ce passage ?' })
+    const dialog = await screen.findByRole('alertdialog', { name: fr('Supprimer ce passage ?') })
     expect(dialog).toHaveTextContent('Le journal garde la ligne de ce passage')
     expect(within(dialog).getByRole('button', { name: 'Annuler' })).toHaveFocus()
     expect(api.calls.some((c) => c.method === 'DELETE')).toBe(false)

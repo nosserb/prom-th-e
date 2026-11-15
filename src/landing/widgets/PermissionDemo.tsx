@@ -226,15 +226,15 @@ export function PermissionDemo({ onKind }: { onKind?: (kind: PermKind) => void }
             {'\n\n  '}
             <b data-ton={danger ? 'alerte' : 'ok'}>{danger ? '▲ sensible' : '● lecture'}</b>
             <span data-ton="dim"> · politique stricte</span>
-            {danger ? <span data-ton="dim">{'\n    écrit : C:\\Users\\toi\\Desktop\\notes.txt'}</span> : null}
+            {danger ? <span data-ton="dim">{'\n    écrit\u00a0: C:\\Users\\toi\\Desktop\\notes.txt'}</span> : null}
             {danger ? (
               <>
                 {'\n\n  '}
-                <b data-ton="danger">⚠ Cette commande peut modifier ou supprimer des choses sur ta machine : lis-la bien.</b>
+                <b data-ton="danger">⚠ Cette commande peut modifier ou supprimer des choses sur ta machine{'\u00a0'}: lis-la bien.</b>
               </>
             ) : null}
             <p className="tui-demande-question">
-              <b>Veux-tu exécuter cette commande ?</b>
+              <b>Veux-tu exécuter cette commande{'\u00a0'}?</b>
             </p>
             {options.map(([value, label], i) => (
               <div

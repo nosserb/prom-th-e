@@ -22,6 +22,8 @@ import {
 import { createPortal } from 'react-dom'
 import { useToastList, type Toast, type ToastTone } from '@/services/stores.tsx'
 import { useFenetreBasse } from '@/lib/seuils.ts'
+import { fr } from '@/lib/format.ts'
+import { frProse } from '@/lib/litteraux.ts'
 import type { IssueKind } from '@/lib/tons.ts'
 import { Meander } from './brand.tsx'
 import { Button, IconButton } from './Button.tsx'
@@ -289,6 +291,8 @@ export type TailleCalque = 's' | 'm' | 'l' | 'xl'
 
 export interface ModalProps {
   title: string
+  /** Ce que le titre cite tel quel (une cible, un nom de session) : `fr` n'y touche pas. */
+  litteraux?: readonly string[]
   subtitle?: ReactNode
   onClose(): void
   children: ReactNode
@@ -310,12 +314,12 @@ export interface ModalProps {
 }
 
 /** Fenêtre modale : portail dans `#calques`, page inerte dessous, focus piégé, Échap, focus rendu. Feuille basse en étroit. */
-export function Modal({ title, subtitle, onClose, children, footer, placement = 'centre', size = 'm', lintel = false, initialFocus, describedBy, open = true, question = false, alerte = false }: ModalProps) {
+export function Modal({ title, litteraux, subtitle, onClose, children, footer, placement = 'centre', size = 'm', lintel = false, initialFocus, describedBy, open = true, question = false, alerte = false }: ModalProps) {
   const { mounted, etat, onAnimationEnd } = usePresence(open)
   if (!mounted) return null
   return (
     <ModalOuverte
-      {...{ title, subtitle, onClose, footer, placement, size, lintel, initialFocus, describedBy, question, alerte }}
+      {...{ title, litteraux, subtitle, onClose, footer, placement, size, lintel, initialFocus, describedBy, question, alerte }}
       actif={open}
       etat={etat}
       onAnimationEnd={onAnimationEnd}
@@ -331,7 +335,7 @@ interface ModalOuverteProps extends Omit<ModalProps, 'open'> {
   onAnimationEnd(e: ReactAnimationEvent<HTMLElement>): void
 }
 
-function ModalOuverte({ title, subtitle, onClose, children, footer, placement, size, lintel, initialFocus, describedBy, question, alerte, actif, etat, onAnimationEnd }: ModalOuverteProps) {
+function ModalOuverte({ title, litteraux, subtitle, onClose, children, footer, placement, size, lintel, initialFocus, describedBy, question, alerte, actif, etat, onAnimationEnd }: ModalOuverteProps) {
   const voile = useRef<HTMLDivElement>(null)
   const panneau = useRef<HTMLDivElement>(null)
   useCalque({ racine: voile, panneau, actif, onEchap: onClose, focus: () => initialFocus?.current })
@@ -358,7 +362,7 @@ function ModalOuverte({ title, subtitle, onClose, children, footer, placement, s
       onAnimationEnd={onAnimationEnd}
       onMouseDown={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); onClose() }}
     >
-      <PanneauCalque ref={panneau} modal compte={compte} {...{ title, subtitle, onClose, footer, size, lintel, describedBy, question, alerte }}>
+      <PanneauCalque ref={panneau} modal compte={compte} {...{ title, litteraux, subtitle, onClose, footer, size, lintel, describedBy, question, alerte }}>
         {children}
       </PanneauCalque>
     </div>,
@@ -366,7 +370,7 @@ function ModalOuverte({ title, subtitle, onClose, children, footer, placement, s
   )
 }
 
-interface PanneauCalqueProps extends Pick<ModalProps, 'title' | 'subtitle' | 'onClose' | 'children' | 'footer' | 'size' | 'lintel' | 'describedBy' | 'question' | 'alerte'> {
+interface PanneauCalqueProps extends Pick<ModalProps, 'title' | 'litteraux' | 'subtitle' | 'onClose' | 'children' | 'footer' | 'size' | 'lintel' | 'describedBy' | 'question' | 'alerte'> {
   ref?: Ref<HTMLDivElement>
   /** Dans un calque ouvert : `role="dialog"` (`alertdialog` pour une confirmation) et `aria-modal`. Sans lui, le panneau est une illustration dans la page (atelier). */
   modal?: boolean
@@ -375,7 +379,7 @@ interface PanneauCalqueProps extends Pick<ModalProps, 'title' | 'subtitle' | 'on
 }
 
 /** Le panneau d'une fenêtre : linteau, tête, corps, pied. Modal l'enveloppe du voile et du portail. L'atelier le montre seul. */
-export function PanneauCalque({ ref, title, subtitle, onClose, children, footer, size = 'm', lintel = false, describedBy, question = false, alerte = false, modal = false, compte = false }: PanneauCalqueProps) {
+export function PanneauCalque({ ref, title, litteraux, subtitle, onClose, children, footer, size = 'm', lintel = false, describedBy, question = false, alerte = false, modal = false, compte = false }: PanneauCalqueProps) {
   const titleId = useId()
   const subtitleId = useId()
   const decrit = [subtitle ? subtitleId : null, describedBy].filter(Boolean).join(' ') || undefined
@@ -395,7 +399,7 @@ export function PanneauCalque({ ref, title, subtitle, onClose, children, footer,
       <div className="calque-tete">
         <div className="calque-titres">
           <h2 id={titleId} className={question ? 't-interface calque-question' : 'calque-titre t-titre-3'}>
-            {title}
+            {frProse(title, litteraux)}
           </h2>
           {subtitle ? (
             <p id={subtitleId} className="calque-sous-titre">
@@ -570,7 +574,7 @@ export function Volet({ side, title, open, onClose, children, hideTitle = false,
       <div ref={panneau} className="volet" data-cote={side} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <div className="volet-tete" data-cache={hideTitle ? '' : undefined}>
           <h2 id={titleId} className={hideTitle ? 't-titre-3 sr' : 't-titre-3'}>
-            {title}
+            {fr(title)}
           </h2>
           <IconButton className="volet-fermer" label={closeLabel} icon={<X />} onClick={onClose} data-fermer="" />
         </div>
@@ -898,7 +902,7 @@ export function Notification({
     <div className="notification" data-notification={toast.id} data-etat={etat} data-degagee={degagee ? '' : undefined} inert={!open} onAnimationEnd={onAnimationEnd}>
       <MarqueIssue kind={ISSUE_NOTIFICATION[toast.tone]} />
       <p className="notification-texte">
-        <span className="notification-mot">{toast.title}</span>
+        <span className="notification-mot">{fr(toast.title)}</span>
         {toast.body && !erreur ? (
           <>
             {' '}

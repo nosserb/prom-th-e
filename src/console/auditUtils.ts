@@ -64,7 +64,7 @@ const etEntre = (mots: readonly string[]): string => (mots.length < 2 ? (mots[0]
  */
 export function champsManquants(champs: readonly { key: string; label: string }[]): string {
   const connus = champs.filter((c) => CHAMP_EN_PHRASE[c.key]).map((c) => CHAMP_EN_PHRASE[c.key]!)
-  const autres = champs.filter((c) => !CHAMP_EN_PHRASE[c.key]).map((c) => `« ${c.label} »`)
+  const autres = champs.filter((c) => !CHAMP_EN_PHRASE[c.key]).map((c) => `«\u00a0${c.label}\u00a0»`)
   const remplis = autres.length === 0 ? '' : `${autres.length > 1 ? 'les champs' : 'le champ'} ${etEntre(autres)}`
   if (connus.length && remplis) return `Indique ${etEntre(connus)} et remplis ${remplis} pour lancer le module.`
   if (connus.length) return `Indique ${etEntre(connus)} pour lancer le module.`

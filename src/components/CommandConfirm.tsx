@@ -25,6 +25,7 @@
 import { Play } from 'lucide-react'
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
 import type { Preview, RiskLevel, Verdict } from '@shared/types.ts'
+import { frRaison } from '@/lib/litteraux.ts'
 import { niveauDuRisque } from '@/lib/tons.ts'
 import { Ps } from './Code.tsx'
 import { Checkbox } from './Field.tsx'
@@ -331,7 +332,7 @@ function Corps({ preview, origine, explication, acquitte, onAcquitte, idCommande
           <p className="confirmation-phrase">{phraseDuNiveau(verdict)}</p>
           {avis.map((r) => (
             <p key={r.code + r.message} className="confirmation-phrase">
-              {r.message}
+              {frRaison(r)}
             </p>
           ))}
         </div>
@@ -399,7 +400,7 @@ function Corps({ preview, origine, explication, acquitte, onAcquitte, idCommande
       ) : null}
       {notes.map((r) => (
         <p key={r.code + r.message} className="phrase-note">
-          {r.message}
+          {frRaison(r)}
         </p>
       ))}
     </div>

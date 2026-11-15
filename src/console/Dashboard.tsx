@@ -25,6 +25,7 @@ import { Issue, MarqueIssue, SeverityGauge } from '@/components/Status.tsx'
 import { Table, type Colonne } from '@/components/Table.tsx'
 import { PageHead } from '@/components/Text.tsx'
 import { ago, bytes, fr, num, plural } from '@/lib/format.ts'
+import { detailDuJournal, frCadre, titreDuJournal } from '@/lib/litteraux.ts'
 import { ECOUTE_EXPOSEE, ECOUTE_LOCALE, enLocal } from '@/lib/reseau.ts'
 import { href } from '@/lib/router.ts'
 import { EXPOSEE, issueDuJournal, type IssueKind } from '@/lib/tons.ts'
@@ -171,10 +172,10 @@ function Faits({ s, latence }: { s: PlatformStatus; latence: number | null }) {
           <h3 className="t-interface tdb-faits-rubrique">Connexions</h3>
           <DataList layout="pile">
             <Fact label="Interface ↔ serveur" literal={latence !== null}>
-              {latence === null ? 'mesure en cours' : `${latence} ms`}
+              {latence === null ? 'mesure en cours' : `${latence}\u00a0ms`}
             </Fact>
             <Fact label="Serveur ↔ Ollama" literal={s.ollama.available}>
-              {s.ollama.available ? `${s.ollama.latencyMs} ms` : 'coupée'}
+              {s.ollama.available ? `${s.ollama.latencyMs}\u00a0ms` : 'coupée'}
             </Fact>
             <Fact label="Serveur ↔ PowerShell">{s.engine.available ? 'opérationnelle' : 'coupée'}</Fact>
             <Fact label="TUI prmt">
@@ -242,7 +243,7 @@ function aTraiter(s: PlatformStatus): Ligne[] {
 
 
   for (const a of s.alerts) {
-    if (a.source === 'audit') lignes.push({ cle: a.id, marque: <SeverityGauge severity={a.severity} />, objet: a.title, detail: a.detail, action: RAPPORTS })
+    if (a.source === 'audit') lignes.push({ cle: a.id, marque: <SeverityGauge severity={a.severity} />, objet: frCadre(a.title), detail: a.detail, action: RAPPORTS })
   }
   for (const g of ['medium', 'low'] as const) {
     const n = s.stats.findings[g]
@@ -262,7 +263,7 @@ function aTraiter(s: PlatformStatus): Ligne[] {
   }
 
   for (const a of s.alerts) {
-    if (a.source === 'guard') lignes.push({ cle: a.id, marque: <Issue kind="refusee" />, objet: a.title, detail: a.detail, action: JOURNAL })
+    if (a.source === 'guard') lignes.push({ cle: a.id, marque: <Issue kind="refusee" />, objet: fr(a.title), detail: frCadre(a.detail), action: JOURNAL })
   }
   const refus = s.alerts.filter((a) => a.source === 'policy').length
   if (refus > 0) {
@@ -405,12 +406,12 @@ const TYPE: Record<JournalKind, string> = { command: 'Commande', refusal: 'Refus
 /** Titre de l'opération (une commande en mono, colorée comme au journal), la marque TUI, le type sous 44 rem, puis le détail. */
 function Operation({ entree }: { entree: JournalEntry }) {
   const commande = typeof entree.data?.command === 'string' ? entree.data.command : null
-  const detail = entree.kind === 'security' ? undefined : entree.detail?.split('\n')[0]
+  const detail = entree.kind === 'security' ? undefined : detailDuJournal(entree)?.split('\n')[0]
   const refus = issueDuJournal(entree)?.kind === 'refusee'
   return (
     <span className="tdb-operation">
       <span className="tdb-operation-titre">
-        {commande === entree.title ? <Ps code={entree.title} /> : entree.title}
+        {commande === entree.title ? <Ps code={entree.title} /> : titreDuJournal(entree)}
         {entree.data?.origin === 'tui' ? <span className="tdb-operation-tui">TUI</span> : null}
       </span>
       <span className="tdb-operation-type">{TYPE[entree.kind]}</span>

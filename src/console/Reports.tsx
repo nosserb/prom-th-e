@@ -164,7 +164,7 @@ export default function ReportsPage() {
         </Band>
 
         {vu ? (
-          <Modal title={`${titreDe(vu.module)} sur ${cibleEnPhrase(vu.target)}`} subtitle={dateTime(vu.startedAt)} size="xl" onClose={() => setVu(null)}>
+          <Modal title={`${titreDe(vu.module)} sur ${cibleEnPhrase(vu.target)}`} litteraux={[cibleEnPhrase(vu.target)]} subtitle={dateTime(vu.startedAt)} size="xl" onClose={() => setVu(null)}>
             <ResultatDAudit run={vu} />
           </Modal>
         ) : null}
