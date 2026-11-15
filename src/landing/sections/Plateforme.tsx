@@ -11,15 +11,15 @@ import { section } from './Nav.tsx'
 
 const ESPACES: readonly { nom: string; texte: string; lien: string; action: string }[] = [
   { nom: 'Tableau de bord', texte: 'L’état d’Ollama, le modèle chargé, le moteur PowerShell, les dernières opérations et les alertes. Tout est mesuré sur la machine.', lien: '#console', action: 'Voir l’état' },
-  { nom: 'Terminal', texte: 'PowerShell sous liste blanche. Chaque commande est analysée par le parseur de PowerShell, classée lecture, sensible ou refusée, puis exécutée après ton accord, avec la sortie en direct.', lien: '#console-terminal', action: 'Taper une commande' },
+  { nom: 'Terminal', texte: 'PowerShell sous liste blanche. Chaque commande est analysée par le parseur de PowerShell et classée lecture, sensible ou refusée. Ce qui n’est pas refusé s’exécute après ton accord, avec la sortie en direct.', lien: '#console-terminal', action: 'Taper une commande' },
   { nom: 'Cerveau', texte: 'Une conversation avec le modèle local. Quand il veut agir, il propose une commande que tu relis avant de l’exécuter.', lien: '#console-ia', action: 'Poser une question' },
-  { nom: 'Audits', texte: 'Huit modules : surface d’attaque, ports, en-têtes HTTP, TLS, application web, fichiers exposés, configuration Windows, fichiers locaux. Uniquement sur des cibles que tu as déclarées.', lien: '#console-audits', action: 'Choisir un module' },
+  { nom: 'Audits', texte: 'Huit modules : surface d’attaque, ports autorisés, en-têtes HTTP, TLS, sécurité web, mauvaises configurations, configuration de la machine, analyse de fichiers. Sur cette machine ou une cible que tu as déclarée.', lien: '#console-audits', action: 'Choisir un module' },
 ]
 
 const GARANTIES: readonly [string, string][] = [
-  ['Refus par défaut.', 'Une commande passe seulement si chaque élément est dans la liste blanche : commandes, appels de méthode, chemins écrits.'],
+  ['Refus par défaut.', 'Une commande passe seulement si chaque élément est autorisé : commandes, appels de méthode, chemins écrits, cibles réseau.'],
   ['Rien n’est simulé.', 'Sans serveur local, la console affiche qu’elle est déconnectée. Elle n’invente ni sortie ni statistique.'],
-  ['Tout est tracé.', 'Commandes exécutées ou refusées, audits, cibles déclarées : chaque action est écrite dans un journal en ajout seul.'],
+  ['Un journal en ajout seul.', 'Les commandes exécutées ou refusées, les audits, les cibles déclarées ou retirées et les changements de réglages y sont écrits.'],
 ]
 
 export function Plateforme() {
@@ -33,7 +33,7 @@ export function Plateforme() {
       title="La console web locale"
       lead={
         <>
-          Depuis la version 2, Prométhée a une console dans le navigateur. Elle tourne sur ta machine et n’écoute que sur <span className="t-donnee">127.0.0.1</span>. Comme dans la TUI, le modèle propose, tu valides.
+          Depuis la version 2, Prométhée a une console dans le navigateur. Elle tourne sur ta machine et, par défaut, n’écoute que sur <span className="t-donnee">127.0.0.1</span>. Comme dans la TUI, le modèle propose, tu valides.
         </>
       }
     >

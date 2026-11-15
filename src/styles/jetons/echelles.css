@@ -55,6 +55,9 @@
      px avant le premier rendu et à chaque changement de densité, pour que la cellule tombe sur des pixels d'écran entiers
      (CD, décision 9). */
   --cellule: 2px;
+  /* Demi-cellule : 1 px ici. lib/pixels.ts la pose au plus proche en pixels d'écran entiers, 1 au moins, 1,2 px CSS au plus. Pour
+     un dessin à une cellule par pixel (la flamme de l'onglet de la démo TUI). */
+  --demi-cellule: 1px;
   /* Flamme : 18 cellules, 36 px partout hors du logo, indicateur de chargement compris (B-decisions 12, point 2). */
   --flamme: calc(var(--cellule) * 18);
 

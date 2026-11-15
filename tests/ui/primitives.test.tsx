@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Ps } from '@/components/Code.tsx'
 import { Meander } from '@/components/brand.tsx'
 import { Button } from '@/components/Button.tsx'
-import { AIDE_CASE, aConfirmer, CommandConfirm, PHRASE_DU_NIVEAU, type PreviewAConfirmer } from '@/components/CommandConfirm.tsx'
+import { AIDE_CASE, aConfirmer, CommandConfirm, notesDuVerdict, PHRASE_DU_NIVEAU, PHRASE_LECTURE_PERSONNELLE, phraseDuNiveau, type PreviewAConfirmer } from '@/components/CommandConfirm.tsx'
 import { Checkbox, Field, Input, Range, Switch } from '@/components/Field.tsx'
 import { Empty, Skeleton } from '@/components/Message.tsx'
 import { ConfirmDialog, DUREE_NOTIFICATION_MS, Modal, SECOURS_SORTIE_MS, texteDuCompte, Toasts, Volet, usePresence } from '@/components/Overlay.tsx'
@@ -691,6 +691,25 @@ describe('CommandConfirm', () => {
     }
     expect(within(fenetre).getByText(String.raw`C:\Users\toi\Documents\pare-feu.csv`)).toBeInTheDocument()
     vue.unmount()
+  })
+
+  it('une lecture de ta liste personnelle ne dit pas « Elle lit sans rien modifier. » : la phrase dit qu’elle n’est pas contrôlée (relecture D §4.1)', () => {
+    const note = { code: 'custom', severity: 'info' as const, message: 'mon-outil vient de ta liste blanche personnelle : ses arguments ne sont pas contrôlés.' }
+    const perso = apercu('mon-outil --tout', 'read', { reasons: [note] })
+    render(<CommandConfirm preview={perso} origine="toi" onConfirm={rien} onCancel={rien} />)
+    const fenetre = screen.getByRole('alertdialog', { name: 'Exécuter cette commande ?' })
+    expect(fenetre).toHaveAccessibleDescription(new RegExp(`^mon-outil --tout\\s*Lecture\\s*${echappe(PHRASE_LECTURE_PERSONNELLE)}$`))
+    expect(within(fenetre).queryByText(PHRASE_DU_NIVEAU.read)).toBeNull()
+    // Seule, la phrase dit ce que disait la note : elle ne paraît pas deux fois.
+    expect(within(fenetre).queryByText(note.message)).toBeNull()
+    // Dans une chaîne, la phrase le dit sans nommer la commande, et la note reste : c'est elle qui la nomme.
+    const chaine = { ...perso.verdict, commands: [...perso.verdict.commands, { ...perso.verdict.commands[0]!, name: 'Get-Date' }] }
+    expect(phraseDuNiveau(chaine)).toBe('Elle contient une commande que tu as classée en lecture.')
+    expect(notesDuVerdict(chaine)).toEqual([note])
+    // Classée sensible, la phrase du niveau reste vraie, et la note aussi.
+    const sensible = { ...perso.verdict, level: 'sensitive' as const }
+    expect(phraseDuNiveau(sensible)).toBe(PHRASE_DU_NIVEAU.sensitive)
+    expect(notesDuVerdict(sensible)).toEqual([note])
   })
 
   it('commande sensible : « Exécuter » éteint tant que la case est vide, l’accord part avec la case, elle repart vide à la réouverture', () => {

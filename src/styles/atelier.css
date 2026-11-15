@@ -265,10 +265,14 @@
    * Sous 37,5 rem (RESP R11) : une ligne par état, son nom à gauche, l'échantillon à droite, et la variante au-dessus du
    * groupe. Plus de défilement de côté. Les en-têtes de colonne restent lus (hors de la vue), la case garde son rôle :
    * elle passe sur toute la largeur et aligne ses deux parties sur la grille (subgrid).
+   * La colonne des noms prend au plus 40 % de la grille, et jamais moins que son mot le plus long : au doigt, « survol (aucun
+   * sur cet appareil) » passe sur deux lignes au lieu de pousser les boutons hors de l'écran à 320 (recette du Responsive,
+   * phase D, RD-1). Quand 40 % suffisent (sans la phrase du doigt, à toute largeur), la colonne garde la largeur de son nom le
+   * plus long, comme avant.
    */
   @media (width < 37.5rem) {
     .atelier-grille {
-      grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+      grid-template-columns: fit-content(40%) minmax(0, 1fr);
       gap: var(--esp-2) var(--esp-4);
       overflow-x: visible;
     }

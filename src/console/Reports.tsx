@@ -157,7 +157,7 @@ export default function ReportsPage() {
         >
           {history.error ? <ErrorBlock message={history.error} onRetry={history.reload} /> : null}
           {history.data && passages.length === 0 ? (
-            <Empty>Chaque audit lancé est gardé ici avec ses résultats, et s’exporte en Markdown.</Empty>
+            <Empty>Chaque passage reste ici avec ses résultats jusqu’à ce que tu le supprimes. Il s’exporte en Markdown.</Empty>
           ) : passages.length > 0 ? (
             <Historique caption="Historique des audits" runs={passages} titreDuModule={titreDe} onVoir={(r) => void voir(r.id)} onSupprimer={setSuppression} />
           ) : null}

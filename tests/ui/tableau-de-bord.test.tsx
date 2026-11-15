@@ -34,9 +34,9 @@ const AVEC_DONNEES: PlatformStatus = {
   alerts: [
     { id: 'f1', at: '2026-11-12T10:00:00.000Z', severity: 'critical', title: 'Pare-feu désactivé', detail: 'Cette machine · Profil public', source: 'audit' },
     { id: 'f2', at: '2026-11-12T10:00:00.000Z', severity: 'high', title: 'SMBv1 activé', detail: 'Cette machine · Protocole ancien', source: 'audit' },
-    { id: 'g', at: '2026-11-12T10:00:00.000Z', severity: 'medium', title: '2 requêtes rejetées par la garde de l’API', detail: 'Dernier motif : origine refusée.', source: 'guard' },
+    { id: 'g', at: '2026-11-12T10:00:00.000Z', severity: 'medium', title: '2 requêtes refusées par la garde de l’API', detail: 'Dernier motif : origine refusée.', source: 'guard' },
     // Le titre du serveur (server/status.ts) : la page regroupe ces refus sur une ligne, avec ses propres mots.
-    ...[1, 2, 3, 4, 5].map((n) => ({ id: `r${n}`, at: '2026-11-12T10:00:00.000Z', severity: 'low' as const, title: 'Commande bloquée par la politique', detail: 'Remove-Item', source: 'policy' as const })),
+    ...[1, 2, 3, 4, 5].map((n) => ({ id: `r${n}`, at: '2026-11-12T10:00:00.000Z', severity: 'low' as const, title: 'Commande refusée par la politique', detail: 'Remove-Item', source: 'policy' as const })),
   ],
   audits: [
     { module: 'tls', title: 'TLS / SSL', last: { id: 'x', module: 'tls', target: '127.0.0.1', startedAt: '2026-11-12T09:00:00.000Z', durationMs: 1200, status: 'error', counts: { critical: 0, high: 0, medium: 0, low: 0, info: 0 } } },
@@ -83,7 +83,7 @@ describe('tableau de bord : textes et marques', () => {
     fakeApi({ 'GET /api/status': { ...STATUS, server: { ...STATUS.server, listen: '0.0.0.0:4317' } } })
     open('#console')
     const connexions = await screen.findByRole('group', { name: 'Connexions' })
-    expect(within(connexions).getByText('Ouverte au réseau')).toBeInTheDocument()
+    expect(within(connexions).getByText('Ouvertes au réseau')).toBeInTheDocument()
     expect(connexions.querySelector('[data-issue="a-toi"]')).not.toBeNull()
     const premiere = document.querySelector('.tdb-ligne') as HTMLElement
     expect(within(premiere).getByText('Console ouverte au réseau')).toBeInTheDocument()

@@ -32,7 +32,7 @@ const SEGMENTS = [
   { value: 's7', label: 'Seed 7' },
   { value: 'moyenne', label: 'Moyenne' },
 ] as const
-const COLONNES = ['Modèle', 'Note s42', 'Note s7', 'Halluc. /17', 'Tokens/s', 'Sur GPU', 'Mots moy.'] as const
+const COLONNES = ['Modèle', 'Seed 42', 'Seed 7', 'Hallucinations sur 17', 'Tokens/s', 'Sur GPU', 'Mots par réponse'] as const
 /**
  * Les 13 thèmes des 17 questions, en tête du détail (texte de l'UX, C-libelles-P8 §5), vérifiés contre questions.json.
  * Une espace insécable tient « à hallucination » ensemble : à 390, « à » finissait seul une ligne (coordinateur, clôture de C).

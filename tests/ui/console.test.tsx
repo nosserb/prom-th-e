@@ -35,7 +35,7 @@ describe('connexion au serveur local', () => {
   it('sans serveur, la console dit qu’elle est déconnectée et ne simule rien', async () => {
     offlineApi()
     open('#console')
-    expect(await screen.findByRole('heading', { name: 'Le moteur local n’est pas connecté' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Le serveur local ne répond pas' })).toBeInTheDocument()
     // La commande est colorée par Ps (un mot par boîte, caché à l'arbre) : elle est lue entière, une fois, par son texte .ps-lu.
     expect(screen.getByText('npm start')).toHaveClass('ps-lu')
     expect(screen.queryByText('Tableau de bord', { selector: 'h1' })).not.toBeInTheDocument()
@@ -364,6 +364,8 @@ describe('audits', () => {
     open('#console-audits')
     const liens = await screen.findAllByRole('link', { name: /^Module \d$/ })
     expect(liens).toHaveLength(8)
+    // Dans l'ordre α à θ : le n-ième lien porte le n-ième titre.
+    expect(liens.map((a) => a.textContent?.match(/Module \d/)?.[0])).toEqual(lettres.map((_, i) => `Module ${i + 1}`))
     expect(liens[1]).toHaveAccessibleDescription(/module bêta Cible réseau Jamais lancé/)
     expect(liens[6]).toHaveAccessibleDescription(/module êta Cette machine/)
   })

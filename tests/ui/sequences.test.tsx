@@ -283,7 +283,7 @@ describe('δ, le trajet d’une commande', () => {
     expect(parPas(() => delta(container))).toEqual([...JUSQUA_LA_POLITIQUE, ...fois(2, '08 (05 refusée)'), `${REFUS} (05 refusée)`])
     const etapes = [...container.querySelectorAll<HTMLElement>('.trajet-etape')]
     expect(etapes.map((e) => e.dataset.etat)).toEqual(['passee', 'passee', 'passee', 'passee', 'refusee', 'non-atteinte', 'non-atteinte', 'passee'])
-    expect(etapes.map((e) => e.querySelector('.trajet-mot')?.textContent ?? '')).toEqual(['', '', '', '', 'Refusée', 'non atteinte', 'non atteinte', ''])
+    expect(etapes.map((e) => e.querySelector('.trajet-mot')?.textContent ?? '')).toEqual(['', '', '', '', 'Refusée', 'Non atteinte', 'Non atteinte', ''])
     const legende = container.querySelector('.trajet-legende')
     expect(legende?.textContent).toBe(REFUS)
     // Après un geste, la légende est lue.
@@ -301,8 +301,8 @@ function epsilon(c: HTMLElement): string {
   return `${titre} | ${segment} | ${lue}`
 }
 
-const S42 = 'Note sur 3, seed 42 | Seed 42 | Note s42'
-const S7 = 'Note sur 3, seed 7 | Seed 7 | Note s7'
+const S42 = 'Note sur 3, seed 42 | Seed 42 | Seed 42'
+const S7 = 'Note sur 3, seed 7 | Seed 7 | Seed 7'
 const MOYENNE = 'Note moyenne sur 3 | Moyenne | aucune'
 
 /** La ligne d'un modèle dans le graphique. */

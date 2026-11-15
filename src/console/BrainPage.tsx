@@ -59,7 +59,7 @@ const TITRE_DE_LA_PROPOSITION: Record<ProposalStatus, string> = {
   failed: 'Commande exécutée',
   refused: 'Commande refusée par la politique',
   denied: 'Commande écartée',
-  expired: 'Commande non confirmée',
+  expired: 'Commande expirée',
 }
 
 /** Secondes écoulées depuis `depuis`, rafraîchies chaque seconde, null sans départ. */

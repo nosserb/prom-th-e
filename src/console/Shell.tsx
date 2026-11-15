@@ -187,9 +187,11 @@ function HorsLigne() {
       <div className="vue">
         <div className="vue-contenu ossature-ecran">
           <h1 className="t-titre-2" tabIndex={-1}>
-            Console non joignable depuis cette page
+            Console injoignable depuis cette page
           </h1>
-          <p className="ossature-ecran-texte">La console tourne sur ta machine et n’écoute que sur 127.0.0.1. Une page publiée ne peut pas la joindre.</p>
+          <p className="ossature-ecran-texte">
+            La console est un serveur local. Telle qu’elle est livrée, elle n’écoute que sur 127.0.0.1{' '}: une page publiée ne peut pas la joindre.
+          </p>
           <div className="ossature-ecran-actions">
             <ButtonLink variant="feu" href="#demarrer">
               Installer la console
@@ -206,7 +208,7 @@ function HorsLigne() {
     <div className="vue">
       <div className="vue-contenu ossature-ecran">
         <h1 className="t-titre-2" tabIndex={-1}>
-          Le moteur local n’est pas connecté
+          Le serveur local ne répond pas
         </h1>
         <p className="ossature-ecran-texte">La console ne simule rien. Sans le serveur local de Prométhée, elle ne peut ni exécuter une commande, ni interroger le modèle, ni lancer un audit.</p>
         <div className="ossature-ecran-pas">

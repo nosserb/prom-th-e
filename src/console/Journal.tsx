@@ -244,7 +244,7 @@ function Detail({ entry, id }: { entry: JournalEntry; id: string }) {
       ) : null}
       {commande && commande !== entry.title ? <Ps code={commande} as="bloc" /> : null}
       <Faits entry={entry} />
-      {sortie ? <Output label={d.truncated === true ? 'Fin de la sortie, tronquée' : 'Fin de la sortie'}>{sortie}</Output> : null}
+      {sortie ? <Output label={d.truncated === true ? 'Fin de la sortie, coupée' : 'Fin de la sortie'}>{sortie}</Output> : null}
       {Object.keys(d).length > 0 ? (
         <details className="journal-brut">
           <summary>Données brutes</summary>

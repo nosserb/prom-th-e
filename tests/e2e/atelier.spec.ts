@@ -438,30 +438,67 @@ test('armement de la confirmation : Entrée maintenue ou trop tôt ne confirme p
 })
 
 /** L'atelier à 320 px (QA, recette F3) : aucune partie ne pousse la page de côté. */
-test('atelier à 320 × 568 : rien ne déborde de la fenêtre', async ({ page }) => {
-  const problems = watch(page)
-  await page.setViewportSize({ width: 320, height: 568 })
-  await ouvrirAtelier(page)
-  await page.evaluate(() => document.fonts.ready)
-  const mesure = await page.evaluate(() => {
+/**
+ * Ce qui sort de la fenêtre, hors des boîtes qui rognent ou défilent : les plus hauts éléments fautifs (8 au plus), et tous les
+ * boutons fautifs, même dans un fautif. Un élément sans largeur (panneau inactif, case repliée) ne compte pas.
+ */
+async function debordements(page: Page): Promise<{ defile: number; largeur: number; fautifs: string[]; boutons: string[] }> {
+  return page.evaluate(() => {
     const largeur = document.documentElement.clientWidth
     // Dans une boîte qui rogne ou défile (sous body, dont le overflow-x passe à la fenêtre), un dépassement ne pousse rien.
     const coupe = (el: Element): boolean => {
       for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) if (getComputedStyle(a).overflowX !== 'visible') return true
       return false
     }
+    const dehors = (el: Element): boolean => {
+      const r = el.getBoundingClientRect()
+      return r.width > 0 && (r.right > largeur + 0.5 || r.left < -0.5) && getComputedStyle(el).position !== 'fixed' && !coupe(el)
+    }
     const fautifs = [...document.querySelectorAll<HTMLElement>('#root *')]
-      .filter((el) => {
-        const r = el.getBoundingClientRect()
-        return r.width > 0 && (r.right > largeur + 0.5 || r.left < -0.5) && getComputedStyle(el).position !== 'fixed' && !coupe(el)
-      })
+      .filter(dehors)
       // Seulement les plus hauts : un enfant d'un fautif n'apprend rien de plus.
       .filter((el, _, tous) => !tous.some((autre) => autre !== el && autre.contains(el)))
       .slice(0, 8)
       .map((el) => `${el.tagName.toLowerCase()}.${el.className} ${Math.round(el.getBoundingClientRect().right)}`)
-    return { defile: document.documentElement.scrollWidth, largeur, fautifs }
+    const boutons = [...document.querySelectorAll<HTMLElement>('#root button, #root .bouton, #root [role="button"]')]
+      .filter(dehors)
+      .map((b) => `« ${(b.getAttribute('aria-label') ?? b.textContent ?? '').trim()} » de ${Math.round(b.getBoundingClientRect().left)} à ${Math.round(b.getBoundingClientRect().right)}`)
+    return { defile: document.documentElement.scrollWidth, largeur, fautifs, boutons }
   })
+}
+
+test('atelier à 320 × 568 : rien ne déborde de la fenêtre', async ({ page }) => {
+  const problems = watch(page)
+  await page.setViewportSize({ width: 320, height: 568 })
+  await ouvrirAtelier(page)
+  await page.evaluate(() => document.fonts.ready)
+  const mesure = await debordements(page)
   expect(mesure.fautifs).toEqual([])
   expect(mesure.defile).toBeLessThanOrEqual(mesure.largeur)
   expect(problems).toEqual([])
+})
+
+/**
+ * La même largeur au doigt (recette du Responsive, phase D, RD-1). Sans survol, le nom de l'état « survol » porte « (aucun sur
+ * cet appareil) » : la colonne des noms poussait les boutons à x 214, et « Supprimer » finissait à 333 pour 320. La passe
+ * vérifie d'abord qu'elle voit ce cas (pas de survol, la phrase dans les cases), puis qu'aucun bouton ne sort de la fenêtre.
+ */
+test.describe('au doigt', () => {
+  test.use({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true })
+
+  test('atelier à 320 × 568 au doigt : aucun bouton ne sort de la fenêtre, la colonne des noms d’état cède (RD-1)', async ({ page }) => {
+    const problems = watch(page)
+    await ouvrirAtelier(page)
+    await page.evaluate(() => document.fonts.ready)
+    expect(await page.evaluate(() => matchMedia('(hover: none)').matches), 'le contexte émule le doigt : pas de survol').toBe(true)
+    const grille = page.getByRole('table', { name: 'Boutons dans chaque état' })
+    await expect(grille.locator('.atelier-grille-etat .atelier-sans-survol').first()).toBeVisible()
+    const mesure = await debordements(page)
+    // En émulation mobile, la fenêtre de mise en page ne s'élargit pas au contenu : la mesure se fait sur 320 au plus.
+    expect(mesure.largeur).toBeLessThanOrEqual(320)
+    expect(mesure.boutons).toEqual([])
+    expect(mesure.fautifs).toEqual([])
+    expect(mesure.defile).toBeLessThanOrEqual(mesure.largeur)
+    expect(problems).toEqual([])
+  })
 })

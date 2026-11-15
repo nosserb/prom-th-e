@@ -118,7 +118,7 @@ function PointsCD() {
       <ol className="atelier-points t-interface">
         <li>
           <p>
-            Commentaire du code en <span className="t-donnee">#728aa1</span> : gardé, dans un bloc de code seulement, en italique.
+            Commentaire du code en <span className="t-donnee">#8b8a5a</span>, un gris olive, dans un bloc de code seulement et en italique.
           </p>
           <Ps as="bloc" code={'# Pare-feu : les trois profils\nGet-NetFirewallProfile | Select-Object Name, Enabled'} />
         </li>

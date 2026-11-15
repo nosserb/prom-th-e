@@ -47,12 +47,16 @@ const PARTIES: readonly { id: Partie; label: string }[] = [
   { id: 'serveur', label: 'Serveur' },
 ]
 const NIVEAUX: readonly { level: CatalogLevel; label: string; effet: string }[] = [
-  { level: 'read', label: 'Lecture', effet: 'Exécutable après une confirmation simple.' },
+  { level: 'read', label: 'Lecture', effet: 'Confirmation simple.' },
   { level: 'sensitive', label: 'Sensible', effet: 'Confirmation renforcée.' },
   { level: 'destructive', label: 'Destructrice', effet: 'Refusée tant que tu ne la débloques pas.' },
   { level: 'forbidden', label: 'Interdite', effet: 'Jamais exécutable depuis Prométhée.' },
 ]
 const EFFET = Object.fromEntries(NIVEAUX.map((n) => [n.level, n.effet])) as Record<CatalogLevel, string>
+/** Une lecture quand la confirmation des lectures est décochée : tapée, elle part sans dialogue (Terminal), proposée, elle attend
+ * toujours ton accord (server/engine/engine.ts). La colonne le dit sur la page même où l'on décoche (relecture D §4.1). */
+const EFFET_LECTURE_AUSSITOT = 'Sans dialogue si tu la tapes. Avec ton accord si le modèle la propose.'
+const effetDuNiveau = (level: CatalogLevel, lectureAussitot: boolean): string => (level === 'read' && lectureAussitot ? EFFET_LECTURE_AUSSITOT : EFFET[level])
 
 /** Ce que coûte la désactivation d'une protection, dit avant (UX 4.8). Les toasts gardent les mots des parcours e2e. */
 const DESACTIVER: Record<Bascule, { titre: string; perte: string; fait: string }> = {
@@ -167,13 +171,15 @@ function Delai({ label, help, value, min, max, step, onCommit }: { label: string
 
 interface LigneProps {
   item: CatalogItem
+  /** La confirmation des lectures est décochée. */
+  lectureAussitot: boolean
   onDebloquer(item: CatalogItem): void
   onReverrouiller(item: CatalogItem): void
   onRetirer(item: CatalogItem): void
 }
 
 /** Une commande de la liste blanche. Un seul arrêt du clavier par ligne : son action, s'il y en a une (UX 4.8). */
-const LigneBlanche = memo(function LigneBlanche({ item, onDebloquer, onReverrouiller, onRetirer }: LigneProps) {
+const LigneBlanche = memo(function LigneBlanche({ item, lectureAussitot, onDebloquer, onReverrouiller, onRetirer }: LigneProps) {
   return (
     <tr role="row" className="blanche-ligne">
       <td role="cell" className="blanche-nom">
@@ -184,7 +190,7 @@ const LigneBlanche = memo(function LigneBlanche({ item, onDebloquer, onReverroui
         {item.unlocked ? <span className="blanche-etat">Débloquée</span> : null}
       </td>
       <td role="cell" className="blanche-effet">
-        {item.note ? capitale(item.note) : EFFET[item.level]}
+        {item.note ? capitale(item.note) : effetDuNiveau(item.level, lectureAussitot)}
       </td>
       <td role="cell" className="blanche-action">
         {item.unlocked === false ? (
@@ -464,7 +470,7 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
         </div>
 
         <Band labelledBy="reglages-dossiers" className="reglages-partie" head={<Titre partie="dossiers">Dossiers autorisés</Titre>}>
-          <p className="phrase-note">Les commandes s’exécutent dans ces dossiers, et aucune écriture n’est permise en dehors.</p>
+          <p className="phrase-note">Les commandes s’exécutent dans ces dossiers, et la politique refuse les écritures en dehors, sauf pour une commande ajoutée à la main.</p>
           <ul className="reglages-dossiers">
             {s.engine.roots.map((root) => (
               <li key={root} className="reglages-dossier">
@@ -580,7 +586,7 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
                         </button>
                       </th>
                     </tr>
-                    {deplie ? liste.map((item) => <LigneBlanche key={`${item.name}-${item.custom ? 'c' : 'b'}`} item={item} onDebloquer={debloquer} onReverrouiller={reverrouiller} onRetirer={retirerCommande} />) : null}
+                    {deplie ? liste.map((item) => <LigneBlanche key={`${item.name}-${item.custom ? 'c' : 'b'}`} item={item} lectureAussitot={!s.engine.confirmRead} onDebloquer={debloquer} onReverrouiller={reverrouiller} onRetirer={retirerCommande} />) : null}
                   </tbody>
                 )
               })}
@@ -640,7 +646,7 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
             }}
           >
             <p className="t-donnee reglages-objet">{aRetirer}</p>
-            <p>Plus aucune commande ne pourra y écrire ni s’y exécuter.</p>
+            <p>Les commandes ne pourront plus s’y exécuter, et la politique y refusera les écritures.</p>
           </ConfirmDialog>
         ) : null}
 

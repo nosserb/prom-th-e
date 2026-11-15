@@ -79,6 +79,31 @@ function ecart(a: Rgba, b: Rgba): number {
   return Math.hypot((x[0] ?? 0) - (y[0] ?? 0), (x[1] ?? 0) - (y[1] ?? 0), (x[2] ?? 0) - (y[2] ?? 0))
 }
 
+/** ΔE CIE76 dans CIELAB (D65) : la formule du CD (`.equipe/cd-commentaire.py`), qui redonne 24,4 entre l'ardoise et l'opérateur. */
+function deltaE76(a: Rgba, b: Rgba): number {
+  const lab = ([r, g, b]: Rgba): number[] => {
+    const lin = (c: number): number => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4)
+    const [R, G, B] = [lin(r), lin(g), lin(b)]
+    const f = (t: number): number => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116)
+    const [fx, fy, fz] = [f((0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047), f(0.2126 * R + 0.7152 * G + 0.0722 * B), f((0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883)]
+    return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)]
+  }
+  const [x, y] = [lab(a), lab(b)]
+  return Math.hypot((x[0] ?? 0) - (y[0] ?? 0), (x[1] ?? 0) - (y[1] ?? 0), (x[2] ?? 0) - (y[2] ?? 0))
+}
+
+/** Teinte (degrés) et saturation HSL (0 à 1). */
+function teinteEtSaturation([r, g, b]: Rgba): [number, number] {
+  const [R, G, B] = [r / 255, g / 255, b / 255]
+  const max = Math.max(R, G, B)
+  const min = Math.min(R, G, B)
+  const d = max - min
+  if (d === 0) return [0, 0]
+  const l = (max + min) / 2
+  const h = max === R ? ((G - B) / d) % 6 : max === G ? (B - R) / d + 2 : (R - G) / d + 4
+  return [(h * 60 + 360) % 360, d / (1 - Math.abs(2 * l - 1))]
+}
+
 describe('jetons de couleur, lus dans les feuilles', () => {
   const jeton = lireJetons()
   const FONDS = ['--creux', '--fond', '--surface-1', '--surface-2', '--surface-3']
@@ -112,6 +137,19 @@ describe('jetons de couleur, lus dans les feuilles', () => {
   it('le commentaire reste distinct de la cendre et de l’opérateur, qui ont presque sa clarté', () => {
     expect(ecart(jeton('--code-commentaire'), jeton('--texte-3'))).toBeGreaterThan(0.05)
     expect(ecart(jeton('--code-commentaire'), jeton('--code-operateur'))).toBeGreaterThan(0.05)
+  })
+
+  it('le commentaire est un olive gris, ni bleu ni violet (CD, D-arbitrage-visuel T-1)', () => {
+    const [teinte, saturation] = teinteEtSaturation(jeton('--code-commentaire'))
+    expect(teinte).toBeGreaterThanOrEqual(40)
+    expect(teinte).toBeLessThanOrEqual(70)
+    expect(saturation).toBeLessThanOrEqual(0.25)
+    expect(deltaE76(jeton('--code-commentaire'), jeton('--code-operateur'))).toBeGreaterThanOrEqual(10)
+    // Les rapports du Visual : 4,62:1 sur --surface-3, le pire des cinq fonds, et 5,67:1 sur creux.
+    expect(r2(contraste(jeton('--code-commentaire'), jeton('--surface-3')))).toBe(4.62)
+    expect(r2(contraste(jeton('--code-commentaire'), jeton('--creux')))).toBe(5.67)
+    // La formule retrouve le ΔE du CD pour l'ancienne ardoise, à l'opérateur.
+    expect(Math.round(deltaE76(hex('#728aa1'), jeton('--code-operateur')) * 10) / 10).toBe(24.4)
   })
 
   it('les séries des graphiques font 3:1 au moins sur les cinq fonds (WCAG 1.4.11), et la première est neutre (CD, arbitrage P2-P9 §1)', () => {

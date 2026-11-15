@@ -195,8 +195,10 @@
   stroke-linejoin: round;
   stroke-linecap: round;
 }
+/* Le dernier point se détache du trait en cendre par la clarté, sans couleur : l'ambre garde ses quatre emplois (V4, CD
+   D-arbitrage-visuel V-2). */
 .graphique-courbe-point {
-  fill: var(--ambre);
+  fill: var(--texte);
   stroke: var(--fond);
   stroke-width: 2;
 }

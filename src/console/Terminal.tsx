@@ -324,7 +324,7 @@ function Panneau({ onglet, onOnglet, onChoisir, past, journalCharge, autorisees,
       </div>
       <p className="phrase-note terminal-politique">
         Refus par défaut
-        {autorisees !== null && verrouillees !== null ? ` : ${num(autorisees)} commandes autorisées, ${num(verrouillees)} destructrices verrouillées` : ''}.{' '}
+        {autorisees !== null && verrouillees !== null ? ` : ${num(autorisees)} commandes autorisées, ${num(verrouillees)} destructrices` : ''}.{' '}
         <a className="terminal-lien" href={href({ page: 'settings', partie: 'liste-blanche' })}>
           Voir la liste blanche
         </a>
@@ -337,7 +337,7 @@ function Panneau({ onglet, onOnglet, onChoisir, past, journalCharge, autorisees,
 const suitesDesNiveaux = (lectureAussitot: boolean): readonly { level: 'read' | 'sensitive' | 'destructive' | 'forbidden'; suite: string }[] => [
   { level: 'read', suite: lectureAussitot ? 'lancée aussitôt' : 'après ton accord' },
   { level: 'sensitive', suite: 'case à cocher' },
-  { level: 'destructive', suite: 'refusée' },
+  { level: 'destructive', suite: 'refusée par défaut' },
   { level: 'forbidden', suite: 'refusée' },
 ]
 

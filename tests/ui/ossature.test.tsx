@@ -359,7 +359,7 @@ describe('écrans de connexion', () => {
   it('hors ligne : ni navigation ni bouton de menu, la commande à lancer, réessayer et le retour', async () => {
     offlineApi()
     open('#console-terminal')
-    await screen.findByRole('heading', { level: 1, name: 'Le moteur local n’est pas connecté' })
+    await screen.findByRole('heading', { level: 1, name: 'Le serveur local ne répond pas' })
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Ouvrir le menu' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
@@ -371,7 +371,7 @@ describe('écrans de connexion', () => {
     large()
     offlineApi()
     open('#console')
-    await screen.findByRole('heading', { level: 1, name: 'Le moteur local n’est pas connecté' })
+    await screen.findByRole('heading', { level: 1, name: 'Le serveur local ne répond pas' })
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Présentation' })).toBeInTheDocument()
     expect(screen.queryByText('Ollama', { selector: 'dt' })).not.toBeInTheDocument()

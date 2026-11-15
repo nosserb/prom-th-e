@@ -70,7 +70,7 @@ function systemes(s: PlatformStatus): Systeme[] {
     },
     {
       nom: 'Connexions',
-      etat: enLocal(s.server.listen) ? ECOUTE_LOCALE : 'Ouverte au réseau',
+      etat: enLocal(s.server.listen) ? ECOUTE_LOCALE : 'Ouvertes au réseau',
       // Le serveur marche, il est joignable : ce n'est pas un échec, c'est à toi d'agir (arbitrage du CD sur P2 et P9, §3).
       marque: enLocal(s.server.listen) ? undefined : 'a-toi',
       valeur: { texte: s.server.listen, litteral: true },
@@ -160,9 +160,9 @@ function Faits({ s, latence }: { s: PlatformStatus; latence: number | null }) {
               regarder qui l'a tapée, et un refus ne donne aucun ticket. */}
           <p className="phrase-note">{fr('Stricte : une commande hors de la liste blanche est refusée, même tapée par toi.')}</p>
           <DataList layout="pile">
-            <Fact label="En lecture">{num(s.policy.read)}</Fact>
+            <Fact label="De lecture">{num(s.policy.read)}</Fact>
             <Fact label="Sensibles">{num(s.policy.sensitive)}</Fact>
-            <Fact label="Destructrices verrouillées">{num(s.policy.destructive)}</Fact>
+            <Fact label="Destructrices">{num(s.policy.destructive)}</Fact>
             <Fact label="Interdites">{num(s.policy.forbidden)}</Fact>
             <Fact label="Périmètre réseau">{s.policy.targets === 0 ? 'aucune cible' : plural(s.policy.targets, 'cible', 'cibles')}</Fact>
           </DataList>

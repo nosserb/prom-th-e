@@ -5,7 +5,7 @@
  */
 import { useEffect } from 'react'
 import type { Preview, Verdict } from '@shared/types.ts'
-import { aConfirmer, CommandConfirm, detailUtile, PHRASE_DU_NIVEAU } from '@/components/CommandConfirm.tsx'
+import { aConfirmer, CommandConfirm, detailUtile, notesDuVerdict, phraseDuNiveau } from '@/components/CommandConfirm.tsx'
 import { Message } from '@/components/Message.tsx'
 import { DataList, Fact } from '@/components/Register.tsx'
 import { Level } from '@/components/Status.tsx'
@@ -86,13 +86,13 @@ export function Refus({ verdict, frais = false, className }: { verdict: Verdict;
 export function VerdictDetails({ verdict, cwd }: { verdict: Verdict; cwd?: string }) {
   if (verdict.level === 'denied') return <Refus verdict={verdict} />
   const avis = verdict.reasons.filter((r) => r.severity === 'warn')
-  const notes = verdict.reasons.filter((r) => r.severity === 'info')
+  const notes = notesDuVerdict(verdict)
   const detail = detailUtile(verdict)
   return (
     <div className="commande-verdict">
       <p className="commande-niveau">
         <Level level={verdict.level} />
-        <span>{PHRASE_DU_NIVEAU[verdict.level]}</span>
+        <span>{phraseDuNiveau({ ...verdict, level: verdict.level })}</span>
       </p>
       {avis.map((r) => (
         <p key={r.code + r.message} className="commande-avis">

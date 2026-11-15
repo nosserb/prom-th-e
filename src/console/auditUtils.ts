@@ -32,8 +32,8 @@ const NOM_GREC: Record<string, string> = { α: 'alpha', β: 'bêta', γ: 'gamma'
 /** Le nom lu de l'ordinal d'un module (critère 30) : « module bêta ». */
 export const nomDuModule = (letter: string): string => `module ${NOM_GREC[letter] ?? letter}`
 
-/** « 3 points à corriger », « Rien à corriger ». */
-export const resteACorriger = (n: number): string => (n === 0 ? 'Rien à corriger' : plural(n, 'point à corriger', 'points à corriger'))
+/** « 3 constats à corriger », « Rien à corriger ». */
+export const resteACorriger = (n: number): string => (n === 0 ? 'Rien à corriger' : plural(n, 'constat à corriger', 'constats à corriger'))
 
 /**
  * La phrase d'en-tête des Audits (modules d'abord) et des Rapports (points d'abord), avec ses formes pour zéro (C-libelles-P5
@@ -43,7 +43,7 @@ export const resteACorriger = (n: number): string => (n === 0 ? 'Rien à corrige
 export function bilan(lances: number, total: number, aCorriger: number, ordre: 'modules' | 'points'): string {
   if (lances === 0) return total === 1 ? 'Le module d’audit n’a pas été lancé.' : `Aucun des ${num(total)} modules d’audit n’a été lancé.`
   const modules = `${plural(lances, 'module lancé', 'modules lancés')} sur ${total}`
-  const points = aCorriger === 0 ? 'rien à corriger' : plural(aCorriger, 'point à corriger', 'points à corriger')
+  const points = aCorriger === 0 ? 'rien à corriger' : plural(aCorriger, 'constat à corriger', 'constats à corriger')
   if (ordre === 'modules') return `${modules}, ${points}.`
   return `${points.charAt(0).toUpperCase()}${points.slice(1)}, ${modules}.`
 }
@@ -118,11 +118,13 @@ export const parGravite = <T>(items: readonly T[], gravite: (item: T) => Severit
 /**
  * L'état d'une vérification se dit comme une issue (ARB 2.1) : la marque porte le ton, le mot reste en texte principal.
  * Conforme et À corriger ont le même carré plein : en niveaux de gris, le mot les sépare (CD, décision 17).
+ * À surveiller prend le contour cendre, comme Information et Non vérifié : le demi-carré ambre ne marque que ce qui attend une
+ * action (D-arbitrage-visuel V-1). Le mot les sépare.
  */
 export const VERIFICATION: Record<AuditCheck['status'], { kind: IssueKind; mot: string }> = {
   pass: { kind: 'reussie', mot: 'Conforme' },
   fail: { kind: 'echec', mot: 'À corriger' },
-  warn: { kind: 'a-toi', mot: 'À surveiller' },
+  warn: { kind: 'neutre', mot: 'À surveiller' },
   info: { kind: 'neutre', mot: 'Information' },
   skip: { kind: 'neutre', mot: 'Non vérifié' },
 }

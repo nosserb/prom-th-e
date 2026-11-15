@@ -2,6 +2,9 @@
  * Jetons, couche 1 : les primitifs.
  * Les seules valeurs de couleur du projet (la garde le vérifie). Aucun composant ne lit --p-* : il passe par semantiques.css.
  * Les six --marque-* sont les couleurs de l'identité (prompt.md). Valeurs d'ARB 2.1, contrastes dans l'atelier (#atelier).
+ * Jeton gelé changé sur décision du CD (D-arbitrage-visuel T-1, 15/11) : --p-code-commentaire passe de l'ardoise #728aa1 à un
+ * olive gris, #8b8a5a. La palette du site n'a ni bleu ni violet (prompt.md). Règle du CD : teinte de 40° à 70°, saturation HSL
+ * de 25 % au plus, 4,5:1 au moins sur les cinq fonds, ΔE de 10 au moins avec l'opérateur, italique gardé.
  */
 :root {
   --marque-noir: #0a0908;
@@ -46,9 +49,10 @@
   --p-code-variable: #f0a987;
   --p-code-nombre: #e9c46a;
   --p-code-operateur: #8c8073;
-  /* Commentaire : l'héritage (#6f665b) faisait 3,59:1 sur creux. Ardoise froide, 4,60:1 au moins sur les cinq fonds, en italique :
-     sa teinte le sépare de la cendre et de l'opérateur, qui ont presque la même clarté. */
-  --p-code-commentaire: #728aa1;
+  /* Commentaire : l'héritage (#6f665b) faisait 3,59:1 sur creux. Olive gris (teinte 59°, saturation HSL 21 %), en italique :
+     4,62:1 sur --surface-3, le pire des cinq fonds, et 5,67:1 sur creux. La cendre et l'opérateur ont presque sa clarté, sa teinte
+     l'en sépare : ΔE 19,8 avec l'opérateur, 19,3 avec la cendre, 0,052 dans OKLab (contraste.test.tsx demande plus de 0,05). */
+  --p-code-commentaire: #8b8a5a;
   --p-code-mot: #ff9d5c;
   --p-code-type: #d9b36a;
 

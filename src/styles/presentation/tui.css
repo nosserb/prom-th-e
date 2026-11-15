@@ -82,8 +82,17 @@
     color: var(--texte-2);
     font: var(--t-note);
   }
+  /* La flamme de l'onglet : ses 18 × 22 cellules, une par demi-cellule (--demi-cellule, lib/pixels.ts), soit 18 × 22 px au
+     nominal et un nombre entier de pixels d'écran par cellule à toute densité : 1 à 1, 1,25 et 1,5, 2 à 1,75 et 2, 3 à 2,5 et 3.
+     À 10 px, une cellule faisait 0,56 pixel d'écran à la densité 1. La moitié de --flamme en faisait 1,5 à 1,25 et à 1,5 (recette
+     D, RD-4, mesure 12). Elle tient dans l'onglet, qui garde sa hauteur (29 px sous le filet) : 26,4 px de haut au plus, à 1,2 px
+     CSS par cellule. À la densité 1, la marge du bas cale son origine sur un pixel entier : centrée seule, elle tomberait à
+     (29 - 22) / 2 = 3,5 px. Le dessin est celui de Flame (crispEdges), sans variante. */
   .tui-chrome-flamme {
-    inline-size: 0.625rem;
+    flex: none;
+    inline-size: calc(var(--demi-cellule) * 18);
+    block-size: auto;
+    margin-block-end: 1px;
   }
   .tui-chrome-plus {
     padding: 0 var(--esp-3) var(--esp-1);

@@ -119,7 +119,7 @@ function Trajet() {
             >
               <span className="trajet-marque">
                 <span className="trajet-numero">{String(i + 1).padStart(2, '0')}</span>
-                {e === 'refusee' ? <span className="trajet-mot">Refusée</span> : e === 'non-atteinte' ? <span className="trajet-mot">non atteinte</span> : null}
+                {e === 'refusee' ? <span className="trajet-mot">Refusée</span> : e === 'non-atteinte' ? <span className="trajet-mot">Non atteinte</span> : null}
               </span>
               <h3 className="t-titre-3 trajet-titre">{step.title}</h3>
               <p className="trajet-fait">{fr(step.chip)}</p>

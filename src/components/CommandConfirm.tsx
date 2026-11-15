@@ -49,6 +49,29 @@ export const PHRASE_DU_NIVEAU: Record<NiveauAConfirmer, string> = {
   sensitive: 'Elle écrit, contacte le réseau ou agit sur le système.',
 }
 
+/**
+ * Une commande de ta liste personnelle prend le niveau que tu lui donnes, et la politique ne contrôle pas ses arguments
+ * (raison `custom`, server/engine/policy.ts). Classée en lecture, « Elle lit sans rien modifier. » serait faux (relecture D §4.1,
+ * B-decisions 43). Seule, la phrase dit ce que disait la note, qui disparaît. Dans une chaîne, la note reste : elle nomme la commande.
+ */
+export const PHRASE_LECTURE_PERSONNELLE = 'Tu l’as classée en lecture. Ses arguments ne sont pas contrôlés.'
+
+const personnelles = (verdict: Pick<Verdict, 'reasons'>): number => verdict.reasons.filter((r) => r.code === 'custom').length
+
+/** La phrase du niveau pour ce verdict : celle du niveau, sauf pour une lecture qui vient de ta liste personnelle. */
+export function phraseDuNiveau(verdict: Pick<Verdict, 'reasons' | 'commands'> & { level: NiveauAConfirmer }): string {
+  const n = personnelles(verdict)
+  if (verdict.level !== 'read' || n === 0) return PHRASE_DU_NIVEAU[verdict.level]
+  if (verdict.commands.length <= 1) return PHRASE_LECTURE_PERSONNELLE
+  return n === 1 ? 'Elle contient une commande que tu as classée en lecture.' : 'Elle contient des commandes que tu as classées en lecture.'
+}
+
+/** Les notes de la politique à montrer sous le détail. La note `custom` d'une lecture seule est déjà dite par la phrase du niveau. */
+export function notesDuVerdict(verdict: Pick<Verdict, 'reasons' | 'commands' | 'level'>): Verdict['reasons'] {
+  const ditParLaPhrase = verdict.level === 'read' && verdict.commands.length <= 1
+  return verdict.reasons.filter((r) => r.severity === 'info' && !(ditParLaPhrase && r.code === 'custom'))
+}
+
 export const CASE_SENSIBLE = 'J’ai lu la commande et je confirme qu’elle peut modifier ma machine ou contacter le réseau.'
 /** Pourquoi « Exécuter » est éteint (UX C7). Toujours sur la case. */
 export const AIDE_CASE = '« Exécuter » reste éteint tant que la case est vide.'
@@ -276,7 +299,7 @@ function Corps({ preview, origine, explication, acquitte, onAcquitte, idCommande
   const { command, cwd, verdict } = preview
   const sensible = verdict.level === 'sensitive'
   const avis = verdict.reasons.filter((r) => r.severity === 'warn')
-  const notes = verdict.reasons.filter((r) => r.severity === 'info')
+  const notes = notesDuVerdict(verdict)
   const detail = detailUtile(verdict)
   const tete = useRef<HTMLDivElement>(null)
   const rangee = useRef<HTMLDivElement>(null)
@@ -305,7 +328,7 @@ function Corps({ preview, origine, explication, acquitte, onAcquitte, idCommande
         </div>
         <div id={idNiveau} className="confirmation-niveau">
           <Level level={verdict.level} />
-          <p className="confirmation-phrase">{PHRASE_DU_NIVEAU[verdict.level]}</p>
+          <p className="confirmation-phrase">{phraseDuNiveau(verdict)}</p>
           {avis.map((r) => (
             <p key={r.code + r.message} className="confirmation-phrase">
               {r.message}

@@ -1,9 +1,10 @@
 /*
  * Présentation, ossature (P7 ; ARB 3.1.1, 2.6, U3, U6, T15 ; RESP 6 ; UX 4.9). Importée par Landing.tsx. Couche « pages ».
- * La barre et son menu « Sections », l'évitement, les ancres, la ligne d'état (hero et « Démarrer »), le lien dans une phrase,
- * le pied. Seule feuille de presentation/ qui pose une requête de largeur de fenêtre (echelles.css) : la barre change de forme
- * à 37,5 rem (libellé court de la console) et à 75 rem (liens en ligne). Écrite de l'étroit vers le large.
- * Attributs lus : aria-current (section courante), data-frais et data-ton (ligne d'état).
+ * La barre et son menu « Sections », l'évitement, les ancres, la ligne d'état (hero et « Démarrer »), le lien dans une phrase
+ * et le lien seul, le pied. Seule feuille de presentation/ qui pose une requête de largeur de fenêtre (echelles.css) : la barre
+ * change de forme à 37,5 rem (libellé court de la console) et à 75 rem (liens en ligne), et le lien seul prend sa zone d'appui
+ * sous 37,5 rem. Écrite de l'étroit vers le large.
+ * Attributs lus : aria-current (section courante), data-frais et data-ton (ligne d'état), data-seul (lien hors d'une phrase).
  */
 @layer pages {
   /* Ancres : la cible s'arrête sous la barre collante, et sous rien quand la barre ne colle plus. */
@@ -156,6 +157,21 @@
     font-weight: var(--graisse-moyenne);
     text-decoration: underline;
     text-underline-offset: 0.2em;
+  }
+  /* Lien seul sur sa ligne, hors d'une phrase (data-seul : « Voir l’installation » du relevé de l'accueil). L'exception des liens
+     dans une phrase ne vaut plus : au doigt et en étroit, il prend la zone d'appui de 44 px de .bouton::after (RESP 4.2, recette D,
+     RD-2). Une boîte vide centrée sur le lien : ni son dessin ni la mise en page ne changent. À 20 px de haut, elle déborde de
+     12 px en haut et en bas : en haut sur l'écart de la phrase (8 px) et 4 px de sa dernière ligne, qui n'a pas de cible. En bas,
+     rien n'a de cible avant les repères. Dans une phrase, pas de zone : elle couvrirait les lignes voisines. */
+  @media (width < 37.5rem), (any-pointer: coarse) {
+    .presentation-lien[data-seul] {
+      position: relative;
+    }
+    .presentation-lien[data-seul]::after {
+      content: '';
+      position: absolute;
+      inset: min(0px, calc((100% - var(--cible-min)) / 2));
+    }
   }
 
   /* Pied (ARB 2.6) : la frise de 6 cellules (12 px), la signature en mono 600 --trait-2, deux lignes de note. */

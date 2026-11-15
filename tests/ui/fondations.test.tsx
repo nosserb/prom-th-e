@@ -5,7 +5,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '@/App.tsx'
 import { BENCH, BENCH_TABLE } from '@/landing/data.ts'
-import { cellule, pixelsDeCellule, poserLaCellule } from '@/lib/pixels.ts'
+import { cellule, demiCellule, pixelsDeCellule, pixelsDeDemiCellule, poserLaCellule } from '@/lib/pixels.ts'
 import { PAS_CONTENEUR_REM, SEUIL_HAUTEUR_REM, SEUIL_LISTE_REM, SEUIL_TIROIR_REM, SEUILS_FENETRE_REM } from '@/lib/seuils.ts'
 import { connect } from '@/services/api.ts'
 import { ConnectionProvider, StatusProvider, commencerActivite, partager, useActivite, usePlatformStatus, useSignalerActivite, useStatus } from '@/services/stores.tsx'
@@ -109,6 +109,22 @@ describe('lib/pixels', () => {
     }
   })
 
+  it('pose la demi-cellule en pixels d’écran entiers, 1 au moins, 1,2 px CSS au plus (RD-4)', () => {
+    // Les cinq densités de la mesure 12 : 1 pixel à 1, 1,25 et 1,5 (2 feraient 1,33 px CSS à 1,5), 2 à 2, 3 à 3.
+    expect([1, 1.25, 1.5, 2, 3].map(pixelsDeDemiCellule)).toEqual([1, 1, 1, 2, 3])
+    expect([1, 1.25, 1.5, 2, 3].map((d) => demiCellule(d) * d)).toEqual([1, 1, 1, 2, 3])
+    expect(demiCellule(1)).toBe(1)
+    expect(demiCellule(1.25)).toBeCloseTo(0.8)
+    expect(demiCellule(1.5)).toBeCloseTo(2 / 3)
+    for (let d = 1; d <= 3.0001; d += 0.05) {
+      expect(Number.isInteger(pixelsDeDemiCellule(d))).toBe(true)
+      expect(pixelsDeDemiCellule(d)).toBeGreaterThanOrEqual(1)
+      // La flamme de l'onglet (22 demi-cellules et 1 px de marge) tient dans ses 29 px.
+      expect(demiCellule(d)).toBeLessThanOrEqual(1.2 + 1e-9)
+      expect(22 * demiCellule(d) + 1).toBeLessThanOrEqual(29)
+    }
+  })
+
   it('pose --cellule sur la racine et la suit quand la densité change', () => {
     let rappel: (() => void) | null = null
     vi.spyOn(window, 'matchMedia').mockImplementation(
@@ -130,9 +146,11 @@ describe('lib/pixels', () => {
     vi.stubGlobal('devicePixelRatio', 1.25)
     const fin = poserLaCellule(racine)
     expect(racine.style.getPropertyValue('--cellule')).toBe('2.4px')
+    expect(racine.style.getPropertyValue('--demi-cellule')).toBe('0.8px')
     vi.stubGlobal('devicePixelRatio', 1.75)
     act(() => rappel?.())
     expect(Number.parseFloat(racine.style.getPropertyValue('--cellule')) * 1.75).toBeCloseTo(4)
+    expect(Number.parseFloat(racine.style.getPropertyValue('--demi-cellule')) * 1.75).toBeCloseTo(2)
     fin()
   })
 })
@@ -148,13 +166,13 @@ describe('construction statique', () => {
     expect(espion).not.toHaveBeenCalled()
   })
 
-  it('la présentation dit « non joignable » et mène à l’installation, sans aucun appel ni nouvelle tentative', async () => {
+  it('la présentation dit « injoignable » et mène à l’installation, sans aucun appel ni nouvelle tentative', async () => {
     vi.stubEnv('MODE', 'statique')
     const espion = vi.fn()
     vi.stubGlobal('fetch', espion)
     window.location.hash = '#accueil'
     render(<App />)
-    expect(await screen.findByText('Console non joignable depuis cette page')).toBeInTheDocument()
+    expect(await screen.findByText('Console injoignable depuis cette page')).toBeInTheDocument()
     const liens = screen.getAllByRole('link', { name: /Installer la console/ })
     expect(liens.length).toBeGreaterThanOrEqual(2)
     for (const l of liens) expect(l).toHaveAttribute('href', '#demarrer')
@@ -171,7 +189,7 @@ describe('construction statique', () => {
     vi.stubGlobal('fetch', espion)
     window.location.hash = '#console'
     render(<App />)
-    expect(await screen.findByRole('heading', { name: 'Console non joignable depuis cette page' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Console injoignable depuis cette page' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Réessayer/ })).not.toBeInTheDocument()
     expect(screen.queryByText(/Nouvelles tentatives/)).not.toBeInTheDocument()
     expect(espion).not.toHaveBeenCalled()

@@ -73,7 +73,7 @@ export function Demarrer({ statut }: { statut: PlatformStatus | null }) {
         </div>
       </div>
       <p className="demarrer-cadre">
-        <strong className="demarrer-cadre-titre">Cadre d’usage.</strong> {fr('Prométhée est pensé pour un étudiant en cybersécurité : apprendre, se défendre et s’entraîner en CTF, sur des machines et des sites que tu as le droit de tester.')}
+        <strong className="demarrer-cadre-titre">Cadre d’usage.</strong> {fr('Prométhée est pensé pour les étudiants en cybersécurité. Il t’aide à apprendre, à te défendre et à t’entraîner en CTF, sur des machines et des sites que tu as le droit de tester.')}
       </p>
     </Section>
   )

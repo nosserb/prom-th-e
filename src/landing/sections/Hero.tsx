@@ -79,8 +79,8 @@ function useEchelleDuLogo(rangee: RefObject<HTMLElement | null>): EchelleDuLogo 
 const LIGNE: Record<ConnectionPhase, { kind: IssueKind; mot: string }> = {
   online: { kind: 'reussie', mot: 'Console locale en marche' },
   connecting: { kind: 'en-cours', mot: 'Recherche de la console locale…' },
-  offline: { kind: 'neutre', mot: 'La console n’est pas démarrée' },
-  statique: { kind: 'neutre', mot: 'Console non joignable depuis cette page' },
+  offline: { kind: 'neutre', mot: 'La console ne répond pas' },
+  statique: { kind: 'neutre', mot: 'Console injoignable depuis cette page' },
 }
 
 /**
@@ -150,7 +150,7 @@ function Releve({ phase, statut }: { phase: ConnectionPhase; statut: PlatformSta
       ? ['echec', 'Ollama injoignable']
       : lu.models.selected
         ? [undefined, <span className="t-donnee">{lu.models.selected}</span>]
-        : ['a-toi', 'aucun modèle installé']
+        : ['a-toi', lu.models.installed.length === 0 ? 'aucun modèle installé' : 'aucun modèle choisi']
   const moteur: [IssueKind | undefined, ReactNode] = !lu
     ? [undefined, vide]
     : lu.engine.available
@@ -167,18 +167,18 @@ function Releve({ phase, statut }: { phase: ConnectionPhase; statut: PlatformSta
           <LigneDuReleve rubrique="Moteur" issue={moteur[0]}>
             {moteur[1]}
           </LigneDuReleve>
-          <LigneDuReleve rubrique="Politique" className="hero-releve-politique">{lu ? `${num(lu.policy.read + lu.policy.sensitive)} commandes autorisées, ${num(lu.policy.destructive)} verrouillées` : vide}</LigneDuReleve>
+          <LigneDuReleve rubrique="Politique" className="hero-releve-politique">{lu ? `Refus par défaut : ${num(lu.policy.read + lu.policy.sensitive)} commandes autorisées, ${num(lu.policy.destructive)} destructrices` : vide}</LigneDuReleve>
         </Register>
         {phase === 'offline' || phase === 'statique' ? (
           <div className="hero-releve-phrase">
             {phase === 'statique' ? (
-              <p>Elle tourne sur ta machine et n’écoute que sur {BOUCLE}{'\u00a0'}: une page publiée ne peut pas la joindre.</p>
+              <p>La console est un serveur local. Telle qu’elle est livrée, elle n’écoute que sur {BOUCLE}{'\u00a0'}: une page publiée ne peut pas la joindre.</p>
             ) : (
               <p>
-                Elle tourne sur ta machine et n’écoute que sur {BOUCLE}. Dans le dossier du projet, lance <Ps code="npm start" />.
+                La console est un serveur local. Si elle est arrêtée, lance <Ps code="npm start" /> dans le dossier du projet.
               </p>
             )}
-            <a className="presentation-lien" href="#demarrer">
+            <a className="presentation-lien" href="#demarrer" data-seul="">
               Voir l’installation
             </a>
           </div>
@@ -210,10 +210,10 @@ export function Hero({ statut }: { statut: PlatformStatus | null }) {
         <div className="hero-corps">
           <div className="hero-principal">
             <h1 id={titre} className="t-affiche hero-titre">
-              Une IA de cybersécurité qui tourne sur ton PC, et qui ne fait rien sans toi.
+              Une IA de cybersécurité qui tourne sur ton PC, et qui ne modifie rien sans toi.
             </h1>
             <p className="t-chapeau hero-phrase">
-              {fr('Prométhée lance des commandes PowerShell, lit et modifie tes fichiers, et audite les systèmes que tu as le droit de tester. Le modèle tourne en local avec Ollama. Avant chaque commande, tu vois exactement ce qui va s’exécuter et tu réponds oui ou non.')}
+              {fr('Prométhée lance des commandes PowerShell, lit et modifie tes fichiers, et audite les systèmes que tu as le droit de tester. Le modèle tourne en local avec Ollama. Avant qu’une commande change quoi que ce soit, tu la vois en entier et tu réponds oui ou non.')}
             </p>
             <div className="hero-etat" role="region" aria-label="État de la console locale">
               <div className="hero-rangee">

@@ -15,14 +15,14 @@ import { section } from './Nav.tsx'
 
 /** Les neuf règles. `joue` : la commande de la démonstration qui la montre. */
 const REGLES: readonly { titre: string; texte: string; joue?: PermKind }[] = [
-  { titre: 'Commande en lecture', texte: 'Prométhée n’en propose pas d’autre de lui-même. Affichée avec une phrase d’explication et son verdict. « Ne plus demander » vaut pour son nom, jusqu’à la fin de la session.', joue: 'safe' },
+  { titre: 'Commande en lecture', texte: 'Prométhée a pour consigne de n’en proposer aucune autre de lui-même. Affichée avec une phrase d’explication et son verdict. « Ne plus demander » vaut pour son nom, jusqu’à la fin de la session.', joue: 'safe' },
   { titre: 'Commande sensible', texte: 'Elle écrit, contacte le réseau ou vient de ta liste personnelle : redemandée à chaque fois, avec ce qu’elle écrit et qui elle contacte.', joue: 'write' },
   { titre: 'Commande qui modifie ou supprime', texte: 'Encadré rouge et avertissement. Une commande destructrice est refusée tant que tu ne l’as pas débloquée avec /permissions autoriser.', joue: 'refused' },
   { titre: 'Cible hors périmètre', texte: 'Un test de ports ou un scan n’est permis que sur cette machine et sur les cibles déclarées avec /perimetre, après attestation.' },
-  { titre: 'Création ou modification de fichier', texte: 'Diff en couleur, puis Oui, Oui pour toute la session, ou Non.' },
+  { titre: 'Création ou modification de fichier', texte: 'Diff en couleur, puis Oui, Oui pour toutes les modifications de la session, ou Non.' },
   { titre: 'Fichier hors de ton dossier utilisateur', texte: 'Signalé en rouge, validation demandée à chaque fois.' },
   { titre: 'Lecture et recherche de fichiers', texte: 'Sans question : c’est de la lecture seule.' },
-  { titre: 'Fichier relu ou exécuté plus tard', texte: 'Mémoire PROMETHEE.md, agents, profil PowerShell, dossiers cachés : montrés à chaque fois, même après « Oui pour toute la session ».' },
+  { titre: 'Fichier relu ou exécuté plus tard', texte: 'Mémoire PROMETHEE.md, agents, profil PowerShell, dossiers cachés : montrés à chaque fois, même si tu as autorisé toutes les modifications de la session.' },
   { titre: '! commande', texte: 'Tu l’as tapée toi-même : une lecture part directement, une commande sensible demande une confirmation, un refus de la politique vaut aussi pour toi.' },
 ]
 
