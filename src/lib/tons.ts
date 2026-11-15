@@ -3,7 +3,7 @@
  * Deux signaux qui ne se mélangent jamais (décision 9) : le niveau d'une commande (icône et mot, composant Level) et l'issue
  * d'une opération (carré et mot, composant Issue). Un ton n'est qu'une couleur de rôle : il ne porte aucun sens sans son mot.
  */
-import type { CatalogLevel, ExecSummary, JournalEntry, JournalOutcome, Proposal, ProposalStatus, RiskLevel } from '@shared/types.ts'
+import type { CatalogLevel, ExecSummary, JournalEntry, JournalOutcome, Proposal, ProposalStatus, RiskLevel, WebSearch } from '@shared/types.ts'
 
 /** Les quatre tons d'ARB 2.1. L'or n'est pas un ton. */
 export type Ton = 'sur' | 'attention' | 'danger' | 'eteint'
@@ -124,4 +124,17 @@ export function issueDeLaFin(fin: Pick<ExecSummary, 'exitCode' | 'cancelled' | '
   if (fin.timedOut) return { kind: 'echec', mot: 'Délai dépassé' }
   if (fin.exitCode === null) return { kind: 'echec', mot: 'Échec' }
   return fin.exitCode === 0 ? { kind: 'reussie', mot: 'Réussie, code 0' } : { kind: 'echec', mot: `Échec, code ${fin.exitCode}` }
+}
+
+/** Le texte que le serveur écrit quand tu arrêtes une recherche web (server/brain/brain.ts) : ton geste, pas un échec. */
+export const RECHERCHE_INTERROMPUE = 'Recherche interrompue.'
+
+/**
+ * Issue d'une recherche web du cerveau. `enFlux` : le tour qui la porte est en cours. Une recherche restée « running » hors de
+ * son tour a été coupée (le serveur s'est arrêté pendant qu'elle tournait) : « Annulée ». Arrêtée par toi : « Arrêtée ».
+ */
+export function issueDeLaRecherche(recherche: Pick<WebSearch, 'state' | 'error'>, enFlux: boolean): IssueEtMot {
+  if (recherche.state === 'running') return enFlux ? { kind: 'en-cours', mot: 'En cours' } : { kind: 'neutre', mot: 'Annulée' }
+  if (recherche.state === 'done') return { kind: 'reussie', mot: 'Réussie' }
+  return recherche.error === RECHERCHE_INTERROMPUE ? ARRETEE_PAR_TOI : { kind: 'echec', mot: 'Échec' }
 }

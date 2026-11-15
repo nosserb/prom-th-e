@@ -46,6 +46,7 @@ export class SettingsStore {
       engine: { ...this.defaults.engine, ...saved.engine },
       allowlist: { ...this.defaults.allowlist, ...saved.allowlist },
       ollama: { ...this.defaults.ollama, ...saved.ollama },
+      search: { ...this.defaults.search, ...saved.search },
     }
   }
 
@@ -62,6 +63,7 @@ export class SettingsStore {
       engine: { ...base.engine, ...patch.engine },
       allowlist: { ...base.allowlist, ...patch.allowlist },
       ollama: { ...base.ollama, ...patch.ollama },
+      search: { ...base.search, ...patch.search },
     }
     if (patch.engine?.roots) {
       next.engine.roots = patch.engine.roots.map((root) => {

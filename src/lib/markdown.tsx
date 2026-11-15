@@ -1,19 +1,53 @@
 /**
  * Rendu des réponses du modèle : un sous-ensemble de Markdown, construit en éléments React.
  * Aucun HTML venant du modèle n'est injecté : tout passe par du texte. Un lien n'est rendu que vers http ou https.
+ * Après une recherche web, les numéros cités entre crochets ([1], [2, 3]) deviennent des liens vers leurs sources, quand chaque
+ * numéro en a une (les sources du tour, données par la page). Un numéro sans source reste du texte.
  * Mémorisé : le Cerveau redessine le fil à chaque jeton et à chaque relevé de l'état (toutes les 5 s), seule la réponse dont la
  * source change est recalculée (B-plan P4).
  * La mise en forme est dans composants/markdown.css, réglable par ses variables --md-* (la démo de la présentation, P8).
  */
 import { memo, type ReactNode } from 'react'
+import type { WebSource } from '@shared/types.ts'
 import { Ps } from '@/components/Code.tsx'
 import { cx } from '@/lib/format.ts'
+import { adresseWeb, domaine } from '@/lib/web.ts'
 import '@/styles/composants/markdown.css'
 
 const INLINE = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\))/g
 
-function inline(text: string, keyBase: string): ReactNode[] {
-  return text.split(INLINE).map((part, i) => {
+/** Un renvoi aux sources : un numéro entre crochets, ou plusieurs séparés par des virgules. */
+const RENVOI = /\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\]/g
+
+/** Les renvois d'un texte en liens vers leurs sources. Un renvoi dont un numéro n'a pas de source reste tel quel. */
+function renvoyer(text: string, keyBase: string, sources: readonly WebSource[] | undefined): ReactNode[] {
+  if (!sources || sources.length === 0 || !text.includes('[')) return [text]
+  const out: ReactNode[] = []
+  let fin = 0
+  for (const m of text.matchAll(RENVOI)) {
+    const cibles = (m[1] ?? '').split(',').map((n) => sources.find((s) => s.n === Number(n.trim()) && adresseWeb(s.url)))
+    if (cibles.some((c) => c === undefined)) continue
+    const debut = m.index
+    out.push(text.slice(fin, debut), '[')
+    cibles.forEach((c, i) => {
+      if (!c) return
+      if (i > 0) out.push(', ')
+      out.push(
+        <a key={`${keyBase}-r${debut}-${i}`} className="markdown-renvoi" href={c.url} target="_blank" rel="noopener noreferrer" title={c.title}>
+          {c.n}
+          <span className="sr">, source {domaine(c.url)}</span>
+        </a>,
+      )
+    })
+    out.push(']')
+    fin = debut + m[0].length
+  }
+  out.push(text.slice(fin))
+  return out
+}
+
+function inline(text: string, keyBase: string, sources?: readonly WebSource[]): ReactNode[] {
+  return text.split(INLINE).flatMap((part, i) => {
     const key = `${keyBase}-${i}`
     if (part.startsWith('`') && part.endsWith('`') && part.length > 2) return <code key={key}>{part.slice(1, -1)}</code>
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) return <strong key={key}>{part.slice(2, -2)}</strong>
@@ -24,7 +58,7 @@ function inline(text: string, keyBase: string): ReactNode[] {
           {link[1]}
         </a>
       )
-    return part
+    return renvoyer(part, key, sources)
   })
 }
 
@@ -32,9 +66,9 @@ const SHELL_LANGS = new Set(['powershell', 'ps1', 'ps', 'pwsh', 'shell', 'consol
 
 /**
  * `curseur` : la réponse s'écrit encore. Le curseur ambre plein suit le dernier texte (MVT 19), posé par la feuille, sans
- * clignoter : la page le retire à la fin de la réponse.
+ * clignoter : la page le retire à la fin de la réponse. `sources` : celles de la recherche web du tour, pour les renvois [n].
  */
-export const Markdown = memo(function Markdown({ source, curseur = false, className }: { source: string; curseur?: boolean; className?: string }) {
+export const Markdown = memo(function Markdown({ source, curseur = false, className, sources }: { source: string; curseur?: boolean; className?: string; sources?: readonly WebSource[] | undefined }) {
   const blocks: ReactNode[] = []
   const lines = source.replace(/\r\n/g, '\n').split('\n')
   let i = 0
@@ -70,7 +104,7 @@ export const Markdown = memo(function Markdown({ source, curseur = false, classN
     if (heading) {
       blocks.push(
         <p key={key++} className="markdown-titre">
-          {inline(heading[2] ?? '', `h${key}`)}
+          {inline(heading[2] ?? '', `h${key}`, sources)}
         </p>,
       )
       i++
@@ -81,7 +115,7 @@ export const Markdown = memo(function Markdown({ source, curseur = false, classN
       const ordered = /^\s*\d/.test(line)
       const items: ReactNode[] = []
       while (i < lines.length && bullet.test(lines[i] ?? '')) {
-        items.push(<li key={items.length}>{inline((lines[i] ?? '').replace(bullet, ''), `l${key}-${items.length}`)}</li>)
+        items.push(<li key={items.length}>{inline((lines[i] ?? '').replace(bullet, ''), `l${key}-${items.length}`, sources)}</li>)
         i++
       }
       blocks.push(ordered ? <ol key={key++}>{items}</ol> : <ul key={key++}>{items}</ul>)
@@ -91,7 +125,7 @@ export const Markdown = memo(function Markdown({ source, curseur = false, classN
     while (i < lines.length && (lines[i] ?? '').trim() !== '' && !/^\s*```/.test(lines[i] ?? '') && !bullet.test(lines[i] ?? '') && !/^#{1,4}\s/.test(lines[i] ?? '')) paragraph.push(lines[i++] ?? '')
     blocks.push(
       <p key={key++}>
-        {paragraph.flatMap((text, n) => [...(n > 0 ? [<br key={`br${n}`} />] : []), ...inline(text, `p${key}-${n}`)])}
+        {paragraph.flatMap((text, n) => [...(n > 0 ? [<br key={`br${n}`} />] : []), ...inline(text, `p${key}-${n}`, sources)])}
       </p>,
     )
   }

@@ -123,6 +123,9 @@ export function detailDuJournal(entry: Pick<JournalEntry, 'kind' | 'outcome' | '
       return entry.outcome === 'ok' ? fr(detail) : detail
     case 'system':
       return frCadre(detail)
+    // « 6 sources, lieu : {nom} » : le nom du lieu reste tel que la carte l'a trouvé. Une erreur garde son littéral entre guillemets.
+    case 'search':
+      return entry.outcome === 'ok' ? frCadre(detail) : frProse(detail)
     default:
       return detail
   }

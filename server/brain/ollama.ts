@@ -1,7 +1,7 @@
 /** Fournisseur Ollama : API HTTP locale (/api/version, /api/tags, /api/ps, /api/chat). */
 import type { LoadedModel, ModelInfo } from '../../shared/types.ts'
 import { AppError } from '../errors.ts'
-import type { ChatChunk, ChatRequest, ChatTurn, ModelProvider, ProviderHealth } from './provider.ts'
+import type { ChatChunk, ChatRequest, ChatTurn, ModelProvider, ProviderHealth, StructuredRequest } from './provider.ts'
 
 interface OllamaMessage {
   role: string
@@ -188,14 +188,14 @@ export class OllamaProvider implements ModelProvider {
     }
   }
 
-  async structured(request: { model: string; messages: ChatTurn[]; schema: Record<string, unknown>; timeoutMs: number }): Promise<unknown> {
+  async structured(request: StructuredRequest): Promise<unknown> {
     let res: Response
     try {
       res = await fetch(`${this.baseUrl}/api/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: AbortSignal.timeout(request.timeoutMs),
-        body: JSON.stringify({ model: request.model, messages: request.messages.map(toOllama), stream: false, format: request.schema, think: false, options: { temperature: 0, num_predict: 40 } }),
+        body: JSON.stringify({ model: request.model, messages: request.messages.map(toOllama), stream: false, format: request.schema, think: false, options: { temperature: 0, num_predict: request.maxTokens ?? 40 } }),
       })
     } catch (err) {
       throw unreachable(this.baseUrl, err)

@@ -178,6 +178,10 @@ function Faits({ s, latence }: { s: PlatformStatus; latence: number | null }) {
               {s.ollama.available ? `${s.ollama.latencyMs}\u00a0ms` : 'coupée'}
             </Fact>
             <Fact label="Serveur ↔ PowerShell">{s.engine.available ? 'opérationnelle' : 'coupée'}</Fact>
+            {/* La recherche web : SearXNG, sur cette machine. Désactivée dans les réglages, le serveur ne l'interroge pas. */}
+            <Fact label="Serveur ↔ SearXNG" literal={s.search.enabled && s.search.available}>
+              {!s.search.enabled ? 'recherche désactivée' : s.search.available ? `${s.search.latencyMs ?? '?'} ms` : 'coupée'}
+            </Fact>
             <Fact label="TUI prmt">
               {!s.tui.linked ? (
                 <>
@@ -194,7 +198,7 @@ function Faits({ s, latence }: { s: PlatformStatus; latence: number | null }) {
         </Cell>
       </Register>
       <p className="phrase-note tdb-faits-note">
-        Le modèle, l’isolation et le délai par commande se changent dans les <a href={href({ page: 'settings' })}>réglages</a>.
+        Le modèle, l’isolation, le délai par commande et la recherche web se changent dans les <a href={href({ page: 'settings' })}>réglages</a>.
       </p>
     </details>
   )
@@ -401,7 +405,7 @@ const Graphique = memo(function Graphique({ days, vide }: { days: readonly DaySt
 
 // ------------------------------------------------------------------ Dernières opérations
 
-const TYPE: Record<JournalKind, string> = { command: 'Commande', refusal: 'Refus', audit: 'Audit', ai: 'Cerveau', scope: 'Périmètre', settings: 'Réglages', security: 'Garde', system: 'Système' }
+const TYPE: Record<JournalKind, string> = { command: 'Commande', refusal: 'Refus', audit: 'Audit', ai: 'Cerveau', search: 'Recherche', scope: 'Périmètre', settings: 'Réglages', security: 'Garde', system: 'Système' }
 
 /** Titre de l'opération (une commande en mono, colorée comme au journal), la marque TUI, le type sous 44 rem, puis le détail. */
 function Operation({ entree }: { entree: JournalEntry }) {

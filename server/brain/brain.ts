@@ -6,12 +6,28 @@
  * decide(), déclenché par un clic de l'utilisateur, qui lance la commande via le moteur.
  */
 import { randomBytes } from 'node:crypto'
-import type { BrainEvent, ChatMessage, Conversation, LoadedModel, ModelInfo, Proposal, Settings, Verdict } from '../../shared/types.ts'
+import type { BrainEvent, ChatMessage, Conversation, LoadedModel, ModelInfo, Place, Proposal, Settings, Verdict, WebSearch } from '../../shared/types.ts'
 import { AppError, badRequest, describeError } from '../errors.ts'
 import type { Engine, Execution } from '../engine/engine.ts'
 import type { Journal } from '../journal.ts'
+import { cut, placeCandidates, type SearchBackend } from '../search/searxng.ts'
 import type { ConversationStore } from './conversations.ts'
-import { COMMAND_TOOL, ROUTER_SCHEMA, ROUTER_SYSTEM, TOOL_NAME, refusalText, systemPrompt, toolResultText, unverifiedValues } from './prompt.ts'
+import {
+  COMMAND_TOOL,
+  ROUTER_SCHEMA,
+  ROUTER_SYSTEM,
+  SEARCH_ROUTER_SCHEMA,
+  SEARCH_ROUTER_SYSTEM,
+  SEARCH_TOOL_NAME,
+  TOOL_NAME,
+  refusalText,
+  searchAnswerRules,
+  searchResultText,
+  searchRouterInput,
+  systemPrompt,
+  toolResultText,
+  unverifiedValues,
+} from './prompt.ts'
 import type { ChatTurn, ModelProvider, ToolCall } from './provider.ts'
 
 export interface BrainDeps {
@@ -20,7 +36,17 @@ export interface BrainDeps {
   journal: Journal
   settings: () => Settings
   store: ConversationStore
+  /** SearXNG sur cette machine. Interrogé seulement si la recherche est active dans les réglages. */
+  search: () => SearchBackend
 }
+
+/** Ce que décide le classificateur de recherche : la requête à envoyer, et le lieu à montrer s'il y en a un. */
+export interface SearchPlan {
+  query: string
+  place: string | null
+}
+
+type Mode = 'action' | 'explication' | 'search'
 
 const MAX_REFUSALS = 3
 const id16 = (): string => randomBytes(8).toString('hex')
@@ -44,7 +70,12 @@ export function toTurns(conversation: Conversation): ChatTurn[] {
   const turns: ChatTurn[] = []
   for (const m of conversation.messages) {
     if (m.role === 'user') turns.push({ role: 'user', content: m.content })
-    else if (m.proposal) {
+    else if (m.search) {
+      // La recherche se présente au modèle comme un appel d'outil suivi de son résultat
+      const args = { requete: m.search.query, ...(m.search.placeQuery ? { lieu: m.search.placeQuery } : {}) }
+      turns.push({ role: 'assistant', content: '', toolCalls: [{ name: SEARCH_TOOL_NAME, arguments: args }] })
+      turns.push({ role: 'tool', toolName: SEARCH_TOOL_NAME, content: searchResultText(m.search) })
+    } else if (m.proposal) {
       turns.push({ role: 'assistant', content: m.content, toolCalls: [{ name: TOOL_NAME, arguments: { commande: m.proposal.command, explication: m.proposal.explanation } }] })
       turns.push({ role: 'tool', toolName: TOOL_NAME, content: proposalResult(m.proposal) })
     } else if (m.content) turns.push({ role: 'assistant', content: m.content })
@@ -95,6 +126,87 @@ export class Brain {
     }
   }
 
+  /**
+   * Faut-il chercher sur internet avant de répondre ? Un appel à part, mesuré seul (.equipe/recherche/mesure-routeur.md).
+   * En cas de doute ou d'erreur : pas de recherche, le tour se passe comme avant.
+   */
+  async searchPlan(conversation: Conversation): Promise<SearchPlan | null> {
+    const messages = conversation.messages
+    let last = ''
+    let previousAnswer: string | null = null
+    let previousRequest: string | null = null
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i]
+      if (!m) continue
+      if (m.role === 'user' && !last) last = m.content
+      else if (last && m.role === 'assistant' && m.content && previousAnswer === null) previousAnswer = m.content
+      else if (previousAnswer !== null && m.role === 'user') {
+        previousRequest = m.content
+        break
+      }
+    }
+    if (!last) return null
+    try {
+      const out = (await this.deps.provider().structured({
+        model: conversation.model,
+        messages: [
+          { role: 'system', content: SEARCH_ROUTER_SYSTEM },
+          { role: 'user', content: searchRouterInput(last, previousAnswer, previousRequest) },
+        ],
+        schema: SEARCH_ROUTER_SCHEMA,
+        timeoutMs: 20_000,
+        maxTokens: 120,
+      })) as { chercher?: unknown; requete?: unknown; lieu?: unknown }
+      // Sans requête, le classement n'est pas sûr (« affiche la date du jour » sortait ainsi) : pas de recherche
+      const query = typeof out?.requete === 'string' ? out.requete.trim() : ''
+      if (out?.chercher !== true || !query) return null
+      const place = typeof out.lieu === 'string' && out.lieu.trim() ? cut(out.lieu.trim(), 120) : null
+      return { query: cut(query.replace(/\s+/g, ' '), 200), place }
+    } catch {
+      return null
+    }
+  }
+
+  /** La recherche elle-même : un message sans texte qui porte la requête, les sources et le lieu. */
+  private async *search(conversation: Conversation, model: ModelInfo, plan: SearchPlan, signal: AbortSignal): AsyncGenerator<BrainEvent, WebSearch> {
+    const { journal, store } = this.deps
+    const running: WebSearch = { query: plan.query, state: 'running', sources: [], placeQuery: plan.place, place: null, error: null, durationMs: null }
+    const message: ChatMessage = { id: id16(), role: 'assistant', content: '', at: new Date().toISOString(), model: model.name, search: running }
+    conversation.messages.push(message)
+    store.save(conversation)
+    yield { type: 'message', message: { ...message } }
+
+    const started = performance.now()
+    const backend = this.deps.search()
+    // Le lieu : la requête d'abord, plus précise que « lieu » qui se réduit souvent à la ville (mesure-lieux.ts : 8 lieux
+    // justes sur 12 au lieu de 6), puis « lieu ». L'un après l'autre, en même temps que la recherche générale.
+    const findPlace = async (): Promise<Place | null> => {
+      for (const candidate of plan.place ? placeCandidates(plan.query, plan.place) : []) {
+        const found = await backend.place(candidate, signal)
+        if (found) return found
+      }
+      return null
+    }
+    const [web, place] = await Promise.allSettled([backend.web(plan.query, signal), findPlace()])
+    const durationMs = Math.round(performance.now() - started)
+    const search: WebSearch =
+      web.status === 'fulfilled'
+        ? { ...running, state: 'done', sources: web.value, place: place.status === 'fulfilled' ? place.value : null, durationMs }
+        : { ...running, state: 'failed', place: place.status === 'fulfilled' ? place.value : null, error: signal.aborted ? 'Recherche interrompue.' : describeError(web.reason).message, durationMs }
+    message.search = search
+    store.save(conversation)
+    const detail = search.state === 'done' ? `${search.sources.length} source${search.sources.length > 1 ? 's' : ''}${search.place ? `, lieu : ${search.place.name}` : ''}` : (search.error ?? undefined)
+    journal.add({
+      kind: 'search',
+      outcome: search.state === 'done' ? 'ok' : signal.aborted ? 'cancelled' : 'error',
+      title: `Recherche web : ${cut(plan.query, 100)}`,
+      detail,
+      data: { query: plan.query, place: search.place?.name ?? plan.place, sources: search.sources.map((s) => s.url), conversation: conversation.id, origin: 'console' },
+    })
+    yield { type: 'search', messageId: message.id, search }
+    return search
+  }
+
   /** Envoie un message de l'utilisateur. Les vérifications ont lieu avant le premier événement. */
   async send(conversationId: string, text: string): Promise<AsyncGenerator<BrainEvent>> {
     const { store, provider } = this.deps
@@ -115,8 +227,16 @@ export class Brain {
     return (async function* (): AsyncGenerator<BrainEvent> {
       try {
         yield { type: 'message', message: user }
-        const mode = model.capabilities.includes('tools') ? await self.classify(conversation) : 'explication'
-        yield* self.generate(conversation, model, mode, controller.signal)
+        // L'un après l'autre, comme pendant la mesure : lancés ensemble, Ollama les calcule en lot et le classement de la
+        // recherche change (65/68 au lieu de 66/68, lieux moins précis) pour presque rien de gagné (0,68 s contre 0,76 s).
+        const plan = self.deps.settings().search.enabled ? await self.searchPlan(conversation) : null
+        if (plan) {
+          const search = yield* self.search(conversation, model, plan, controller.signal)
+          if (!controller.signal.aborted) yield* self.generate(conversation, model, 'search', controller.signal, search)
+        } else {
+          const mode = model.capabilities.includes('tools') ? await self.classify(conversation) : 'explication'
+          yield* self.generate(conversation, model, mode, controller.signal)
+        }
         yield { type: 'done' }
       } finally {
         self.generating.delete(conversationId)
@@ -197,10 +317,15 @@ export class Brain {
     })()
   }
 
-  private async *generate(conversation: Conversation, model: ModelInfo, mode: 'action' | 'explication', signal: AbortSignal): AsyncGenerator<BrainEvent> {
+  /**
+   * Réponse du modèle. Après une recherche (mode « search »), l'outil de commande n'est pas proposé : un texte venu
+   * d'internet ne doit pas pouvoir pousser le modèle à proposer une commande dans ce tour.
+   */
+  private async *generate(conversation: Conversation, model: ModelInfo, mode: Mode, signal: AbortSignal, search: WebSearch | null = null): AsyncGenerator<BrainEvent> {
     const { provider, engine, journal, settings, store } = this.deps
     const withTools = mode === 'action' && model.capabilities.includes('tools') && engine.available
     const cwd = engine.defaultCwd()
+    const system = search ? `${systemPrompt(cwd, false)}\n\n${searchAnswerRules(search)}` : systemPrompt(cwd, withTools)
     let refusals = 0
 
     for (;;) {
@@ -213,7 +338,7 @@ export class Brain {
         const turns = toTurns({ ...conversation, messages: conversation.messages.slice(0, -1) })
         const chunks = provider().chat({
           model: model.name,
-          messages: [{ role: 'system', content: systemPrompt(cwd, withTools) }, ...turns],
+          messages: [{ role: 'system', content: system }, ...turns],
           ...(withTools ? { tools: [COMMAND_TOOL] } : {}),
           signal,
           firstTokenTimeoutMs: settings().ollama.replyTimeoutSec * 1000,
@@ -252,7 +377,9 @@ export class Brain {
       if (!call) {
         const outputs = conversation.messages.flatMap((m) => (m.proposal?.result ? [m.proposal.result.output, m.proposal.command] : []))
         if (outputs.length > 0) {
-          const references = [...outputs, ...conversation.messages.filter((m) => m.role === 'user').map((m) => m.content)].join('\n')
+          // Les résultats de recherche comptent aussi comme source : un prix lu sur le web n'est pas inventé
+          const found = conversation.messages.flatMap((m) => (m.search ? [searchResultText(m.search)] : []))
+          const references = [...outputs, ...found, ...conversation.messages.filter((m) => m.role === 'user').map((m) => m.content)].join('\n')
           const missing = unverifiedValues(message.content, references)
           if (missing.length > 0) message.unverified = missing.slice(0, 12)
         }

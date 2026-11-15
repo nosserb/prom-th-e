@@ -1,0 +1,35 @@
+# SearXNG pour Prométhée : le moteur de recherche web, installé chez toi, sans clé ni compte.
+# Il interroge plusieurs moteurs (Google, Bing, DuckDuckGo, Brave, Wikipédia…) et rend leurs résultats en JSON.
+# Cartes : la catégorie « map » passe par Photon (données d'OpenStreetMap) et donne les coordonnées d'un lieu.
+# Les moteurs openstreetmap (Nominatim) et wikidata exigent une adresse de contact (general.contact_url), envoyée
+# à leurs serveurs. Elle n'est pas remplie : ils ne se chargent pas, et les cartes viennent de Photon seul.
+# Photon suspend un moment après une rafale de requêtes. Une question de lieu à la fois ne pose pas de problème.
+#
+# Copié par scripts/searxng.ts dans Documents\Promethee\searxng\, puis monté dans le conteneur.
+# Le secret n'est pas ici : scripts/searxng.ts le tire au hasard et le passe par SEARXNG_SECRET.
+# Le conteneur n'écoute que sur 127.0.0.1:8888 : rien d'autre sur le réseau ne peut s'en servir.
+
+use_default_settings: true
+
+general:
+  instance_name: "Prométhée"
+  enable_metrics: false
+
+search:
+  safe_search: 1
+  autocomplete: ""
+  default_lang: "fr-FR"
+  # json : la sortie que lit la console. html : la page de SearXNG, utile pour vérifier à la main.
+  formats:
+    - html
+    - json
+
+server:
+  # Le limiteur protège une instance publique et demande Valkey : inutile pour un seul utilisateur, en local.
+  limiter: false
+  public_instance: false
+  image_proxy: false
+  method: "GET"
+
+ui:
+  default_locale: "fr"

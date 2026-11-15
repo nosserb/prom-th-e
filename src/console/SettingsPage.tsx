@@ -15,7 +15,7 @@
  */
 import { ChevronRight, Lock, LockOpen, Plus, Trash2, X } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
-import type { CatalogItem, CatalogLevel, ModelInfo, Settings } from '@shared/types.ts'
+import type { CatalogItem, CatalogLevel, ModelInfo, PlatformStatus, Settings } from '@shared/types.ts'
 import type { SettingsPatch } from '@shared/schemas.ts'
 import { Button } from '@/components/Button.tsx'
 import { Field, Input, Range, SearchField, Select, Switch } from '@/components/Field.tsx'
@@ -27,6 +27,7 @@ import { Segmented } from '@/components/Tabs.tsx'
 import { PageHead } from '@/components/Text.tsx'
 import { fr, num, plural } from '@/lib/format.ts'
 import { gesteVu } from '@/lib/geste.ts'
+import { frProse } from '@/lib/litteraux.ts'
 import { enLocal } from '@/lib/reseau.ts'
 import type { PartieDesReglages } from '@/lib/router.ts'
 import { pxParRem, SEUIL_HAUTEUR_REM } from '@/lib/seuils.ts'
@@ -37,11 +38,12 @@ import '@/styles/console/reglages.css'
 
 type Bascule = 'constrainedLanguage' | 'confirmRead'
 type FiltreNiveau = CatalogLevel | 'all'
-type Partie = 'cerveau' | 'moteur' | 'dossiers' | 'blanche' | 'serveur'
+type Partie = 'cerveau' | 'recherche' | 'moteur' | 'dossiers' | 'blanche' | 'serveur'
 
 const PARTIES: readonly { id: Partie; label: string }[] = [
   { id: 'moteur', label: 'Moteur' },
   { id: 'cerveau', label: 'Cerveau' },
+  { id: 'recherche', label: 'Recherche web' },
   { id: 'dossiers', label: 'Dossiers' },
   { id: 'blanche', label: 'Liste blanche' },
   { id: 'serveur', label: 'Serveur' },
@@ -76,6 +78,8 @@ const ACTIVER: Record<Bascule, string> = { constrainedLanguage: 'Mode contraint 
 interface Enregistrement {
   toutDeSuite?: boolean
   ton?: Extract<ToastTone, 'ok' | 'info'>
+  /** Le message du serveur quand il refuse, pour le champ qui l'a envoyé. */
+  surRefus?(message: string): void
 }
 const TOUT_DE_SUITE: Enregistrement = { toutDeSuite: true }
 /**
@@ -211,6 +215,40 @@ const LigneBlanche = memo(function LigneBlanche({ item, lectureAussitot, onDeblo
   )
 })
 
+/** Ce que fait la recherche web, et où partent les requêtes (CONTRAT.md §1 et §5). */
+const PHRASE_DE_LA_RECHERCHE = fr(
+  'Quand une question le demande, Prométhée cherche sur internet avant de répondre, et la conversation montre la requête et les sources. La requête part vers SearXNG, sur cette machine, qui interroge Google, Bing, DuckDuckGo et Brave. La carte d’un lieu vient d’OpenStreetMap.',
+)
+
+/**
+ * L'état de SearXNG, tel que le serveur l'a relevé (PlatformStatus.search, relu toutes les 5 s) : désactivée, sa latence, ou
+ * l'erreur du serveur, qui dit quoi lancer. `etat` null : le premier relevé n'est pas arrivé.
+ */
+function EtatDeLaRecherche({ active, etat }: { active: boolean; etat: PlatformStatus['search'] | null }) {
+  if (active && etat?.enabled && !etat.available) {
+    return (
+      <Message issue="echec" word="Injoignable">
+        {frProse(etat.error ?? 'SearXNG ne répond pas.')}
+      </Message>
+    )
+  }
+  return (
+    <DataList>
+      <Fact label="État de SearXNG">
+        {!active ? (
+          'Désactivée'
+        ) : etat?.enabled && etat.available ? (
+          <>
+            Répond en <span className="t-donnee">{etat.latencyMs ?? '?'}{' '}ms</span>
+          </>
+        ) : (
+          <span className="t-donnee">…</span>
+        )}
+      </Fact>
+    </DataList>
+  )
+}
+
 /** Titre d'une partie : cible des ancres, il reçoit le focus quand on y va. */
 function Titre({ partie, children }: { partie: Partie; children: string }) {
   return (
@@ -237,6 +275,8 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
   const [aDebloquer, setADebloquer] = useState<CatalogItem | null>(null)
   const [tape, setTape] = useState('')
   const [url, setUrl] = useState<string | null>(null)
+  const [urlRecherche, setUrlRecherche] = useState<string | null>(null)
+  const [refusRecherche, setRefusRecherche] = useState<string | null>(null)
   const [dossier, setDossier] = useState('')
   const [commande, setCommande] = useState('')
   const [niveauAjoute, setNiveauAjoute] = useState<'read' | 'sensitive'>('sensitive')
@@ -275,12 +315,12 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
    * revient en arrière sur un refus. Jamais pour une protection. `ton` : celui du toast de réussite, `info` quand le changement
    * relâche une protection (`RELACHE`), le vert sinon.
    */
-  const save = async (patch: SettingsPatch, fait: string, { toutDeSuite = false, ton = 'ok' }: Enregistrement = {}): Promise<boolean> => {
+  const save = async (patch: SettingsPatch, fait: string, { toutDeSuite = false, ton = 'ok', surRefus }: Enregistrement = {}): Promise<boolean> => {
     const n = ++sequence.current
     if (toutDeSuite) {
       setLocal((avant) => {
         const base = avant ?? settings.data
-        return base ? { model: patch.model === undefined ? base.model : patch.model, engine: { ...base.engine, ...patch.engine }, allowlist: { ...base.allowlist, ...patch.allowlist }, ollama: { ...base.ollama, ...patch.ollama } } : avant
+        return base ? { model: patch.model === undefined ? base.model : patch.model, engine: { ...base.engine, ...patch.engine }, allowlist: { ...base.allowlist, ...patch.allowlist }, ollama: { ...base.ollama, ...patch.ollama }, search: { ...base.search, ...patch.search } } : avant
       })
     }
     try {
@@ -297,6 +337,7 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
         settings.reload()
       }
       toast('erreur', 'Réglage refusé', errorMessage(err))
+      surRefus?.(errorMessage(err))
       return false
     }
   }
@@ -468,6 +509,53 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
             />
           </Band>
         </div>
+
+        <Band labelledBy="reglages-recherche" className="reglages-partie" head={<Titre partie="recherche">Recherche web</Titre>}>
+          <p className="phrase-note">{PHRASE_DE_LA_RECHERCHE}</p>
+          <Switch
+            label="Chercher sur internet quand une question le demande"
+            description="Désactivée, aucune requête ne part et aucune carte ne s’affiche."
+            checked={s.search.enabled}
+            onChange={(v) => void save({ search: { enabled: v } }, v ? 'Recherche web activée' : 'Recherche web désactivée', v ? RELACHE : {})}
+          />
+          <form
+            className="reglages-rangee"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (urlRecherche === null) return
+              setRefusRecherche(null)
+              void save({ search: { url: urlRecherche.trim() } }, 'Adresse de SearXNG enregistrée', { toutDeSuite: true, surRefus: (m) => setRefusRecherche(m.replace(/^search\.url : /, '')) }).then((ok) => ok && setUrlRecherche(null))
+            }}
+          >
+            <Field
+              label="Adresse de SearXNG"
+              help={
+                <>
+                  Sur cette machine seulement. <span className="t-donnee">npm run searxng</span> l’installe et le démarre sur <span className="t-donnee">http://127.0.0.1:8888</span>.
+                </>
+              }
+              error={refusRecherche ?? undefined}
+              className="reglages-champ"
+            >
+              <Input
+                mono
+                value={urlRecherche ?? s.search.url}
+                onChange={(e) => {
+                  setUrlRecherche(e.target.value)
+                  setRefusRecherche(null)
+                }}
+                spellCheck={false}
+                autoComplete="off"
+              />
+            </Field>
+            <span className="reglages-action">
+              <Button type="submit" disabled={urlRecherche === null || urlRecherche.trim() === s.search.url}>
+                Enregistrer
+              </Button>
+            </span>
+          </form>
+          <EtatDeLaRecherche active={s.search.enabled} etat={status?.search ?? null} />
+        </Band>
 
         <Band labelledBy="reglages-dossiers" className="reglages-partie" head={<Titre partie="dossiers">Dossiers autorisés</Titre>}>
           <p className="phrase-note">Les commandes s’exécutent dans ces dossiers, et la politique refuse les écritures en dehors, sauf pour une commande ajoutée à la main.</p>

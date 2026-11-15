@@ -105,6 +105,11 @@ export async function apiText(path: string): Promise<string> {
   return (await send('GET', path, undefined, undefined, true)).text()
 }
 
+/** Lit une ressource binaire avec le jeton de session : une tuile de la carte, qu'une balise <img> ne pourrait pas demander. */
+export async function apiBlob(path: string, signal?: AbortSignal): Promise<Blob> {
+  return (await send('GET', path, undefined, signal, true)).blob()
+}
+
 /** Lit un flux d'événements (une ligne JSON par événement) et appelle onEvent au fur et à mesure. */
 /*
  * Exécutions en vol depuis cette page : un flux POST /api/engine/run ouvert. Compté dès l'appel, avant la réponse du serveur :

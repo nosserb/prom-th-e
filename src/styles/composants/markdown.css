@@ -59,6 +59,11 @@
   .markdown a:hover {
     color: var(--texte);
   }
+  /* Renvoi à une source de la recherche web, [1] : le numéro est le lien, en chiffres tabulaires. */
+  .markdown-renvoi {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
   /* Bloc d'un langage autre que PowerShell : la boîte du bloc de code, le texte tel quel. */
   .markdown-brut {
     padding: var(--esp-3) var(--esp-4);

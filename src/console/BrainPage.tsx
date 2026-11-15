@@ -16,8 +16,8 @@
  * Le fil ne colle au bas que si tu y es. Chaque tour est mémorisé : un jeton ne redessine que la réponse qui s'écrit.
  */
 import { Brain, ChevronDown, CircleStop, Eye, MessagesSquare, Plus, Send, Trash2, X } from 'lucide-react'
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
-import type { BrainEvent, ChatMessage, Conversation, ConversationSummary, PlatformStatus, Proposal, ProposalStatus, TuiSession } from '@shared/types.ts'
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import type { BrainEvent, ChatMessage, Conversation, ConversationSummary, PlatformStatus, Proposal, ProposalStatus, TuiSession, WebSource } from '@shared/types.ts'
 import { Flame } from '@/components/brand.tsx'
 import { Button, IconButton } from '@/components/Button.tsx'
 import { Output, Ps } from '@/components/Code.tsx'
@@ -32,10 +32,12 @@ import { ago, bytes, duration, fr, num, plural } from '@/lib/format.ts'
 import { Markdown } from '@/lib/markdown.tsx'
 import { PAS_CONTENEUR_REM, pxParRem, SEUILS_FENETRE_REM, useAuMoins } from '@/lib/seuils.ts'
 import { ARRETEE_PAR_TOI, issueDeLaFin, issueDeLaProposition, niveauDuRisque } from '@/lib/tons.ts'
+import { useSecondes } from '@/lib/useSecondes.ts'
 import { api, apiStream, errorMessage } from '@/services/api.ts'
 import { commencerActivite, useConnection, useLoad, useStatus, useToast } from '@/services/stores.tsx'
 import { ActionDeBarre, useActionDeBarre } from './actionDeBarre.tsx'
 import { Refus, VerdictDetails } from './command.tsx'
+import { RechercheWeb } from './recherche.tsx'
 import '@/styles/console/cerveau.css'
 
 type Modeles = PlatformStatus['models']
@@ -60,18 +62,6 @@ const TITRE_DE_LA_PROPOSITION: Record<ProposalStatus, string> = {
   refused: 'Commande refusée par la politique',
   denied: 'Commande écartée',
   expired: 'Commande expirée',
-}
-
-/** Secondes écoulées depuis `depuis`, rafraîchies chaque seconde, null sans départ. */
-function useSecondes(depuis: number | null): number | null {
-  const [maintenant, setMaintenant] = useState(() => Date.now())
-  useEffect(() => {
-    if (depuis === null) return
-    setMaintenant(Date.now())
-    const minuterie = window.setInterval(() => setMaintenant(Date.now()), 1000)
-    return () => window.clearInterval(minuterie)
-  }, [depuis])
-  return depuis === null ? null : Math.max(0, Math.floor((maintenant - depuis) / 1000))
 }
 
 /**
@@ -335,12 +325,14 @@ interface TourProps {
   enTete: boolean
   occupe: boolean
   frais: boolean
+  /** Les sources de la recherche web de ce tour, pour les renvois [n] de la réponse. */
+  sources: readonly WebSource[] | undefined
   onRelire(p: Proposal): void
   onEcarter(p: Proposal): void
 }
 
 /** Un tour de parole : la marge de 48 px (« Toi », ou la flamme de Prométhée), puis le texte. Mémorisé (B-plan P4). */
-const Tour = memo(function Tour({ message, enFlux, flamme, live, enTete, occupe, frais, onRelire, onEcarter }: TourProps) {
+const Tour = memo(function Tour({ message, enFlux, flamme, live, enTete, occupe, frais, sources, onRelire, onEcarter }: TourProps) {
   if (message.role === 'user') {
     return (
       <div className="cerveau-tour" data-qui="toi">
@@ -349,17 +341,20 @@ const Tour = memo(function Tour({ message, enFlux, flamme, live, enTete, occupe,
       </div>
     )
   }
-  const attend = enFlux && !message.content && !message.proposal && !message.error
+  const attend = enFlux && !message.content && !message.proposal && !message.error && !message.search
+  // Une recherche web en cours : la flamme vacille comme avant le premier jeton.
+  const cherche = enFlux && message.search?.state === 'running'
   const stats = message.stats && message.stats.tokens > 0 ? message.stats : null
   return (
     <div className="cerveau-tour" data-qui="modele" aria-busy={enFlux ? true : undefined}>
       <span className="cerveau-marge">
-        {flamme ? <Flame animated={attend} className="cerveau-flamme" /> : null}
+        {flamme ? <Flame animated={attend || cherche} className="cerveau-flamme" /> : null}
         <span className="sr">Prométhée</span>
       </span>
       <div className="cerveau-reponse">
         {attend ? <p className="cerveau-attente">Réflexion du modèle</p> : null}
-        {message.content ? <Markdown source={message.content} curseur={enFlux && !message.proposal && !stats} /> : null}
+        {message.search ? <RechercheWeb search={message.search} enFlux={enFlux} /> : null}
+        {message.content ? <Markdown source={message.content} curseur={enFlux && !message.proposal && !stats} sources={sources} /> : null}
         {message.proposal ? <Proposition proposal={message.proposal} live={live} enTete={enTete} occupe={occupe} frais={frais} onRelire={onRelire} onEcarter={onEcarter} /> : null}
         {message.unverified && message.unverified.length > 0 ? (
           <Message issue="a-toi" word="À vérifier">
@@ -508,6 +503,9 @@ export default function BrainPage() {
         break
       case 'stats':
         setMessages((all) => all.map((m) => (m.id === event.messageId ? { ...m, stats: event.stats } : m)))
+        break
+      case 'search':
+        setMessages((all) => all.map((m) => (m.id === event.messageId ? { ...m, search: event.search } : m)))
         break
       case 'error':
       case 'done':
@@ -685,6 +683,17 @@ export default function BrainPage() {
   const charge = modeles?.loaded.some((m) => m.name === modeles.selected) ?? false
   // Une flamme dans le fil (critère 12) : sur le tour qui attend, sinon sur la dernière réponse.
   const derniereReponse = enAttente ? null : ([...messages].reverse().find((m) => m.role === 'assistant')?.id ?? null)
+  // Les sources d'une recherche web valent pour les réponses de son tour, jusqu'à ta question suivante : leurs renvois [n] y sont des liens.
+  const renvois = useMemo(() => {
+    const parReponse = new Map<string, readonly WebSource[]>()
+    let courantes: readonly WebSource[] = []
+    for (const m of messages) {
+      if (m.role === 'user') courantes = []
+      else if (m.search) courantes = m.search.sources
+      else if (courantes.length > 0) parReponse.set(m.id, courantes)
+    }
+    return parReponse
+  }, [messages])
 
   const conversations = (
     <Conversations
@@ -815,6 +824,7 @@ export default function BrainPage() {
                   enTete={m.proposal !== undefined && m.proposal.id === attente}
                   occupe={busy}
                   frais={m.proposal !== undefined && fraiches.current.has(m.proposal.id)}
+                  sources={renvois.get(m.id)}
                   onRelire={relire}
                   onEcarter={ecarter}
                 />

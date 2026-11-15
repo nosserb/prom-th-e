@@ -16,9 +16,10 @@ export type Route =
 /**
  * Une partie des Réglages qui a sa propre adresse. « Voir la liste blanche », depuis un refus, ouvre les Réglages sur la liste
  * blanche, son titre en haut de la vue et focalisé (C-arbitrage-P6 §1). « Voir le serveur », depuis la ligne du serveur exposé
- * dans le tableau de bord, les ouvre sur le serveur (C-arbitrage-P2-P9 §3). Le menu, lui, mène en haut des Réglages.
+ * dans le tableau de bord, les ouvre sur le serveur (C-arbitrage-P2-P9 §3). « Voir les réglages », sous une recherche web en échec
+ * dans le Cerveau, les ouvre sur la recherche. Le menu, lui, mène en haut des Réglages.
  */
-export type PartieDesReglages = 'liste-blanche' | 'serveur'
+export type PartieDesReglages = 'liste-blanche' | 'serveur' | 'recherche'
 
 const MODULES: readonly ModuleId[] = ['surface', 'ports', 'headers', 'tls', 'web', 'exposure', 'config', 'files']
 
@@ -43,6 +44,8 @@ export function parseRoute(hash: string): Route {
       return { page: 'settings', partie: 'liste-blanche' }
     case 'console-reglages-serveur':
       return { page: 'settings', partie: 'serveur' }
+    case 'console-reglages-recherche':
+      return { page: 'settings', partie: 'recherche' }
     default: {
       const m = /^console-audit-([a-z]+)$/.exec(name)
       const found = MODULES.find((id) => id === m?.[1])

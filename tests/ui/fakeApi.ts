@@ -6,6 +6,10 @@ export interface Call {
   method: string
   path: string
   body: unknown
+  /** La chaîne de requête, « ?kind=search » ou vide. */
+  query: string
+  /** Les en-têtes envoyés, noms en minuscules (« x-promethee-token »). */
+  headers: Record<string, string>
 }
 
 type Handler = (call: Call) => unknown
@@ -21,6 +25,7 @@ export const STATUS: PlatformStatus = {
     loaded: [],
     selected: 'promethee:latest',
   },
+  search: { enabled: true, url: 'http://127.0.0.1:8888', available: true, latencyMs: 9, error: null },
   engine: { available: true, version: '5.1.26100.9818', codePage: 850, constrained: true, running: 0, timeoutSec: 120, error: null },
   policy: { read: 131, sensitive: 21, destructive: 40, forbidden: 63, custom: 0, targets: 0 },
   stats: {
@@ -43,6 +48,7 @@ export const SETTINGS: Settings = {
   engine: { timeoutSec: 120, constrainedLanguage: true, confirmRead: true, roots: ['C:\\Users\\essai'] },
   allowlist: { custom: [], unlocked: [] },
   ollama: { baseUrl: 'http://127.0.0.1:11434', replyTimeoutSec: 180 },
+  search: { enabled: true, url: 'http://127.0.0.1:8888' },
 }
 
 export const verdict = (level: Verdict['level'], over: Partial<Verdict> = {}): Verdict => ({
@@ -59,7 +65,10 @@ export const preview = (command: string, v: Verdict): Preview => ({ ticket: v.le
 const json = (data: unknown, status = 200): Response => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })
 export const ndjson = (events: unknown[]): Response => new Response(events.map((e) => JSON.stringify(e)).join('\n') + '\n', { status: 200, headers: { 'Content-Type': 'application/x-ndjson' } })
 
-/** Installe un faux fetch. « routes » associe « MÉTHODE /chemin » à une réponse ou à une fonction. */
+/**
+ * Installe un faux fetch. « routes » associe « MÉTHODE /chemin » à une réponse ou à une fonction. Un chemin qui finit par « * »
+ * vaut pour tous ceux qui commencent ainsi (« GET /api/map/tile/* »), quand aucun chemin exact ne répond.
+ */
 export function fakeApi(routes: Record<string, RouteValue> = {}): { calls: Call[]; set(key: string, value: RouteValue): void } {
   const table: Record<string, RouteValue> = {
     'GET /api/session': { token: 't'.repeat(48), version: '2.0.0', dev: false },
@@ -75,9 +84,10 @@ export function fakeApi(routes: Record<string, RouteValue> = {}): { calls: Call[
     vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, 'http://127.0.0.1:4317')
       const method = init?.method ?? 'GET'
-      const call: Call = { method, path: url.pathname, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined }
+      const call: Call = { method, path: url.pathname, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined, query: url.search, headers: Object.fromEntries(new Headers(init?.headers).entries()) }
       calls.push(call)
-      const found = table[`${method} ${url.pathname}`]
+      const cle = `${method} ${url.pathname}`
+      const found = table[cle] ?? Object.entries(table).find(([k]) => k.endsWith('*') && cle.startsWith(k.slice(0, -1)))?.[1]
       if (found === undefined) return json({ error: { code: 'not_found', message: `Route de test absente : ${method} ${url.pathname}` } }, 404)
       const value = typeof found === 'function' ? (found as Handler)(call) : found
       return value instanceof Response ? value : json(value)

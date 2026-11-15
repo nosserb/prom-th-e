@@ -24,6 +24,7 @@ import { duration, fr, num, plural } from '@/lib/format.ts'
 import { detailDuJournal, titreDuJournal } from '@/lib/litteraux.ts'
 import { pxParRem, SEUIL_HAUTEUR_REM } from '@/lib/seuils.ts'
 import { issueDuJournal } from '@/lib/tons.ts'
+import { domaine } from '@/lib/web.ts'
 import { api, apiText, errorMessage, saveText } from '@/services/api.ts'
 import { useConnection, useToast } from '@/services/stores.tsx'
 import { ActionDeBarre, useActionDeBarre } from './actionDeBarre.tsx'
@@ -41,12 +42,13 @@ const TYPES: readonly { value: Type; label: string }[] = [
   { value: 'refusal', label: 'Refus' },
   { value: 'audit', label: 'Audits' },
   { value: 'ai', label: 'Cerveau' },
+  { value: 'search', label: 'Recherche' },
   { value: 'scope', label: 'Périmètre' },
   { value: 'settings', label: 'Réglages' },
   { value: 'security', label: 'Garde' },
   { value: 'system', label: 'Système' },
 ]
-const TYPE: Record<JournalKind, string> = { command: 'Commande', refusal: 'Refus', audit: 'Audit', ai: 'Cerveau', scope: 'Périmètre', settings: 'Réglages', security: 'Garde', system: 'Système' }
+const TYPE: Record<JournalKind, string> = { command: 'Commande', refusal: 'Refus', audit: 'Audit', ai: 'Cerveau', search: 'Recherche', scope: 'Périmètre', settings: 'Réglages', security: 'Garde', system: 'Système' }
 /** Les mots des issues (tons.ts). `refused` couvre aussi tes refus d'une proposition du modèle, « Écartée par toi ». */
 const RESULTATS: readonly { value: Resultat; label: string }[] = [
   { value: 'all', label: 'Tous les résultats' },
@@ -56,7 +58,7 @@ const RESULTATS: readonly { value: Resultat; label: string }[] = [
   { value: 'cancelled', label: 'Annulée' },
   { value: 'info', label: 'Information' },
 ]
-const ORIGINE: Record<string, string> = { terminal: 'Terminal', ai: 'Proposée par le modèle', audit: 'Audit', tui: 'TUI prmt' }
+const ORIGINE: Record<string, string> = { terminal: 'Terminal', ai: 'Proposée par le modèle', audit: 'Audit', tui: 'TUI prmt', console: 'Console' }
 const CONFIRMATION: Record<string, string> = { human: 'Par toi', auto: 'Sans dialogue' }
 const NIVEAUX: readonly CatalogLevel[] = ['read', 'sensitive', 'destructive', 'forbidden']
 const PAGE = 60
@@ -138,7 +140,10 @@ function Faits({ entry }: { entry: JournalEntry }) {
   const ms = nombre(d.durationMs) ?? nombre(d.totalMs)
   const modele = texte(d.model)
   const hote = texte(d.host)
-  const requete = entry.kind === 'security' ? texte(entry.detail) : null
+  // La garde écrit la requête refusée dans le détail. Une recherche web la garde dans ses données, avec le lieu et les adresses.
+  const requete = entry.kind === 'security' ? texte(entry.detail) : entry.kind === 'search' ? texte(d.query) : null
+  const lieu = entry.kind === 'search' ? texte(d.place) : null
+  const sources = entry.kind === 'search' && Array.isArray(d.sources) ? d.sources.filter((s): s is string => typeof s === 'string') : []
   const codes = Array.isArray(d.codes) ? d.codes.filter((c): c is string => typeof c === 'string') : texte(d.code) ? [texte(d.code) as string] : []
   const faits: ReactNode[] = [
     cwd ? (
@@ -189,6 +194,16 @@ function Faits({ entry }: { entry: JournalEntry }) {
     requete ? (
       <Fact key="requete" label="Requête" literal>
         {requete}
+      </Fact>
+    ) : null,
+    lieu ? (
+      <Fact key="lieu" label="Lieu" literal>
+        {lieu}
+      </Fact>
+    ) : null,
+    sources.length > 0 ? (
+      <Fact key="sources" label="Sources" literal>
+        {sources.map(domaine).join(', ')}
       </Fact>
     ) : null,
     hote ? (
@@ -399,7 +414,7 @@ export default function JournalPage() {
       <div className="vue-contenu journal-page" style={{ '--journal-collant': collante ? `${hauteur}px` : '0px' } as CSSProperties}>
         <PageHead title="Journal" actions={dansLaBarre ? null : exporter(false)}>
           {fr(
-            `Commandes exécutées ou refusées, audits, réponses du modèle, cibles déclarées et actions de la TUI, marquées TUI. ${total === null ? 'Les entrées sont conservées' : `${plural(total, 'entrée', 'entrées')}, ${total > 1 ? 'conservées' : 'conservée'}`} en ajout seul.`,
+            `Commandes exécutées ou refusées, audits, réponses du modèle, recherches web, cibles déclarées et actions de la TUI, marquées TUI. ${total === null ? 'Les entrées sont conservées' : `${plural(total, 'entrée', 'entrées')}, ${total > 1 ? 'conservées' : 'conservée'}`} en ajout seul.`,
           )}
         </PageHead>
         <ActionDeBarre>{exporter(true)}</ActionDeBarre>

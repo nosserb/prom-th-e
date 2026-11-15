@@ -11,6 +11,7 @@ La console exécute des commandes sur la machine. Ce document décrit ce qui l'e
 | Une page web ouverte dans le navigateur appelle le serveur local | Garde de l'API : hôte, origine, jeton. |
 | Une écriture ou un test réseau sort du cadre | Périmètre de dossiers et périmètre de cibles, vérifiés par le serveur. |
 | Une action passe inaperçue | Journal en ajout seul, y compris pour les refus. |
+| Un résultat de recherche web contient des instructions pour le modèle | La réponse qui suit une recherche est produite sans l'outil de commande. Les résultats sont présentés au modèle comme des données non vérifiées. |
 
 Elle ne protège pas contre un programme malveillant déjà lancé avec tes droits : il n'a pas besoin de Prométhée.
 
@@ -91,10 +92,19 @@ Si le pont ne répond pas, la TUI n'invente pas de verdict : elle retombe sur la
 - Les rejets sont comptés, journalisés et affichés dans les alertes du tableau de bord.
 - L'interface est servie avec une politique de sécurité du contenu stricte (`script-src 'self'`, pas de cadre, pas de formulaire externe).
 
+## Recherche web et carte
+
+- Le serveur ne joint que SearXNG, et seulement à une adresse en boucle locale (`127.0.0.1`, `localhost`, `[::1]`) : les réglages refusent toute autre adresse, et le client la vérifie encore avant chaque requête.
+- C'est SearXNG qui sort sur internet. Les moteurs reçoivent la requête choisie par le classificateur, en mots-clés, jamais la conversation entière. Pas de compte, pas de clé, pas d'adresse de contact. Ton adresse IP publique, elle, reste visible des moteurs, comme pour toute recherche faite depuis cette connexion.
+- Les tuiles de carte viennent de `tile.openstreetmap.org`, par le serveur local, avec un User-Agent qui nomme l'application, deux connexions au plus et un cache de 7 jours. La route des tuiles exige le jeton comme le reste de l'API, et répond 403 quand la recherche est coupée.
+- Après une recherche, le modèle répond sans l'outil de commande. Dans les tours suivants, les résultats restent dans l'historique : une commande qu'ils inspireraient passe encore par la politique et par ta confirmation.
+- L'interrupteur des réglages coupe tout : ni classement de recherche, ni requête, ni tuile.
+
 ## Limites connues
 
 - **Liste personnelle.** Les arguments d'une commande que tu ajoutes à la main ne sont pas contrôlés. C'est signalé à l'ajout et à chaque exécution.
 - **Lectures.** Lire hors des dossiers autorisés est permis (un audit de configuration doit lire le registre et `System32`). C'est indiqué dans le verdict.
+- **Recherche web.** Les mots-clés de la requête partent vers Google, Bing, DuckDuckGo et Brave via SearXNG. Coupe la recherche dans les réglages si une conversation ne doit pas sortir de la machine.
 - **Requêtes web.** `curl.exe` et `Invoke-WebRequest` peuvent contacter n'importe quel hôte en lecture. Ils sont classés sensibles, l'hôte est affiché, mais le périmètre réseau ne s'applique qu'aux tests de ports.
 - **Mode contraint désactivable.** Si tu le coupes dans les réglages, il ne reste que la politique.
 - **Sortie des commandes.** Le journal garde les 800 derniers caractères de chaque sortie. Il reste sur ta machine, dans `data/`.

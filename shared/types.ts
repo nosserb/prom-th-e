@@ -85,7 +85,7 @@ export interface ExecSummary {
 
 // ------------------------------------------------------------------ Journal
 
-export type JournalKind = 'command' | 'refusal' | 'audit' | 'ai' | 'scope' | 'settings' | 'security' | 'system'
+export type JournalKind = 'command' | 'refusal' | 'audit' | 'ai' | 'search' | 'scope' | 'settings' | 'security' | 'system'
 export type JournalOutcome = 'ok' | 'error' | 'refused' | 'cancelled' | 'info'
 
 export interface JournalEntry {
@@ -123,6 +123,11 @@ export interface Settings {
     unlocked: string[]
   }
   ollama: { baseUrl: string; replyTimeoutSec: number }
+  /**
+   * Recherche web par SearXNG, installé chez l'utilisateur (npm run searxng). enabled : le cerveau cherche de lui-même quand
+   * une question le demande, et montre la requête et les sources. Coupée, aucune requête ne part, ni carte.
+   */
+  search: { enabled: boolean; url: string }
 }
 
 export type CatalogLevel = 'read' | 'sensitive' | 'destructive' | 'forbidden'
@@ -260,6 +265,42 @@ export interface ReplyStats {
   loadMs: number
 }
 
+/** Un résultat de la recherche web. n : son numéro, celui que le modèle cite entre crochets ([1]). */
+export interface WebSource {
+  n: number
+  title: string
+  url: string
+  snippet: string
+  /** Moteurs qui l'ont donné, tels que SearXNG les nomme (« google cse », « brave »…). */
+  engines: string[]
+  publishedDate: string | null
+}
+
+/** Un lieu trouvé sur OpenStreetMap, pour la carte. bbox : [sud, nord, ouest, est], en degrés. */
+export interface Place {
+  name: string
+  address: string | null
+  lat: number
+  lon: number
+  bbox: [number, number, number, number] | null
+  /** Lien vers la fiche OpenStreetMap du lieu. */
+  osmUrl: string
+}
+
+/**
+ * Une recherche web faite par le cerveau avant de répondre. Portée par un message de l'assistant sans texte, juste avant la
+ * réponse. placeQuery : le lieu que le modèle a demandé à voir sur une carte ; place : ce qui a été trouvé (null : rien).
+ */
+export interface WebSearch {
+  query: string
+  state: 'running' | 'done' | 'failed'
+  sources: WebSource[]
+  placeQuery: string | null
+  place: Place | null
+  error: string | null
+  durationMs: number | null
+}
+
 export interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
@@ -267,6 +308,7 @@ export interface ChatMessage {
   at: string
   model?: string
   proposal?: Proposal
+  search?: WebSearch
   stats?: ReplyStats
   error?: string
   /** Adresses IP et nombres cités dans la réponse mais absents de toutes les sorties de commandes. */
@@ -296,6 +338,7 @@ export type BrainEvent =
   | { type: 'proposal'; messageId: string; proposal: Proposal }
   | { type: 'exec'; proposalId: string; event: ExecEvent }
   | { type: 'stats'; messageId: string; stats: ReplyStats }
+  | { type: 'search'; messageId: string; search: WebSearch }
   | { type: 'done' }
   | { type: 'error'; code: string; message: string }
 
@@ -333,6 +376,8 @@ export interface PlatformStatus {
   tui: { linked: boolean; lastAt: string | null; actions: number }
   ollama: { available: boolean; version: string | null; latencyMs: number | null; error: string | null; baseUrl: string }
   models: { installed: ModelInfo[]; loaded: LoadedModel[]; selected: string | null }
+  /** SearXNG : available vient de /healthz. Coupée dans les réglages, elle n'est pas interrogée (available false, error null). */
+  search: { enabled: boolean; url: string; available: boolean; latencyMs: number | null; error: string | null }
   engine: {
     available: boolean
     version: string | null

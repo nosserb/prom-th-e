@@ -14,10 +14,13 @@ import { VERSION, defaultSettings, type Config } from './config.ts'
 import { PowerShellAnalyzer, type Analyzer } from './engine/analyzer.ts'
 import { Engine } from './engine/engine.ts'
 import { PowerShellRunner, engineEnv, probePowerShell, type ProbeResult, type Runner } from './engine/runner.ts'
+import { forbidden } from './errors.ts'
 import { checkRequest } from './http/guard.ts'
 import { Router, pipeEvents, sendJson } from './http/router.ts'
 import { SECURITY_HEADERS, serveStatic } from './http/static.ts'
 import { Journal } from './journal.ts'
+import { Searxng, type SearchBackend } from './search/searxng.ts'
+import { TileCache, parseTile } from './search/tiles.ts'
 import { TUI_JOURNAL } from './lien.ts'
 import { StatusService, catalogItems } from './status.ts'
 import { ScopeStore, SettingsStore } from './stores.ts'
@@ -30,6 +33,10 @@ export interface AppOptions {
   runner?: Runner
   probe?: ProbeResult
   provider?: ModelProvider
+  /** Recherche web de remplacement (tests). Par défaut : SearXNG à l'adresse des réglages. */
+  search?: SearchBackend
+  /** Téléchargement des tuiles de carte (tests). Sans persistance et sans ce champ, aucune tuile ne sort sur le réseau. */
+  tileFetch?: typeof fetch
   token?: string
 }
 
@@ -45,7 +52,7 @@ export interface App {
   close(): Promise<void>
 }
 
-const JOURNAL_KINDS = ['command', 'refusal', 'audit', 'ai', 'scope', 'settings', 'security', 'system'] as const
+const JOURNAL_KINDS = ['command', 'refusal', 'audit', 'ai', 'search', 'scope', 'settings', 'security', 'system'] as const
 const JOURNAL_OUTCOMES = ['ok', 'error', 'refused', 'cancelled', 'info'] as const
 const pick = <T extends string>(value: string | null, allowed: readonly T[]): T | undefined => (allowed as readonly string[]).includes(value ?? '') ? (value as T) : undefined
 
@@ -72,8 +79,24 @@ export async function createApp(options: AppOptions): Promise<App> {
     if (!cached || cached.url !== url) cached = { url, provider: new OllamaProvider(url) }
     return cached.provider
   }
+  let searxng: { url: string; backend: Searxng } | null = null
+  // Sans persistance (tests) et sans remplaçant, aucune recherche ne sort : même le SearXNG local n'est pas appelé
+  const offlineSearch: SearchBackend = {
+    web: () => Promise.reject(new Error('recherche coupée pendant les tests')),
+    place: () => Promise.reject(new Error('recherche coupée pendant les tests')),
+    health: () => Promise.resolve({ available: false, latencyMs: null, error: 'Recherche coupée pendant les tests.' }),
+  }
+  const search = (): SearchBackend => {
+    if (options.search) return options.search
+    if (!persist) return offlineSearch
+    const url = settings.get().search.url
+    if (!searxng || searxng.url !== url) searxng = { url, backend: new Searxng(() => url) }
+    return searxng.backend
+  }
+  const offline: typeof fetch = () => Promise.reject(new Error('réseau coupé pendant les tests'))
+  const tiles = new TileCache(data('tuiles'), options.tileFetch ?? (persist ? fetch : offline))
   const conversations = new ConversationStore(data('conversations'))
-  const brain = new Brain({ provider, engine, journal, settings: () => settings.get(), store: conversations })
+  const brain = new Brain({ provider, engine, journal, settings: () => settings.get(), store: conversations, search })
   const audits = new Audits({ engine, journal, settings: () => settings.get(), targets: () => scope.list(), home: config.home, dir: data('audits') })
 
   const token = options.token ?? randomBytes(24).toString('hex')
@@ -88,6 +111,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     engine,
     probe,
     provider,
+    search,
     settings: () => settings.get(),
     targets: () => scope.list(),
     guardRejections: () => ({ count: rejections.count, last: rejections.last, reason: rejections.reason }),
@@ -177,6 +201,14 @@ export async function createApp(options: AppOptions): Promise<App> {
   router.add('POST', '/api/brain/conversations/:id/decision', async (ctx) => {
     const input = await ctx.body(decisionInput)
     await pipeEvents(ctx, await brain.decide(ctx.params.id ?? '', input.proposalId, input.decision, input.acknowledge))
+  })
+  // ------------------------------------------------------------ Carte des recherches
+  router.add('GET', '/api/map/tile/:z/:x/:y', async (ctx) => {
+    if (!settings.get().search.enabled) throw forbidden('La recherche web est coupée dans les réglages, la carte aussi.', 'search_disabled')
+    const { z, x, y } = parseTile(ctx.params.z ?? '', ctx.params.x ?? '', ctx.params.y ?? '')
+    const png = await tiles.get(z, x, y)
+    ctx.res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': png.length, 'Cache-Control': 'private, max-age=86400' })
+    ctx.res.end(png)
   })
   router.add('POST', '/api/brain/conversations/:id/stop', (ctx) => ctx.json({ stopped: brain.stop(ctx.params.id ?? '') }))
   router.add('GET', '/api/tui/sessions', (ctx) => ctx.json({ sessions: listTuiSessions(config.tuiDir) }))

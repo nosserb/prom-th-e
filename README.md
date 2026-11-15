@@ -24,17 +24,34 @@ Pendant le développement, `npm run dev` lance le serveur (relancé à chaque mo
 
 Le pont (`server/cli/pont.ts`) est un petit programme que la TUI lance elle-même. Il analyse une commande et rend un verdict, sans jamais l'exécuter. La console n'a donc pas besoin de tourner pour que la TUI applique la politique.
 
+## Recherche web et carte
+
+Quand une question demande une information récente ou précise, ou un lieu, le modèle cherche sur internet avant de répondre. La recherche passe par [SearXNG](https://docs.searxng.org), installé sur ta machine dans Docker (Docker Desktop doit tourner) :
+
+```powershell
+npm run searxng              # installe au premier lancement, sinon redémarre le conteneur
+npm run searxng -- arreter   # arrête le conteneur
+```
+
+Le conteneur n'écoute que sur `127.0.0.1:8888`. Il interroge Google, Bing, DuckDuckGo et Brave, et Photon (OpenStreetMap) pour les lieux. Ses réglages sont copiés dans `Documents\Promethee\searxng\`, où tu peux les modifier.
+
+- Un classificateur court, à part du routeur action/explication qui n'a pas changé, décide s'il faut chercher. Mesuré sur `promethee:latest` : 66 demandes bien classées sur 68, aucune question sur ce PC envoyée sur internet.
+- La requête et les sources numérotées s'affichent dans la conversation. La réponse les cite par leur numéro. Chaque recherche est notée au journal.
+- Après une recherche, le modèle répond sans l'outil de commande : un texte venu d'internet ne peut pas lui faire proposer une commande dans ce tour.
+- Pour un lieu, la console affiche une carte OpenStreetMap. Les tuiles passent par le serveur local, qui les garde 7 jours dans `data/tuiles/`. La TUI donne l'adresse, les coordonnées et un lien.
+- Un interrupteur dans les Réglages coupe la recherche et la carte. Dans la TUI : `/recherche on` ou `/recherche off`.
+
 ## Ce que fait la console
 
 | Page | Contenu |
 |---|---|
 | Tableau de bord | État d'Ollama, modèle chargé, moteur PowerShell, politique, commandes sur 14 jours, alertes, état des audits, dernières opérations. Tout est mesuré, rien n'est simulé. |
 | Terminal | PowerShell sous liste blanche : analyse, verdict (lecture, sensible, refusée), confirmation, exécution réelle, sortie en direct, annulation. |
-| Cerveau | Conversation avec le modèle local. Il propose des commandes, tu les relis et tu décides. Les sessions de la TUI sont visibles en lecture seule. |
+| Cerveau | Conversation avec le modèle local. Il propose des commandes, tu les relis et tu décides. Il cherche sur le web quand la question le demande, sources et carte à l'appui. Les sessions de la TUI sont visibles en lecture seule. |
 | Audits | Huit modules : surface d'attaque, ports, en-têtes HTTP, TLS, application web, fichiers exposés, configuration Windows, fichiers locaux. Les modules réseau refusent toute cible absente du périmètre déclaré. |
 | Rapports | Constats ouverts par gravité, historique des audits, export Markdown. |
-| Journal | Chaque commande exécutée ou refusée, audit, réponse du modèle, cible déclarée, changement de réglage. Les actions faites dans la TUI y figurent aussi, marquées TUI. Export JSONL. |
-| Réglages | Modèle, adresse d'Ollama, délais, mode de langage contraint, dossiers autorisés, liste blanche. |
+| Journal | Chaque commande exécutée ou refusée, audit, réponse du modèle, recherche web, cible déclarée, changement de réglage. Les actions faites dans la TUI y figurent aussi, marquées TUI. Export JSONL. |
+| Réglages | Modèle, adresse d'Ollama, délais, mode de langage contraint, dossiers autorisés, liste blanche, recherche web. |
 
 Sans serveur local, la console affiche qu'elle est déconnectée. Elle n'invente ni sortie ni statistique.
 
@@ -51,8 +68,8 @@ Le détail, les limites connues et le modèle de menace sont dans [docs/SECURITE
 ## Tests
 
 ```powershell
-npm test            # 199 tests : politique, pont de la TUI, moteur réel, audits, API, interface
-npm run test:e2e    # 10 parcours dans Chrome, avec le vrai serveur et le vrai PowerShell
+npm test            # 537 tests : politique, pont de la TUI, moteur réel, audits, recherche web, API, interface
+npm run test:e2e    # 42 parcours dans Chrome, avec le vrai serveur et le vrai PowerShell
 npm run verify      # types + tests + parcours
 ```
 
@@ -69,6 +86,7 @@ server/    serveur local (Node, TypeScript exécuté tel quel)
   cli/       pont de politique lancé par la TUI
   brain/     fournisseur de modèles (Ollama), conversations, propositions
   audits/    modules d'audit, périmètre, historique, rapports
+  search/    client SearXNG, tuiles de carte
   http/      routeur, garde de l'API, fichiers de l'interface
 src/       interface (React, Vite)
   console/   pages de la console
@@ -87,10 +105,11 @@ docs/      analyse et architecture, sécurité
 - `node scripts/fixtures.ts` : réenregistre les analyses PowerShell des cas de test.
 - `node scripts/captures-demo.ts captures 390` : capture les démos de la page de présentation, sur un serveur et des données jetables.
 - `npm run lier` : écrit le fichier de liaison de la TUI.
+- `npm run searxng` : installe ou redémarre SearXNG, le moteur de la recherche web.
 
 ## Données et réglages
 
-Les données restent dans `data/` (ignoré par git) : journal, réglages, périmètre, conversations, audits.
+Les données restent dans `data/` (ignoré par git) : journal, réglages, périmètre, conversations, audits, tuiles de carte.
 
 | Variable | Rôle | Défaut |
 |---|---|---|
@@ -98,6 +117,7 @@ Les données restent dans `data/` (ignoré par git) : journal, réglages, périm
 | `PROMETHEE_DATA` | dossier des données | `data/` |
 | `PROMETHEE_TUI` | dossier de la TUI (sessions, journal, fichier de liaison) | `Documents\Promethee` |
 | `OLLAMA_HOST` | adresse d'Ollama | `127.0.0.1:11434` |
+| `PROMETHEE_SEARCH` | `0` : recherche web coupée tant que les réglages ne disent pas autre chose | active |
 
 ## Cadre d'usage
 

@@ -12,6 +12,7 @@ import type { Engine } from './engine/engine.ts'
 import type { ProbeResult } from './engine/runner.ts'
 import type { Journal } from './journal.ts'
 import { RENDEZVOUS } from './lien.ts'
+import type { SearchBackend, SearchHealth } from './search/searxng.ts'
 
 export interface StatusDeps {
   config: Config
@@ -22,6 +23,7 @@ export interface StatusDeps {
   engine: Engine
   probe: ProbeResult
   provider: () => ModelProvider
+  search: () => SearchBackend
   settings: () => Settings
   targets: () => readonly ScopeTarget[]
   /** Nombre de requêtes refusées par la garde depuis le démarrage. */
@@ -62,6 +64,7 @@ export function dayStats(entries: readonly JournalEntry[], now: Date): DayStat[]
 
 export class StatusService {
   private health: { at: number; value: ProviderHealth } | null = null
+  private searchHealthCache: { at: number; url: string; value: SearchHealth } | null = null
   private readonly deps: StatusDeps
 
   constructor(deps: StatusDeps) {
@@ -74,6 +77,17 @@ export class StatusService {
     const value = await this.deps.provider().health()
     this.health = { at: Date.now(), value }
     return value
+  }
+
+  /** SearXNG n'est interrogé que si la recherche est active, et pas plus d'une fois toutes les trois secondes. */
+  private async searchHealth(settings: Settings): Promise<PlatformStatus['search']> {
+    const { enabled, url } = settings.search
+    if (!enabled) return { enabled, url, available: false, latencyMs: null, error: null }
+    const cache = this.searchHealthCache
+    if (cache && cache.url === url && Date.now() - cache.at < 3000) return { enabled, url, ...cache.value }
+    const value = await this.deps.search().health()
+    this.searchHealthCache = { at: Date.now(), url, value }
+    return { enabled, url, ...value }
   }
 
   private alerts(entries: readonly JournalEntry[]): Alert[] {
@@ -105,7 +119,7 @@ export class StatusService {
   async snapshot(): Promise<PlatformStatus> {
     const { config, journal, audits, brain, engine, probe, settings, targets, startedAt } = this.deps
     const s = settings()
-    const health = await this.providerHealth()
+    const [health, search] = await Promise.all([this.providerHealth(), this.searchHealth(s)])
     let models: PlatformStatus['models'] = { installed: [], loaded: [], selected: null }
     if (health.available) {
       try {
@@ -136,6 +150,7 @@ export class StatusService {
       tui: { linked: fs.existsSync(path.join(config.tuiDir, RENDEZVOUS)), lastAt: fromTui.at(-1)?.at ?? null, actions: fromTui.length },
       ollama: { available: health.available, version: health.version, latencyMs: health.latencyMs, error: health.error, baseUrl: s.ollama.baseUrl },
       models,
+      search,
       engine: { available: probe.available, version: probe.version, codePage: probe.codePage, constrained: s.engine.constrainedLanguage, running: engine.running, timeoutSec: s.engine.timeoutSec, error: probe.error },
       policy: { ...levels, custom: s.allowlist.custom.length, targets: targets().length },
       stats: {

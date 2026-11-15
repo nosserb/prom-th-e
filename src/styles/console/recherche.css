@@ -1,0 +1,159 @@
+/*
+ * Recherche web d'un tour du Cerveau (recherche.tsx, CONTRAT.md §4 et §5).
+ * Du texte dans le fil, sans boîte : un registre de filets, comme le reste de la page. Le titre dit la requête, la ligne d'état
+ * suit celle d'une proposition (l'issue et sa marque, le nombre de sources, la durée). Les sources : une rangée par source, le
+ * numéro cité par la réponse dans sa colonne en mono, le titre en lien souligné en or (critère 31), le domaine en mono, l'extrait
+ * sur trois lignes au plus. La carte d'un lieu : sa hauteur (--carte-h) est posée ici pour que l'attente de son module la
+ * réserve, son dessin est dans carte.css, chargée avec elle. Sous la carte, le nom, l'adresse et le lien vers OpenStreetMap.
+ * Attribut lu : data-etat (running, done, failed) sur .recherche.
+ */
+@layer pages {
+  .recherche {
+    display: grid;
+    gap: var(--esp-3);
+    min-inline-size: 0;
+  }
+  .recherche-titre {
+    display: flex;
+    align-items: baseline;
+    gap: var(--esp-2);
+    margin: 0;
+    color: var(--texte);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+    letter-spacing: normal;
+    overflow-wrap: anywhere;
+  }
+  .recherche-titre > svg {
+    align-self: center;
+    inline-size: var(--ico-s);
+    block-size: var(--ico-s);
+    color: var(--texte-2);
+    stroke-width: var(--ico-trait);
+  }
+  .recherche-requete {
+    overflow-wrap: anywhere;
+  }
+  /* Ligne d'état sans boîte, comme celle d'une proposition. */
+  .recherche-etat {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--esp-3);
+    row-gap: var(--esp-1);
+    margin: 0;
+    font: var(--t-note);
+    color: var(--texte-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Les sources. */
+  .recherche-sources {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-block-start: 1px solid var(--trait);
+  }
+  .recherche-source {
+    display: grid;
+    grid-template-columns: 2ch minmax(0, 1fr);
+    column-gap: var(--esp-3);
+    padding-block: var(--esp-2);
+    border-block-end: 1px solid var(--trait);
+  }
+  .recherche-numero {
+    color: var(--texte-2);
+    font: var(--t-donnee);
+    line-height: inherit;
+    text-align: end;
+  }
+  .recherche-source-corps {
+    display: grid;
+    gap: var(--esp-1);
+    min-inline-size: 0;
+  }
+  .recherche-source-titre {
+    justify-self: start;
+    color: var(--or);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    overflow-wrap: anywhere;
+  }
+  .recherche-source-titre:hover {
+    color: var(--texte);
+  }
+  .recherche-source-meta {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--esp-2);
+    margin: 0;
+    font: var(--t-note);
+    color: var(--texte-2);
+    overflow-wrap: anywhere;
+  }
+  .recherche-source-meta > * + *::before {
+    content: '·';
+    margin-inline-end: var(--esp-2);
+  }
+  .recherche-extrait {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    font: var(--t-note);
+    color: var(--texte-2);
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  /* Le lieu. */
+  .recherche-lieu {
+    --carte-h: clamp(11rem, 38dvh, 18rem);
+    display: grid;
+    gap: var(--esp-2);
+    min-inline-size: 0;
+  }
+  .recherche-carte-attente {
+    block-size: var(--carte-h);
+    border: 1px solid var(--trait-2);
+    background: var(--surface-2);
+  }
+  .recherche-carte-absente {
+    margin: 0;
+  }
+  .recherche-legende {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: var(--esp-3);
+    row-gap: var(--esp-1);
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  .recherche-lieu-nom {
+    color: var(--texte);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+    overflow-wrap: anywhere;
+  }
+  .recherche-lieu-adresse {
+    overflow-wrap: anywhere;
+  }
+  /* Lien sous la carte et sous un échec : souligné en or, sa zone d'appui à la hauteur d'un contrôle. */
+  .recherche-lien {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--ctl-m);
+    color: var(--or);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .recherche-lien:hover {
+    color: var(--texte);
+  }
+}

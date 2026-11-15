@@ -18,7 +18,8 @@ export default defineConfig({
       url: `http://127.0.0.1:${PORT}/api/session`,
       reuseExistingServer: false,
       timeout: 60_000,
-      env: { PROMETHEE_PORT: String(PORT), PROMETHEE_DATA: 'test-results/donnees-e2e', PROMETHEE_TUI: 'test-results/tui-e2e' },
+      // Recherche web coupée : les parcours ne dépendent pas du SearXNG de la machine (recherche.spec.ts le simule)
+      env: { PROMETHEE_PORT: String(PORT), PROMETHEE_DATA: 'test-results/donnees-e2e', PROMETHEE_TUI: 'test-results/tui-e2e', PROMETHEE_SEARCH: '0' },
     },
     // L'atelier (atelier.spec.ts) n'existe qu'en développement : un serveur Vite à part, sur 4398, sans API.
     {

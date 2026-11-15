@@ -1,0 +1,97 @@
+/*
+ * La carte d'un lieu (Carte.tsx), chargée avec elle. La feuille de Leaflet entre dans la couche des composants : posée hors
+ * couche, elle passerait devant toutes les règles de la console. Ses couleurs et ses ombres sont remises à la palette ici.
+ * Le cadre : un objet à bordure fermée, de la hauteur réservée par recherche.css (--carte-h), sa propre pile (isolation) pour que
+ * les panneaux de Leaflet (z-index jusqu'à 1000) ne passent pas sur la barre haute, les calques ou les notifications.
+ * Les tuiles d'OpenStreetMap sont claires : un peu moins saturées, un peu plus chaudes et moins lumineuses, sans inversion, pour
+ * que les noms restent lisibles. Le repère : un carré d'or cerclé de noir puis d'or, lisible sur une tuile claire comme sombre.
+ * Les boutons + et - : contrôles de la console (fond --surface-1, contour --trait-fort), à --ctl-s, qui passe à 44 px au doigt.
+ * L'attribution d'OpenStreetMap, obligatoire : dans le coin bas, sur un fond opaque, son lien souligné en or.
+ */
+@import 'leaflet/dist/leaflet.css' layer(composants);
+
+@layer pages {
+  .carte {
+    display: grid;
+    gap: var(--esp-2);
+    min-inline-size: 0;
+  }
+  .carte-cadre {
+    position: relative;
+    isolation: isolate;
+    min-inline-size: 0;
+    border: 1px solid var(--trait-2);
+  }
+  .carte-leaflet {
+    block-size: var(--carte-h);
+    background: var(--surface-2);
+    font: var(--t-interface);
+  }
+  .carte-leaflet:focus-visible {
+    outline: 2px solid var(--anneau);
+    outline-offset: 2px;
+  }
+  .carte-leaflet .leaflet-tile-pane {
+    filter: saturate(0.6) sepia(0.12) brightness(0.9);
+  }
+
+  /* Le repère : 16 px, posé par Leaflet sur le point (iconAnchor au centre). */
+  .carte-repere {
+    box-sizing: border-box;
+    border: 3px solid var(--fond);
+    background: var(--or);
+    outline: 2px solid var(--or);
+    outline-offset: 0;
+  }
+
+  /* Les boutons de zoom. */
+  .carte-leaflet .leaflet-bar {
+    border: 1px solid var(--trait-fort);
+    border-radius: var(--r-controle);
+    box-shadow: none;
+  }
+  .carte-leaflet .leaflet-bar a {
+    inline-size: var(--ctl-s);
+    block-size: var(--ctl-s);
+    border-block-end-color: var(--trait-fort);
+    border-radius: 0;
+    background: var(--surface-1);
+    color: var(--texte);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+    line-height: var(--ctl-s);
+  }
+  .carte-leaflet .leaflet-bar a:hover {
+    background: var(--surface-3);
+    color: var(--texte);
+  }
+  .carte-leaflet .leaflet-bar a.leaflet-disabled {
+    background: var(--surface-1);
+    color: var(--texte-3);
+  }
+  .carte-leaflet .leaflet-bar a:focus-visible {
+    outline: 2px solid var(--anneau);
+    outline-offset: -2px;
+  }
+  /* L'attribution d'OpenStreetMap, au-dessus de la carte (z-index dans la pile du cadre). */
+  .carte-attribution {
+    position: absolute;
+    z-index: 1;
+    inset-block-end: 0;
+    inset-inline-end: 0;
+    max-inline-size: 100%;
+    margin: 0;
+    padding: 0 var(--esp-2);
+    background: var(--surface-1);
+    color: var(--texte-2);
+    font: var(--t-note);
+  }
+  .carte-attribution a {
+    color: var(--or);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .carte-attribution a:hover {
+    color: var(--texte);
+  }
+}

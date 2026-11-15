@@ -5,6 +5,9 @@ import type { Settings } from '../shared/types.ts'
 
 export const VERSION = '2.0.0'
 
+/** SearXNG tel que l'installe « npm run searxng » : publié sur la boucle locale seulement. */
+export const DEFAULT_SEARXNG_URL = 'http://127.0.0.1:8888'
+
 export interface Config {
   /** Le serveur n'écoute que sur la boucle locale. */
   host: '127.0.0.1'
@@ -18,6 +21,8 @@ export interface Config {
   /** Dossier de la TUI « prmt » : ses sessions et son journal y sont lus, le fichier de rendez-vous y est écrit. */
   tuiDir: string
   defaultOllamaUrl: string
+  /** Recherche web active par défaut. PROMETHEE_SEARCH=0 la coupe (tests de bout en bout). */
+  searchEnabled: boolean
 }
 
 /** Même règle que la TUI : OLLAMA_HOST, sinon 127.0.0.1:11434. */
@@ -42,6 +47,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
     systemRoot: env.SystemRoot ?? env.windir ?? 'C:\\Windows',
     tuiDir: env.PROMETHEE_TUI ? path.resolve(env.PROMETHEE_TUI) : path.join(home, 'Documents', 'Promethee'),
     defaultOllamaUrl: ollamaUrlFromEnv(env),
+    searchEnabled: env.PROMETHEE_SEARCH !== '0',
     ...overrides,
   }
 }
@@ -52,5 +58,6 @@ export function defaultSettings(config: Config): Settings {
     engine: { timeoutSec: 120, constrainedLanguage: true, confirmRead: true, roots: [config.home] },
     allowlist: { custom: [], unlocked: [] },
     ollama: { baseUrl: config.defaultOllamaUrl, replyTimeoutSec: 180 },
+    search: { enabled: config.searchEnabled, url: DEFAULT_SEARXNG_URL },
   }
 }

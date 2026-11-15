@@ -46,6 +46,15 @@ export interface ChatRequest {
   disableThinking?: boolean
 }
 
+export interface StructuredRequest {
+  model: string
+  messages: ChatTurn[]
+  schema: Record<string, unknown>
+  timeoutMs: number
+  /** Longueur maximale de la réponse, en tokens. 40 par défaut, assez pour un classement. */
+  maxTokens?: number
+}
+
 export interface ProviderHealth {
   available: boolean
   version: string | null
@@ -62,5 +71,5 @@ export interface ModelProvider {
   loadedModels(): Promise<LoadedModel[]>
   chat(request: ChatRequest): AsyncGenerator<ChatChunk>
   /** Réponse courte contrainte par un schéma JSON (classement d'une demande, par exemple). */
-  structured(request: { model: string; messages: ChatTurn[]; schema: Record<string, unknown>; timeoutMs: number }): Promise<unknown>
+  structured(request: StructuredRequest): Promise<unknown>
 }

@@ -20,7 +20,7 @@ export interface JournalQuery {
 
 export type NewEntry = Omit<JournalEntry, 'id' | 'at'>
 
-const KINDS = new Set<string>(['command', 'refusal', 'audit', 'ai', 'scope', 'settings', 'security', 'system'])
+const KINDS = new Set<string>(['command', 'refusal', 'audit', 'ai', 'search', 'scope', 'settings', 'security', 'system'])
 const OUTCOMES = new Set<string>(['ok', 'error', 'refused', 'cancelled', 'info'])
 
 /** Une ligne de journal lisible, ou null si elle est abîmée ou d'un format inconnu. */

@@ -74,6 +74,13 @@ export const settingsPatch = z
         replyTimeoutSec: z.number().int().min(10).max(900),
       })
       .partial(),
+    // L'adresse de SearXNG reste sur cette machine : le serveur ne s'en sert pas pour joindre un autre hôte.
+    search: z
+      .object({
+        enabled: z.boolean(),
+        url: z.string().url().max(200).refine((u) => /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d{1,5})?\/?$/i.test(u), 'Adresse locale attendue, par exemple http://127.0.0.1:8888.'),
+      })
+      .partial(),
   })
   .partial()
 
