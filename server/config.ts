@@ -23,6 +23,10 @@ export interface Config {
   defaultOllamaUrl: string
   /** Recherche web active par défaut. PROMETHEE_SEARCH=0 la coupe (tests de bout en bout). */
   searchEnabled: boolean
+  /** Port de l'accès téléphone, en HTTPS sur le réseau local. Fermé tant qu'on ne l'ouvre pas dans les Réglages. */
+  phonePort: number
+  /** Adresses où l'accès téléphone écoute. null : celles du PC sur un réseau privé. PROMETHEE_TELEPHONE_ADRESSES (tests). */
+  phoneAddresses: string[] | null
 }
 
 /** Même règle que la TUI : OLLAMA_HOST, sinon 127.0.0.1:11434. */
@@ -48,6 +52,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
     tuiDir: env.PROMETHEE_TUI ? path.resolve(env.PROMETHEE_TUI) : path.join(home, 'Documents', 'Promethee'),
     defaultOllamaUrl: ollamaUrlFromEnv(env),
     searchEnabled: env.PROMETHEE_SEARCH !== '0',
+    phonePort: Number(env.PROMETHEE_PORT_TELEPHONE) || 4318,
+    phoneAddresses: env.PROMETHEE_TELEPHONE_ADRESSES
+      ? env.PROMETHEE_TELEPHONE_ADRESSES.split(',')
+          .map((a) => a.trim())
+          .filter((a) => /^\d{1,3}(\.\d{1,3}){3}$/.test(a))
+      : null,
     ...overrides,
   }
 }

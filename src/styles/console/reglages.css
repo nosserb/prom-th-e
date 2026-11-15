@@ -104,6 +104,10 @@
   .reglages-objet {
     overflow-wrap: anywhere;
   }
+  /* Un formulaire qui se règle sur le PC (SettingsPage, DuPc) : le fieldset ne fait que désactiver, il ne fait pas de boîte. */
+  .reglages-du-pc {
+    display: contents;
+  }
 
   /* ------------------------------------------------------------ Liste blanche : filtres */
   .blanche-filtres {

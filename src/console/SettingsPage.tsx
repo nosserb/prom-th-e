@@ -1,6 +1,10 @@
 /**
  * Réglages (P6 : ARB 3.4 et 1.1 ligne 11, U1, critère 16, UX 4.8, DEC 6, RESP 5.3 et 5.4 ligne 3, MVT 5, C-arbitrage-P6).
- * Moteur d'exécution, cerveau, dossiers autorisés, liste blanche, serveur local.
+ * Moteur d'exécution, cerveau, dossiers autorisés, liste blanche, serveur local, accès depuis le téléphone.
+ *
+ * Sur un téléphone appairé, ce qui élargirait la politique se règle sur le PC (PC_ONLY_SETTINGS, shared/types.ts) : les
+ * protections du moteur, les dossiers autorisés, la liste blanche, les adresses d'Ollama et de SearXNG. Leurs contrôles y sont
+ * désactivés, avec la note « Se règle sur le PC ». Le serveur refuse de toute façon ces changements venus du téléphone.
  *
  * Frictions alignées sur le risque (DEC 6, UX 4.8) : désactiver le mode contraint ou la confirmation des lectures, retirer un
  * dossier autorisé, débloquer une commande ouvrent une confirmation, qui dit ce qu'on perd. Débloquer garde la saisie du nom.
@@ -14,7 +18,7 @@
  * Un seul tableau aux rôles écrits, que reglages.css empile sous 44 rem de page (RESP 5.4).
  */
 import { ChevronRight, Lock, LockOpen, Plus, Trash2, X } from 'lucide-react'
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import type { CatalogItem, CatalogLevel, ModelInfo, PlatformStatus, Settings } from '@shared/types.ts'
 import type { SettingsPatch } from '@shared/schemas.ts'
 import { Button } from '@/components/Button.tsx'
@@ -28,17 +32,18 @@ import { PageHead } from '@/components/Text.tsx'
 import { fr, num, plural } from '@/lib/format.ts'
 import { gesteVu } from '@/lib/geste.ts'
 import { frProse } from '@/lib/litteraux.ts'
-import { enLocal } from '@/lib/reseau.ts'
+import { enLocal, sansSchema } from '@/lib/reseau.ts'
 import type { PartieDesReglages } from '@/lib/router.ts'
 import { pxParRem, SEUIL_HAUTEUR_REM } from '@/lib/seuils.ts'
 import { api, errorMessage } from '@/services/api.ts'
-import { useLoad, useStatus, useToast, type ToastTone } from '@/services/stores.tsx'
+import { useConnection, useLoad, useStatus, useToast, type ToastTone } from '@/services/stores.tsx'
 import { ATTRIBUTS_DE_L_HABILLAGE, hauteurDeLHabillage } from './habillage.ts'
+import { TelephoneDistant, TelephoneDuPc } from './telephone.tsx'
 import '@/styles/console/reglages.css'
 
 type Bascule = 'constrainedLanguage' | 'confirmRead'
 type FiltreNiveau = CatalogLevel | 'all'
-type Partie = 'cerveau' | 'recherche' | 'moteur' | 'dossiers' | 'blanche' | 'serveur'
+type Partie = 'cerveau' | 'recherche' | 'moteur' | 'dossiers' | 'blanche' | 'serveur' | 'telephone'
 
 const PARTIES: readonly { id: Partie; label: string }[] = [
   { id: 'moteur', label: 'Moteur' },
@@ -47,6 +52,7 @@ const PARTIES: readonly { id: Partie; label: string }[] = [
   { id: 'dossiers', label: 'Dossiers' },
   { id: 'blanche', label: 'Liste blanche' },
   { id: 'serveur', label: 'Serveur' },
+  { id: 'telephone', label: 'Téléphone' },
 ]
 const NIVEAUX: readonly { level: CatalogLevel; label: string; effet: string }[] = [
   { level: 'read', label: 'Lecture', effet: 'Confirmation simple.' },
@@ -180,10 +186,12 @@ interface LigneProps {
   onDebloquer(item: CatalogItem): void
   onReverrouiller(item: CatalogItem): void
   onRetirer(item: CatalogItem): void
+  /** Sur un téléphone : la liste blanche se règle sur le PC, les actions sont désactivées. */
+  duPc: boolean
 }
 
 /** Une commande de la liste blanche. Un seul arrêt du clavier par ligne : son action, s'il y en a une (UX 4.8). */
-const LigneBlanche = memo(function LigneBlanche({ item, lectureAussitot, onDebloquer, onReverrouiller, onRetirer }: LigneProps) {
+const LigneBlanche = memo(function LigneBlanche({ item, lectureAussitot, onDebloquer, onReverrouiller, onRetirer, duPc }: LigneProps) {
   return (
     <tr role="row" className="blanche-ligne">
       <td role="cell" className="blanche-nom">
@@ -198,15 +206,15 @@ const LigneBlanche = memo(function LigneBlanche({ item, lectureAussitot, onDeblo
       </td>
       <td role="cell" className="blanche-action">
         {item.unlocked === false ? (
-          <Button size="s" icon={<LockOpen aria-hidden="true" />} aria-label={`Débloquer ${item.name}`} onClick={() => onDebloquer(item)}>
+          <Button size="s" icon={<LockOpen aria-hidden="true" />} aria-label={`Débloquer ${item.name}`} disabled={duPc} onClick={() => onDebloquer(item)}>
             Débloquer
           </Button>
         ) : item.unlocked ? (
-          <Button size="s" icon={<Lock aria-hidden="true" />} aria-label={`Reverrouiller ${item.name}`} onClick={() => onReverrouiller(item)}>
+          <Button size="s" icon={<Lock aria-hidden="true" />} aria-label={`Reverrouiller ${item.name}`} disabled={duPc} onClick={() => onReverrouiller(item)}>
             Reverrouiller
           </Button>
         ) : item.custom ? (
-          <Button variant="nu" size="s" icon={<Trash2 aria-hidden="true" />} aria-label={`Retirer ${item.name}`} onClick={() => onRetirer(item)}>
+          <Button variant="nu" size="s" icon={<Trash2 aria-hidden="true" />} aria-label={`Retirer ${item.name}`} disabled={duPc} onClick={() => onRetirer(item)}>
             Retirer
           </Button>
         ) : null}
@@ -249,6 +257,21 @@ function EtatDeLaRecherche({ active, etat }: { active: boolean; etat: PlatformSt
   )
 }
 
+/** La note des réglages qui se changent sur le PC seulement, sur un téléphone appairé. */
+const SUR_LE_PC = 'Se règle sur le PC.'
+
+/**
+ * Un formulaire qui élargirait la politique, sur un téléphone : désactivé en entier (le fieldset désactive ses champs et ses
+ * boutons), sans changer la mise en page (display: contents, reglages.css).
+ */
+function DuPc({ distant, children }: { distant: boolean; children: ReactNode }) {
+  return (
+    <fieldset className="reglages-du-pc" disabled={distant}>
+      {children}
+    </fieldset>
+  )
+}
+
 /** Titre d'une partie : cible des ancres, il reçoit le focus quand on y va. */
 function Titre({ partie, children }: { partie: Partie; children: string }) {
   return (
@@ -263,6 +286,7 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
   const settings = useLoad<Settings>('/api/settings')
   const policy = useLoad<{ items: CatalogItem[] }>('/api/policy')
   const { status, refresh } = useStatus()
+  const { remote: distant, device } = useConnection()
   const models = useLoad<{ installed: ModelInfo[]; selected: string | null }>(status?.ollama.available ? '/api/models' : null, [status?.ollama.available])
   const toast = useToast()
 
@@ -458,14 +482,16 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
           <Band labelledBy="reglages-moteur" className="reglages-partie" head={<Titre partie="moteur">Moteur d’exécution</Titre>}>
             <Switch
               label="Mode de langage contraint"
-              description="PowerShell bloque lui-même les appels .NET pendant l’exécution, en plus de la liste blanche."
+              description={`PowerShell bloque lui-même les appels .NET pendant l’exécution, en plus de la liste blanche.${distant ? ` ${SUR_LE_PC}` : ''}`}
               checked={s.engine.constrainedLanguage}
+              disabled={distant}
               onChange={(v) => basculer('constrainedLanguage', v)}
             />
             <Switch
               label="Confirmer aussi les commandes de lecture"
-              description="Sans cette option, une lecture tapée dans le terminal part directement. Les commandes proposées par le modèle demandent toujours ton accord."
+              description={`Sans cette option, une lecture tapée dans le terminal part directement. Les commandes proposées par le modèle demandent toujours ton accord.${distant ? ` ${SUR_LE_PC}` : ''}`}
               checked={s.engine.confirmRead}
+              disabled={distant}
               onChange={(v) => basculer('confirmRead', v)}
             />
             <Delai label="Délai maximal d’une commande" help="De 10 à 300 s." value={s.engine.timeoutSec} min={10} max={300} step={10} onCommit={(v) => save({ engine: { timeoutSec: v } }, 'Délai enregistré', TOUT_DE_SUITE)} />
@@ -489,11 +515,11 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
                 if (url !== null) void save({ ollama: { baseUrl: url.trim() } }, 'Adresse d’Ollama enregistrée', TOUT_DE_SUITE).then((ok) => ok && setUrl(null))
               }}
             >
-              <Field label="Adresse d’Ollama" help="Par défaut, la variable OLLAMA_HOST, sinon 127.0.0.1:11434." className="reglages-champ">
-                <Input mono value={url ?? s.ollama.baseUrl} onChange={(e) => setUrl(e.target.value)} spellCheck={false} autoComplete="off" />
+              <Field label="Adresse d’Ollama" help={`Par défaut, la variable OLLAMA_HOST, sinon 127.0.0.1:11434.${distant ? ` ${SUR_LE_PC}` : ''}`} className="reglages-champ">
+                <Input mono value={url ?? s.ollama.baseUrl} onChange={(e) => setUrl(e.target.value)} spellCheck={false} autoComplete="off" disabled={distant} />
               </Field>
               <span className="reglages-action">
-                <Button type="submit" disabled={url === null || url.trim() === s.ollama.baseUrl}>
+                <Button type="submit" disabled={distant || url === null || url.trim() === s.ollama.baseUrl}>
                   Enregistrer
                 </Button>
               </span>
@@ -532,6 +558,7 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
               help={
                 <>
                   Sur cette machine seulement. <span className="t-donnee">npm run searxng</span> l’installe et le démarre sur <span className="t-donnee">http://127.0.0.1:8888</span>.
+                  {distant ? ` ${SUR_LE_PC}` : null}
                 </>
               }
               error={refusRecherche ?? undefined}
@@ -546,10 +573,11 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
                 }}
                 spellCheck={false}
                 autoComplete="off"
+                disabled={distant}
               />
             </Field>
             <span className="reglages-action">
-              <Button type="submit" disabled={urlRecherche === null || urlRecherche.trim() === s.search.url}>
+              <Button type="submit" disabled={distant || urlRecherche === null || urlRecherche.trim() === s.search.url}>
                 Enregistrer
               </Button>
             </span>
@@ -559,17 +587,19 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
 
         <Band labelledBy="reglages-dossiers" className="reglages-partie" head={<Titre partie="dossiers">Dossiers autorisés</Titre>}>
           <p className="phrase-note">Les commandes s’exécutent dans ces dossiers, et la politique refuse les écritures en dehors, sauf pour une commande ajoutée à la main.</p>
+          {distant ? <p className="phrase-note">{SUR_LE_PC}</p> : null}
           <ul className="reglages-dossiers">
             {s.engine.roots.map((root) => (
               <li key={root} className="reglages-dossier">
                 <span className="t-donnee">{root}</span>
-                <Button variant="nu" size="s" icon={<Trash2 aria-hidden="true" />} aria-label={`Retirer ${root}`} disabled={s.engine.roots.length === 1} onClick={() => setARetirer(root)}>
+                <Button variant="nu" size="s" icon={<Trash2 aria-hidden="true" />} aria-label={`Retirer ${root}`} disabled={distant || s.engine.roots.length === 1} onClick={() => setARetirer(root)}>
                   Retirer
                 </Button>
               </li>
             ))}
           </ul>
           {s.engine.roots.length === 1 ? <p className="phrase-note">Il faut garder au moins un dossier.</p> : null}
+          <DuPc distant={distant}>
           <form className="reglages-rangee" onSubmit={ajouterDossier}>
             <Field label="Ajouter un dossier" className="reglages-champ">
               <Input ref={champDossier} mono value={dossier} onChange={(e) => setDossier(e.target.value)} placeholder="D:\Labo" spellCheck={false} autoComplete="off" />
@@ -580,6 +610,7 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
               </Button>
             </span>
           </form>
+          </DuPc>
         </Band>
 
         <Band
@@ -588,10 +619,11 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
           head={
             <div className="reglages-tete">
               <Titre partie="blanche">Liste blanche</Titre>
-              <p className="phrase-note">Tout ce qui n’y figure pas est refusé.</p>
+              <p className="phrase-note">Tout ce qui n’y figure pas est refusé.{distant ? ` ${SUR_LE_PC}` : ''}</p>
             </div>
           }
         >
+          <DuPc distant={distant}>
           <form className="reglages-ajout" onSubmit={ajouterCommande}>
             <Field label="Ajouter une commande à ta liste" className="reglages-champ">
               <Input ref={champCommande} mono value={commande} onChange={(e) => setCommande(e.target.value)} placeholder="cargo, git, Get-Clipboard…" spellCheck={false} autoComplete="off" />
@@ -616,6 +648,7 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
               Les arguments d’une commande ajoutée à la main ne sont pas contrôlés. Les commandes interdites (interpréteurs, code dynamique) restent refusées même si tu les ajoutes.
             </p>
           </form>
+          </DuPc>
 
           <div ref={setBarre} className="blanche-filtres" data-collante={collante ? '' : undefined}>
             <Segmented label="Niveau" value={niveau} onChange={(v) => filtrer(v as FiltreNiveau, query)} options={options} collapse />
@@ -674,7 +707,7 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
                         </button>
                       </th>
                     </tr>
-                    {deplie ? liste.map((item) => <LigneBlanche key={`${item.name}-${item.custom ? 'c' : 'b'}`} item={item} lectureAussitot={!s.engine.confirmRead} onDebloquer={debloquer} onReverrouiller={reverrouiller} onRetirer={retirerCommande} />) : null}
+                    {deplie ? liste.map((item) => <LigneBlanche key={`${item.name}-${item.custom ? 'c' : 'b'}`} item={item} lectureAussitot={!s.engine.confirmRead} onDebloquer={debloquer} onReverrouiller={reverrouiller} onRetirer={retirerCommande} duPc={distant} />) : null}
                   </tbody>
                 )
               })}
@@ -701,7 +734,22 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
               {status?.server.dataDir ?? '…'}
             </Fact>
             <Fact label="Protection de l’API">Jeton de session, contrôle de l’hôte et de l’origine</Fact>
+            <Fact label="Téléphone">
+              {!status ? (
+                <span className="t-donnee">…</span>
+              ) : status.server.phone.active ? (
+                <>
+                  Ouvert sur <span className="t-donnee">{sansSchema(status.server.phone.urls[0] ?? '')}</span>, {plural(status.server.phone.devices, 'appareil appairé', 'appareils appairés')}
+                </>
+              ) : (
+                'Fermé'
+              )}
+            </Fact>
           </DataList>
+        </Band>
+
+        <Band labelledBy="reglages-telephone" className="reglages-partie" head={<Titre partie="telephone">Téléphone</Titre>}>
+          {distant ? <TelephoneDistant appareil={device} /> : <TelephoneDuPc />}
         </Band>
 
         {aDesactiver ? (

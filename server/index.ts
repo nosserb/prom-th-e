@@ -16,12 +16,18 @@ app.server.listen(config.port, config.host, () => {
   const url = config.dev ? 'http://127.0.0.1:5173' : `http://${config.host}:${config.port}`
   console.log(`\n  Prométhée ${VERSION}`)
   console.log(`  Console   ${url}`)
-  console.log(`  Écoute    ${config.host}:${config.port} (cette machine uniquement)`)
+  console.log(`  Écoute    ${config.host}:${config.port} (cette machine)`)
   console.log(`  Données   ${config.dataDir}`)
   console.log(`  Moteur    ${app.engine.available ? 'PowerShell prêt' : 'PowerShell indisponible'}`)
   // La TUI « prmt » lit ce fichier pour partager la liste blanche, le périmètre et le journal.
   const lien = writeRendezvous(config)
-  console.log(`  TUI prmt  ${lien ? `reliée (${lien})` : 'non reliée : dossier Documents\\Promethee inaccessible'}\n`)
+  console.log(`  TUI prmt  ${lien ? `reliée (${lien})` : 'non reliée : dossier Documents\\Promethee inaccessible'}`)
+  // L'accès téléphone rouvre s'il était ouvert à l'arrêt. Il se ferme dans les Réglages, partie Téléphone.
+  void app.phone.resume().then(() => {
+    const phone = app.phone.state()
+    const ligne = !phone.active ? 'fermé (Réglages, Téléphone, pour l’ouvrir)' : phone.urls.length > 0 ? `${phone.urls.join(', ')} (appareils appairés seulement)` : `ouvert, mais sans écoute : ${phone.error ?? '?'}`
+    console.log(`  Téléphone ${ligne}\n`)
+  })
 })
 
 let closing = false

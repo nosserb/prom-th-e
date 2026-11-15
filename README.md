@@ -14,7 +14,7 @@ npm run build
 npm start
 ```
 
-Ouvre ensuite `http://127.0.0.1:4317`. Le serveur n'écoute que sur la boucle locale : il est inaccessible depuis le réseau.
+Ouvre ensuite `http://127.0.0.1:4317`. Le serveur n'écoute que sur la boucle locale : il est inaccessible depuis le réseau, sauf si tu ouvres l'accès téléphone.
 
 Pendant le développement, `npm run dev` lance le serveur (relancé à chaque modification) et Vite sur `http://127.0.0.1:5173`.
 
@@ -43,6 +43,30 @@ Le conteneur n'écoute que sur `127.0.0.1:8888`. Il interroge Google, Bing, Duck
 - Un clic sur un point ouvre sa fiche : l'article Wikipédia du lieu s'il en a un, sinon l'extrait et l'image trouvés par SearXNG, chacun avec sa source. Les images passent aussi par le serveur local.
 - Un interrupteur dans les Réglages coupe la recherche, la carte et les fiches. Dans la TUI : `/recherche on` ou `/recherche off`.
 
+## Depuis ton téléphone
+
+Dans Réglages, Téléphone, ouvre l'accès : la console devient joignable depuis ton réseau Wi-Fi, en HTTPS, sur le port 4318. Scanne le QR code avec le téléphone (ou ouvre l'adresse affichée et tape le code). Le modèle reste sur le PC, le téléphone n'affiche que la console.
+
+- Le PC et le téléphone doivent être sur le même Wi-Fi.
+- À la première visite, le navigateur avertit que le certificat n'est signé par aucune autorité : c'est le PC qui l'a fabriqué. Compare le début de l'empreinte affichée sur le PC, puis continue.
+- Seuls les appareils appairés accèdent à l'API. Depuis le téléphone, la politique ne peut pas être élargie (liste blanche, dossiers, langage contraint), et l'accès se gère sur le PC, où tu peux retirer un appareil.
+- Le détail est dans [docs/SECURITE.md](docs/SECURITE.md).
+
+### De l'extérieur, avec Tailscale
+
+[Tailscale](https://tailscale.com) relie le PC et le téléphone par un réseau privé chiffré, sans rien ouvrir sur internet. La console le reconnaît seule.
+
+1. Sur le PC, installe Tailscale (`winget install Tailscale.Tailscale`, Windows demande l'accord d'un administrateur) et connecte-toi.
+2. Sur le téléphone, installe l'application Tailscale et connecte-toi avec le même compte.
+3. Dans les 30 secondes, la console ajoute l'adresse Tailscale du PC (`100.x.y.z`) et la met en premier : c'est elle que porte le QR code. Le certificat change pour la couvrir, donc l'avertissement du navigateur revient une fois, avec une nouvelle empreinte.
+4. Appaire le téléphone sur cette adresse. Pour son navigateur, chaque adresse est un site à part : un appairage fait sur l'adresse Wi-Fi ne vaut pas pour l'adresse Tailscale.
+
+Si le téléphone n'atteint pas le port, c'est le pare-feu de Windows. Dans un PowerShell administrateur, cette règle ouvre le port 4318 aux seuls appareils Tailscale :
+
+```powershell
+New-NetFirewallRule -DisplayName "Prométhée, téléphone par Tailscale" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 4318 -RemoteAddress 100.64.0.0/10 -Program "C:\Program Files\nodejs\node.exe"
+```
+
 ## Ce que fait la console
 
 | Page | Contenu |
@@ -70,8 +94,8 @@ Le détail, les limites connues et le modèle de menace sont dans [docs/SECURITE
 ## Tests
 
 ```powershell
-npm test            # 591 tests : politique, pont de la TUI, moteur réel, audits, recherche web, API, interface
-npm run test:e2e    # 44 parcours dans Chrome, avec le vrai serveur et le vrai PowerShell
+npm test            # 633 tests : politique, pont de la TUI, moteur réel, audits, recherche web, API, interface
+npm run test:e2e    # 46 parcours dans Chrome, avec le vrai serveur et le vrai PowerShell
 npm run verify      # types + tests + parcours
 ```
 
@@ -89,6 +113,7 @@ server/    serveur local (Node, TypeScript exécuté tel quel)
   brain/     fournisseur de modèles (Ollama), conversations, propositions
   audits/    modules d'audit, périmètre, historique, rapports
   search/    client SearXNG, tuiles de carte, lieux (Overpass), fiches
+  telephone/ accès depuis le téléphone : écoute HTTPS, certificat, appairage, QR code
   http/      routeur, garde de l'API, fichiers de l'interface
 src/       interface (React, Vite)
   console/   pages de la console
@@ -111,7 +136,7 @@ docs/      analyse et architecture, sécurité
 
 ## Données et réglages
 
-Les données restent dans `data/` (ignoré par git) : journal, réglages, périmètre, conversations, audits, tuiles de carte, lieux.
+Les données restent dans `data/` (ignoré par git) : journal, réglages, périmètre, conversations, audits, tuiles de carte, lieux, appareils appairés et certificat du téléphone.
 
 | Variable | Rôle | Défaut |
 |---|---|---|
@@ -120,6 +145,7 @@ Les données restent dans `data/` (ignoré par git) : journal, réglages, périm
 | `PROMETHEE_TUI` | dossier de la TUI (sessions, journal, fichier de liaison) | `Documents\Promethee` |
 | `OLLAMA_HOST` | adresse d'Ollama | `127.0.0.1:11434` |
 | `PROMETHEE_SEARCH` | `0` : recherche web coupée tant que les réglages ne disent pas autre chose | active |
+| `PROMETHEE_PORT_TELEPHONE` | port de l'accès téléphone (HTTPS, réseau local) | `4318` |
 
 ## Cadre d'usage
 

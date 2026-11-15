@@ -81,6 +81,7 @@ const LIGNE: Record<ConnectionPhase, { kind: IssueKind; mot: string }> = {
   connecting: { kind: 'en-cours', mot: 'Recherche de la console locale…' },
   offline: { kind: 'neutre', mot: 'La console ne répond pas' },
   statique: { kind: 'neutre', mot: 'Console injoignable depuis cette page' },
+  appairage: { kind: 'a-toi', mot: 'Téléphone à appairer' },
 }
 
 /**

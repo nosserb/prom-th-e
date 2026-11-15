@@ -10,19 +10,21 @@
  * quitter la console au routeur. Quand la page change, le focus va sur son h1 (MVT 11), y compris après un choix dans le
  * tiroir, qui se ferme alors sans transition (MVT 10). Au premier chargement, sans geste, le focus reste au début du document.
  *
- * Hors ligne et dans la page publiée seule, la navigation part (A15 de l'UX : sept liens menaient au même écran). Restent la
- * marque et le retour à la présentation.
+ * Hors ligne, dans la page publiée seule et sur un téléphone à appairer, la navigation part (A15 de l'UX : sept liens menaient
+ * au même écran). Restent la marque et le retour à la présentation.
  */
-import { ArrowLeft, Brain, FileText, LayoutDashboard, Menu, Radar, RefreshCw, ScrollText, Settings, SquareTerminal, type LucideIcon } from 'lucide-react'
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { ArrowLeft, Brain, FileText, LayoutDashboard, Menu, Radar, RefreshCw, ScrollText, Settings, Smartphone, SquareTerminal, type LucideIcon } from 'lucide-react'
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
+import type { PlatformStatus } from '@shared/types.ts'
 import { Flame } from '@/components/brand.tsx'
 import { Button, ButtonLink, IconButton } from '@/components/Button.tsx'
 import { Ps } from '@/components/Code.tsx'
+import { Field, Input } from '@/components/Field.tsx'
 import { Loading, Skeleton } from '@/components/Message.tsx'
 import { Volet } from '@/components/Overlay.tsx'
 import { MarqueIssue } from '@/components/Status.tsx'
 import { gesteVu } from '@/lib/geste.ts'
-import { ECOUTE_EXPOSEE, ECOUTE_LOCALE, enLocal } from '@/lib/reseau.ts'
+import { ECOUTE_EXPOSEE, ECOUTE_LOCALE, ECOUTE_TELEPHONE, enLocal, sansSchema } from '@/lib/reseau.ts'
 import { href, type Route } from '@/lib/router.ts'
 import { SEUIL_TIROIR_REM, useAuMoins } from '@/lib/seuils.ts'
 import type { IssueKind } from '@/lib/tons.ts'
@@ -102,12 +104,20 @@ function Systeme({ issue, nom, children }: { issue: IssueKind; nom: string; chil
  * demi-carré « à toi » et les mots en texte principal, puis l'adresse. Pas de rouge, pas de lien : « Voir le serveur » est
  * dans « À traiter » (Visual, UX). La marque est aria-hidden, les mots suffisent.
  */
-function Ecoute({ listen }: { listen: string | null }) {
+function Ecoute({ listen, telephone }: { listen: string | null; telephone: PlatformStatus['server']['phone'] | null }) {
   if (listen === null)
     return (
       <p className="ossature-ecoute">
         <Skeleton signs={18} />
       </p>
+    )
+  // L'accès depuis le téléphone ouvert : un état voulu, dit sans marque, avec l'adresse que le téléphone ouvre.
+  if (enLocal(listen) && telephone?.active)
+    return (
+      <>
+        <p className="ossature-ecoute">{ECOUTE_TELEPHONE}</p>
+        {telephone.urls[0] ? <p className="ossature-ecoute-adresse">{sansSchema(telephone.urls[0])}</p> : null}
+      </>
     )
   if (enLocal(listen)) return <p className="ossature-ecoute">{ECOUTE_LOCALE}</p>
   return (
@@ -164,7 +174,7 @@ function Etat() {
       </dl>
       <div className="ossature-instance">
         <p className="ossature-version">Prométhée{version ? ` ${version}` : ''}</p>
-        <Ecoute listen={status?.server.listen ?? null} />
+        <Ecoute listen={status?.server.listen ?? null} telephone={status?.server.phone ?? null} />
       </div>
     </div>
   )
@@ -225,6 +235,56 @@ function HorsLigne() {
           </ButtonLink>
         </div>
         <p className="phrase-note">Nouvelles tentatives automatiques, de plus en plus espacées.</p>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Un téléphone que le serveur ne connaît pas encore, ou plus (Réglages, Téléphone, sur le PC). Le QR code du PC porte le code et
+ * appaire sans passer par ici (services/api.ts). Sinon, le code se tape : 8 caractères, tiret toléré, en majuscules. Le refus
+ * du serveur s'affiche sous le champ, avec ses mots. Réussi, la console se charge.
+ */
+function Appairage() {
+  const { pair, pairingError } = useConnection()
+  const [code, setCode] = useState('')
+  const [occupe, setOccupe] = useState(false)
+  const propre = code.replace(/[^A-Z0-9]/g, '')
+  const envoyer = (e: FormEvent): void => {
+    e.preventDefault()
+    if (propre.length !== 8 || occupe) return
+    setOccupe(true)
+    void pair(propre).then((refus) => {
+      if (refus) setOccupe(false)
+    })
+  }
+  return (
+    <div className="vue">
+      <div className="vue-contenu ossature-ecran">
+        <h1 className="t-titre-2" tabIndex={-1}>
+          Appairer ce téléphone
+        </h1>
+        <p className="ossature-ecran-texte">La console tourne sur ton PC. Pour l’ouvrir ici, ce téléphone doit être appairé une fois avec elle.</p>
+        <p className="ossature-ecran-texte">Sur le PC, ouvre Réglages, Téléphone. Scanne le QR code avec l’appareil photo, ou tape ici le code affiché.</p>
+        <form className="ossature-appairage" onSubmit={envoyer}>
+          <Field label="Code d’appairage" help="8 caractères, valable 10 minutes." error={pairingError ?? undefined}>
+            <Input
+              mono
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              maxLength={9}
+              placeholder="ABCD-EFGH"
+              autoComplete="off"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              inputMode="text"
+              spellCheck={false}
+            />
+          </Field>
+          <Button type="submit" variant="feu" icon={<Smartphone aria-hidden="true" />} busy={occupe} disabled={propre.length !== 8}>
+            Appairer
+          </Button>
+        </form>
       </div>
     </div>
   )
@@ -412,6 +472,8 @@ export default function ConsoleShell({ route }: { route: ConsoleRoute }) {
             </CibleDeLaBarre.Provider>
           ) : phase === 'connecting' ? (
             <Attente label="Connexion au serveur local" />
+          ) : phase === 'appairage' ? (
+            <Appairage />
           ) : (
             <HorsLigne />
           )}

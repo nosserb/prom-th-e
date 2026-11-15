@@ -12,6 +12,8 @@ La console exécute des commandes sur la machine. Ce document décrit ce qui l'e
 | Une écriture ou un test réseau sort du cadre | Périmètre de dossiers et périmètre de cibles, vérifiés par le serveur. |
 | Une action passe inaperçue | Journal en ajout seul, y compris pour les refus. |
 | Un résultat de recherche web contient des instructions pour le modèle | La réponse qui suit une recherche est produite sans l'outil de commande. Les résultats sont présentés au modèle comme des données non vérifiées. |
+| Un appareil du Wi-Fi joint la console quand l'accès téléphone est ouvert | Il reçoit l'interface, sans aucun secret. L'API exige le cookie d'un téléphone appairé avec un code à usage unique, plus le jeton de session. Tout passe en HTTPS. |
+| Un téléphone appairé, perdu ou volé, élargit la politique | Depuis le téléphone, la liste blanche, les dossiers autorisés, le langage contraint, la confirmation des lectures et les adresses d'Ollama et de SearXNG ne se changent pas. Le retirer sur le PC coupe ses connexions. |
 | Un résultat de recherche pousse le serveur à télécharger une adresse interne (image de fiche) | Le serveur ne télécharge que les vignettes qu'il a choisies, en https, sur une liste fermée d'hôtes, sans redirection. La page n'envoie qu'un identifiant opaque. |
 
 Elle ne protège pas contre un programme malveillant déjà lancé avec tes droits : il n'a pas besoin de Prométhée.
@@ -86,12 +88,26 @@ Si le pont ne répond pas, la TUI n'invente pas de verdict : elle retombe sur la
 
 ## Garde de l'API
 
-- Le serveur écoute sur `127.0.0.1` uniquement.
+- Le serveur écoute sur `127.0.0.1`. L'accès téléphone, fermé par défaut, ajoute une seconde écoute sur le réseau local, avec sa propre garde (partie suivante).
 - `Host` doit être `127.0.0.1` ou `localhost` sur le bon port : cela bloque le « DNS rebinding ».
 - `Origin`, s'il est présent, doit être l'interface elle-même. `Sec-Fetch-Site: cross-site` est refusé.
 - Un jeton aléatoire, tiré à chaque démarrage, est exigé sur toute l'API. Une autre page ne peut pas le lire : aucune autorisation CORS n'est accordée.
 - Les rejets sont comptés, journalisés et affichés dans les alertes du tableau de bord.
 - L'interface est servie avec une politique de sécurité du contenu stricte (`script-src 'self'`, pas de cadre, pas de formulaire externe).
+
+## Accès depuis le téléphone
+
+Fermé par défaut. Il s'ouvre et se ferme dans Réglages, Téléphone, sur le PC seulement. Une fois ouvert, il le reste aux démarrages suivants, jusqu'à ce que tu le fermes. Chaque ouverture, fermeture, appairage et retrait est noté au journal.
+
+- **Écoute.** Le port 4318 (`PROMETHEE_PORT_TELEPHONE`), sur les adresses IPv4 privées du PC (`10/8`, `172.16/12`, `192.168/16`) et sur son adresse Tailscale (`100.64/10`, sur la carte Tailscale seulement). Les cartes virtuelles (WSL, Hyper-V, VirtualBox, VMware, Docker) sont écartées. Les adresses sont relues toutes les 30 secondes : un autre Wi-Fi, ou Tailscale qui démarre, sont pris en compte, et noté au journal. Le serveur de `127.0.0.1:4317` ne change pas.
+- **De l'extérieur.** Seulement par Tailscale : le port n'est jamais ouvert sur internet, et seuls les appareils de ton réseau Tailscale atteignent l'adresse `100.x`. Le trafic y est chiffré de bout en bout, puis encore par le HTTPS de la console.
+- **HTTPS.** Un certificat ECDSA P-256, valable un an, fabriqué par le PC pour ses adresses (`data/telephone/`). Aucune autorité ne le signe : le navigateur du téléphone avertit à la première visite. Le chiffrement protège de l'écoute sur le Wi-Fi. Une requête en clair sur le port reçoit une redirection vers https, rien d'autre.
+- **Garde.** `Host` doit être une adresse écoutée avec son port, `Origin` ce même hôte en https, et `Sec-Fetch-Site` doit dire la même origine. L'interface est servie à tous (elle ne contient aucun secret). Toute l'API exige le cookie d'un appareil appairé, puis le jeton de session, sauf la route d'appairage.
+- **Appairage.** Un code de 8 caractères (environ 40 bits), à usage unique, valable 10 minutes, affiché sur le PC en clair et en QR code. Le QR code porte le code dans l'ancre de l'adresse, qui ne part dans aucune requête. Cinq essais faux grillent le code, et 20 essais par minute au plus sont acceptés, tous codes confondus.
+- **Cookie d'appareil.** `__Host-promethee-appareil` : `HttpOnly`, `Secure`, `SameSite=Strict`, 30 jours, repoussés à chaque visite. Le serveur n'en garde que l'empreinte SHA-256. Un appareil absent depuis 30 jours est oublié.
+- **Ce que le téléphone ne fait pas.** Changer la liste blanche, les dossiers autorisés, le mode de langage contraint, la confirmation des lectures, les adresses d'Ollama et de SearXNG, et gérer l'accès téléphone lui-même (403 `pc_only`). Le reste de la console marche comme sur le PC : chaque commande passe par la politique et par ta confirmation, sur l'écran du téléphone.
+- **Journal.** Les entrées causées par le téléphone portent `via : telephone` et le nom de l'appareil (« Chrome sur Android »), tiré du navigateur.
+- **Retrait.** Retirer un appareil sur le PC invalide son cookie et coupe ses connexions ouvertes. Fermer l'accès coupe tout et libère le port.
 
 ## Recherche web et carte
 
@@ -122,5 +138,7 @@ Si le pont ne répond pas, la TUI n'invente pas de verdict : elle retombe sur la
 - **Requêtes web.** `curl.exe` et `Invoke-WebRequest` peuvent contacter n'importe quel hôte en lecture. Ils sont classés sensibles, l'hôte est affiché, mais le périmètre réseau ne s'applique qu'aux tests de ports.
 - **Mode contraint désactivable.** Si tu le coupes dans les réglages, il ne reste que la politique.
 - **Sortie des commandes.** Le journal garde les 800 derniers caractères de chaque sortie. Il reste sur ta machine, dans `data/`.
+- **Accès téléphone et certificat.** L'avertissement du navigateur ne distingue pas le certificat du PC d'un autre. Un attaquant actif sur ton Wi-Fi au moment de la première visite pourrait s'interposer. Compare le début de l'empreinte affichée dans Réglages, Téléphone avec celle que montre le navigateur avant de continuer.
+- **Accès téléphone et réseau.** Tout appareil du même réseau peut charger l'interface et tenter un code. Sur un Wi-Fi public, ferme l'accès. Le pare-feu de Windows décide si le port est joignable : une règle qui autorise Node.js sur les réseaux publics l'ouvre aussi sur ceux-là.
 - **Windows uniquement.** Le moteur vise PowerShell 5.1. Les tests qui l'exercent sont ignorés ailleurs.
 - **TUI, mode souple.** Une commande hors politique s'exécute en langage complet, avec tes droits, après ta validation. Le contenu d'un script n'est lu que s'il est en PowerShell (`.ps1`). Pour un script Python ou un exécutable, seules les cibles écrites en clair dans ses arguments sont contrôlées.

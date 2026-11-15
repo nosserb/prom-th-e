@@ -1,0 +1,91 @@
+/*
+ * Réglages, partie Téléphone (telephone.tsx). Couche « pages ».
+ * Le QR code, puis ses faits à côté, ou dessous quand la place manque (flex-wrap : aucune requête de largeur de fenêtre).
+ * Le QR code : modules foncés (--fond) sur fond clair (--texte), marge comprise dans le dessin, 15 rem de côté (240 px), sans
+ * lissage. Un appareil photo le lit sur l'écran du PC.
+ * Les appareils appairés : une ligne chacun, nom et dates à gauche, « Retirer » à droite, comme les dossiers autorisés.
+ */
+@layer pages {
+  .telephone-appairage {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--esp-5);
+  }
+  .telephone-qr {
+    display: block;
+    flex: none;
+    inline-size: 15rem;
+    max-inline-size: 100%;
+    block-size: auto;
+    aspect-ratio: 1;
+    /* Contraste élevé de Windows : le QR code garde ses deux teintes, sinon l'appareil photo ne le lit plus. */
+    forced-color-adjust: none;
+  }
+  .telephone-qr-fond {
+    fill: var(--texte);
+  }
+  .telephone-qr-modules {
+    fill: var(--fond);
+  }
+  .telephone-faits {
+    display: grid;
+    flex: 1 1 18rem;
+    justify-items: start;
+    gap: var(--esp-3);
+    min-inline-size: 0;
+  }
+  .telephone-faits > :first-child {
+    justify-self: stretch;
+  }
+  .telephone-adresse,
+  .telephone-empreinte {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+  .telephone-code {
+    display: block;
+    font: var(--t-commande);
+    color: var(--texte);
+  }
+  .telephone-echeance {
+    display: block;
+    color: var(--texte-2);
+  }
+
+  .telephone-appareils {
+    display: grid;
+    gap: var(--esp-2);
+  }
+  .telephone-appareils-titre {
+    margin: 0;
+    color: var(--texte);
+  }
+  .telephone-liste {
+    margin: 0;
+    padding: 0;
+    border-block-start: 1px solid var(--trait);
+    list-style: none;
+  }
+  .telephone-appareil {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--esp-3);
+    min-block-size: var(--ligne-min);
+    padding-block: var(--esp-1);
+    border-block-end: 1px solid var(--trait);
+  }
+  .telephone-appareil-texte {
+    display: grid;
+    min-inline-size: 0;
+  }
+  .telephone-appareil-nom {
+    color: var(--texte);
+    overflow-wrap: anywhere;
+  }
+  .telephone-appareil-dates {
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+}

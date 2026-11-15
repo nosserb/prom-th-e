@@ -446,7 +446,14 @@ export interface DayStat {
 }
 
 export interface PlatformStatus {
-  server: { version: string; startedAt: string; listen: string; dataDir: string }
+  server: {
+    version: string
+    startedAt: string
+    listen: string
+    dataDir: string
+    /** Accès depuis le téléphone (Réglages, Téléphone) : ouvert ou non, ses adresses sur le réseau local, ses appareils appairés. */
+    phone: { active: boolean; urls: string[]; devices: number }
+  }
   /** La TUI « prmt ». linked : elle sait où trouver la politique de la console. lastAt et actions viennent de son journal. */
   tui: { linked: boolean; lastAt: string | null; actions: number }
   ollama: { available: boolean; version: string | null; latencyMs: number | null; error: string | null; baseUrl: string }
@@ -482,3 +489,49 @@ export interface PlatformStatus {
 export interface ApiErrorBody {
   error: { code: string; message: string }
 }
+
+// ------------------------------------------------------------------ Téléphone
+
+/**
+ * Un téléphone appairé. Il joint la console par le réseau local, en HTTPS, avec un cookie d'appareil que le serveur lui a
+ * remis à l'appairage (HttpOnly : la page ne le lit pas). Le serveur n'en garde que l'empreinte.
+ */
+export interface PhoneDevice {
+  id: string
+  /** Tiré du navigateur : « Chrome sur Android », « Safari sur iPhone »… */
+  name: string
+  pairedAt: string
+  lastSeenAt: string | null
+}
+
+/** Code d'appairage à usage unique, valable 10 minutes. Cinq essais faux le grillent. */
+export interface PhonePairing {
+  /** 8 caractères sans ambiguïté (ni O, ni 0, ni I, ni 1, ni L), affichés « ABCD-EFGH ». */
+  code: string
+  expiresAt: string
+  /** Adresse à ouvrir sur le téléphone, code compris dans l'ancre (#appairer=CODE) : il ne part jamais dans l'adresse demandée. */
+  url: string
+  /** QR code de url : des lignes de même longueur, « 1 » pour un module foncé. Sans la marge blanche, à ajouter (4 modules). */
+  qr: string[]
+}
+
+/** GET /api/telephone, depuis le PC seulement. */
+export interface PhoneState {
+  active: boolean
+  /** Adresses https du réseau local où la console répond au téléphone. Vide si l'accès est fermé ou n'a pas pu s'ouvrir. */
+  urls: string[]
+  port: number
+  /** Empreinte SHA-256 du certificat, « AB:CD:… » (32 octets). null tant qu'aucun certificat n'existe. */
+  fingerprint: string | null
+  /** Pourquoi l'écoute n'a pas pu s'ouvrir (port pris, aucune adresse sur un réseau local). */
+  error: string | null
+  pairing: PhonePairing | null
+  devices: PhoneDevice[]
+}
+
+/**
+ * Réglages qui se changent sur le PC seulement : depuis le téléphone, la politique ne peut pas être élargie. Le serveur
+ * refuse (403, pc_only) tout changement de ces champs venu du téléphone, l'interface les y montre désactivés.
+ */
+export const PC_ONLY_SETTINGS = ['engine.roots', 'engine.constrainedLanguage', 'engine.confirmRead', 'allowlist.custom', 'allowlist.unlocked', 'ollama.baseUrl', 'search.url'] as const
+export type PcOnlySetting = (typeof PC_ONLY_SETTINGS)[number]

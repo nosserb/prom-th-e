@@ -54,3 +54,52 @@ export function checkRequest(req: IncomingMessage, pathname: string, options: Gu
   if (typeof token !== 'string' || !sameToken(token, options.token)) return { ok: false, status: 401, code: 'bad_token', message: 'Jeton de session absent ou invalide. Recharge la page.' }
   return { ok: true }
 }
+
+// ------------------------------------------------------------------ Téléphone
+
+/**
+ * Garde de l'écoute du téléphone (server/telephone/acces.ts), sur le réseau local en HTTPS. Plus stricte que celle de la
+ * boucle locale : ici, n'importe quel appareil du Wi-Fi peut joindre le port.
+ *  - Host : une adresse « IP:port » écoutée, rien d'autre ; Origin : https sur ce même hôte ;
+ *  - l'interface (fichiers statiques) est servie à tous : elle ne contient aucun secret ;
+ *  - toute l'API exige le cookie d'un appareil appairé, sauf la route d'appairage, qui exige un code ;
+ *  - le jeton de session est exigé en plus, comme sur le PC, sauf pour /api/session qui le délivre à l'appareil.
+ */
+export interface RemoteGuardOptions<D> {
+  hosts: string[]
+  token: string
+  device: (cookieHeader: string | undefined) => D | null
+}
+
+export type RemoteGuardResult<D> = { ok: true; device: D | null } | { ok: false; status: number; code: string; message: string }
+
+export const PAIR_PATH = '/api/telephone/appairer'
+
+export function checkRemoteRequest<D>(req: IncomingMessage, pathname: string, options: RemoteGuardOptions<D>): RemoteGuardResult<D> {
+  const host = (req.headers.host ?? '').toLowerCase()
+  if (!options.hosts.includes(host)) return { ok: false, status: 421, code: 'bad_host', message: 'Hôte non autorisé.' }
+  const origin = req.headers.origin
+  if (origin !== undefined && origin.toLowerCase() !== `https://${host}`) return { ok: false, status: 403, code: 'bad_origin', message: 'Origine non autorisée.' }
+  if (!pathname.startsWith('/api/')) return { ok: true, device: null }
+
+  const site = req.headers['sec-fetch-site']
+  if (site !== undefined && site !== 'same-origin' && site !== 'none') return { ok: false, status: 403, code: 'cross_site', message: 'Requête venant d’un autre site refusée.' }
+
+  if (pathname === PAIR_PATH) {
+    if (req.method !== 'POST') return { ok: false, status: 405, code: 'method_not_allowed', message: 'Méthode non autorisée.' }
+    return { ok: true, device: null }
+  }
+
+  const device = options.device(req.headers.cookie)
+  if (device === null)
+    return { ok: false, status: 401, code: 'not_paired', message: 'Ce téléphone n’est pas appairé. Sur le PC, ouvre Réglages, Téléphone, puis scanne le QR code ou tape le code affiché.' }
+
+  if (pathname === '/api/session') {
+    if (req.method !== 'GET') return { ok: false, status: 405, code: 'method_not_allowed', message: 'Méthode non autorisée.' }
+    return { ok: true, device }
+  }
+
+  const token = req.headers['x-promethee-token']
+  if (typeof token !== 'string' || !sameToken(token, options.token)) return { ok: false, status: 401, code: 'bad_token', message: 'Jeton de session absent ou invalide. Recharge la page.' }
+  return { ok: true, device }
+}

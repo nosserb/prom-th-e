@@ -24,3 +24,13 @@ export function enLocal(listen: string): boolean {
 export const ECOUTE_LOCALE = 'Cette machine seulement'
 /** « au réseau » lié par une espace insécable : à 320, « réseau » ne finit pas seul la ligne du pied (recette de clôture du QA). */
 export const ECOUTE_EXPOSEE = 'Console ouverte au\u00a0réseau'
+
+/**
+ * L'accès depuis le téléphone ouvert (Réglages, Téléphone) : la console reste sur 127.0.0.1 pour ce PC, et répond aussi aux
+ * appareils appairés, sur le réseau local, en HTTPS. Un état voulu : pas de marque « à toi ». Le pied de l'ossature et le tableau
+ * de bord disent les mêmes mots.
+ */
+export const ECOUTE_TELEPHONE = 'Ouverte aussi au\u00a0téléphone'
+
+/** « https://192.168.1.19:4318 » devient « 192.168.1.19:4318 » : l'adresse tient dans le pied de l'ossature. */
+export const sansSchema = (url: string): string => url.replace(/^https?:\/\//i, '').replace(/\/$/, '')

@@ -19,7 +19,7 @@ const MODELE = 'promethee:latest'
 const ID = 'c-e2e-recherche'
 
 const STATUS: PlatformStatus = {
-  server: { version: '2.0.0', startedAt: AT, listen: '127.0.0.1:4399', dataDir: 'test-results/donnees-e2e' },
+  server: { version: '2.0.0', startedAt: AT, listen: '127.0.0.1:4399', dataDir: 'test-results/donnees-e2e', phone: { active: false, urls: [], devices: 0 } },
   tui: { linked: false, lastAt: null, actions: 0 },
   ollama: { available: true, version: '0.40.16', latencyMs: 12, error: null, baseUrl: 'http://127.0.0.1:11434' },
   models: {

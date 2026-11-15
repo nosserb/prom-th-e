@@ -20,7 +20,7 @@ type Handler = (call: Call) => unknown
 type RouteValue = Handler | object
 
 export const STATUS: PlatformStatus = {
-  server: { version: '2.0.0', startedAt: '2026-11-12T10:00:00.000Z', listen: '127.0.0.1:4317', dataDir: 'C:\\projet\\data' },
+  server: { version: '2.0.0', startedAt: '2026-11-12T10:00:00.000Z', listen: '127.0.0.1:4317', dataDir: 'C:\\projet\\data', phone: { active: false, urls: [], devices: 0 } },
   tui: { linked: true, lastAt: null, actions: 0 },
   ollama: { available: true, version: '0.40.16', latencyMs: 12, error: null, baseUrl: 'http://127.0.0.1:11434' },
   models: {

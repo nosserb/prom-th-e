@@ -4,6 +4,11 @@
  * L'interface ne parle qu'à son propre serveur (même origine). Le jeton de session est demandé
  * au démarrage et joint à chaque appel. Si le serveur a redémarré, le jeton est redemandé une fois.
  * Construction statique (la présentation publiée seule, B-plan 1.6) : aucun appel, connect() rejette sans requête.
+ *
+ * Téléphone (Réglages, Téléphone) : la même interface, servie au réseau local en HTTPS. Le serveur ne donne la session qu'à un
+ * appareil appairé (cookie HttpOnly posé à l'appairage, que la page ne lit pas). Sans lui, /api/session répond 401 not_paired.
+ * Le QR code du PC ouvre la page avec le code dans l'ancre (#appairer=CODE) : il est lu au chargement de ce module, retiré de
+ * l'adresse, et envoyé au premier refus not_paired.
  */
 import type { ApiErrorBody } from '@shared/types.ts'
 
@@ -28,6 +33,10 @@ export interface Session {
   token: string
   version: string
   dev: boolean
+  /** Vrai sur un téléphone appairé : la console est jointe par le réseau local. */
+  remote: boolean
+  /** Le nom de ce téléphone, tel que le serveur l'a noté à l'appairage (« Chrome sur Android »). null sur le PC. */
+  device: string | null
 }
 
 /**
@@ -51,21 +60,84 @@ async function parseError(res: Response): Promise<ApiError> {
   return res.status === 404 || res.status >= 500 ? offline() : new ApiError('error', res.status, `Le serveur a répondu ${res.status}.`)
 }
 
+/** Les refus qui demandent d'appairer ce téléphone : aucun appairage, ou un code refusé, expiré, essayé trop vite. */
+const CODES_D_APPAIRAGE: readonly string[] = ['not_paired', 'pairing_expired', 'pairing_refused', 'pairing_throttled']
+export const demandeUnAppairage = (err: unknown): err is ApiError => err instanceof ApiError && CODES_D_APPAIRAGE.includes(err.code)
+
+/** Le code d'appairage lu dans l'ancre, en attente du premier refus not_paired. Envoyé une fois, puis oublié. */
+let codeEnAttente: string | null = null
+const ANCRE_D_APPAIRAGE = /^#appairer=([A-Za-z0-9-]{4,40})$/
+
+/**
+ * Lit le code d'appairage de l'ancre (#appairer=CODE, l'adresse du QR code) et le retire de l'adresse : la page s'ouvre sur le
+ * Cerveau. Appelé au chargement du module, avant le premier rendu (replaceState ne déclenche pas hashchange).
+ */
+export function lireLAncreDAppairage(): void {
+  if (typeof window === 'undefined' || statique()) return
+  const m = ANCRE_D_APPAIRAGE.exec(window.location.hash)
+  if (!m?.[1]) return
+  codeEnAttente = m[1]
+  window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}#console-ia`)
+}
+lireLAncreDAppairage()
+
+/** Oublie la session et le code en attente (tests). */
+export function oublierLaSession(): void {
+  session = null
+  pending = null
+  codeEnAttente = null
+}
+
+async function demanderLaSession(): Promise<Session> {
+  let res: Response
+  try {
+    res = await fetch('/api/session', { headers: { Accept: 'application/json' } })
+  } catch {
+    throw offline()
+  }
+  if (res.status === 401) {
+    const err = await parseError(res)
+    throw err.code === 'not_paired' ? err : offline()
+  }
+  if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) throw offline()
+  const body = (await res.json()) as Partial<Session>
+  if (typeof body.token !== 'string') throw offline()
+  return { token: body.token, version: body.version ?? '?', dev: body.dev === true, remote: body.remote === true, device: typeof body.device === 'string' ? body.device : null }
+}
+
+/**
+ * Appaire ce téléphone avec le code que montre le PC (Réglages, Téléphone). Le serveur pose le cookie de l'appareil et rend son
+ * nom. Les espaces et les tirets du code sont retirés, les lettres passent en majuscules. Un refus porte le message du serveur.
+ */
+export async function appairer(code: string): Promise<string> {
+  const propre = code.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  let res: Response
+  try {
+    res = await fetch('/api/telephone/appairer', { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ code: propre }) })
+  } catch {
+    throw offline()
+  }
+  if (!res.ok) throw await parseError(res)
+  session = null
+  const body = (await res.json()) as { name?: unknown }
+  return typeof body.name === 'string' ? body.name : 'ce téléphone'
+}
+
 export function connect(force = false): Promise<Session> {
   if (statique()) return Promise.reject(new ApiError('statique', 0, 'La console tourne sur ta machine : cette page publiée ne la joint pas.'))
   if (session && !force) return Promise.resolve(session)
   if (pending) return pending
   pending = (async () => {
-    let res: Response
     try {
-      res = await fetch('/api/session', { headers: { Accept: 'application/json' } })
-    } catch {
-      throw offline()
+      session = await demanderLaSession()
+    } catch (err) {
+      // Pas encore appairé, et le QR code a donné un code : on l'envoie une fois, puis on redemande la session.
+      if (!(err instanceof ApiError && err.code === 'not_paired' && codeEnAttente)) throw err
+      const code = codeEnAttente
+      codeEnAttente = null
+      await appairer(code)
+      session = await demanderLaSession()
     }
-    if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) throw offline()
-    const body = (await res.json()) as Partial<Session>
-    if (typeof body.token !== 'string') throw offline()
-    session = { token: body.token, version: body.version ?? '?', dev: body.dev === true }
     return session
   })().finally(() => {
     pending = null

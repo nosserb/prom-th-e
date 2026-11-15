@@ -26,7 +26,7 @@ import { Table, type Colonne } from '@/components/Table.tsx'
 import { PageHead } from '@/components/Text.tsx'
 import { ago, bytes, fr, num, plural } from '@/lib/format.ts'
 import { detailDuJournal, frCadre, titreDuJournal } from '@/lib/litteraux.ts'
-import { ECOUTE_EXPOSEE, ECOUTE_LOCALE, enLocal } from '@/lib/reseau.ts'
+import { ECOUTE_EXPOSEE, ECOUTE_LOCALE, ECOUTE_TELEPHONE, enLocal, sansSchema } from '@/lib/reseau.ts'
 import { href } from '@/lib/router.ts'
 import { EXPOSEE, issueDuJournal, type IssueKind } from '@/lib/tons.ts'
 import { useStatus } from '@/services/stores.tsx'
@@ -69,13 +69,21 @@ function systemes(s: PlatformStatus): Systeme[] {
       etat: 'Stricte',
       valeur: { texte: `${num(s.policy.read + s.policy.sensitive)} commandes autorisées`, litteral: false },
     },
-    {
-      nom: 'Connexions',
-      etat: enLocal(s.server.listen) ? ECOUTE_LOCALE : 'Ouvertes au réseau',
-      // Le serveur marche, il est joignable : ce n'est pas un échec, c'est à toi d'agir (arbitrage du CD sur P2 et P9, §3).
-      marque: enLocal(s.server.listen) ? undefined : 'a-toi',
-      valeur: { texte: s.server.listen, litteral: true },
-    },
+    // L'accès depuis le téléphone ouvert (Réglages, Téléphone) : un état voulu, sans marque. L'adresse est celle que le téléphone
+    // ouvre, suivie du nombre d'appareils appairés.
+    enLocal(s.server.listen) && s.server.phone.active
+      ? {
+          nom: 'Connexions',
+          etat: ECOUTE_TELEPHONE,
+          valeur: { texte: `${sansSchema(s.server.phone.urls[0] ?? s.server.listen)} · ${plural(s.server.phone.devices, 'appareil', 'appareils')}`, litteral: false },
+        }
+      : {
+          nom: 'Connexions',
+          etat: enLocal(s.server.listen) ? ECOUTE_LOCALE : 'Ouvertes au réseau',
+          // Le serveur marche, il est joignable : ce n'est pas un échec, c'est à toi d'agir (arbitrage du CD sur P2 et P9, §3).
+          marque: enLocal(s.server.listen) ? undefined : 'a-toi',
+          valeur: { texte: s.server.listen, litteral: true },
+        },
   ]
 }
 
@@ -193,7 +201,7 @@ function Faits({ s, latence }: { s: PlatformStatus; latence: number | null }) {
                 'reliée, aucune action enregistrée'
               )}
             </Fact>
-            <Fact label="Depuis le réseau">{local ? 'inaccessible' : 'accessible'}</Fact>
+            <Fact label="Depuis le réseau">{!local ? 'accessible' : s.server.phone.active ? 'appareils appairés seulement, en HTTPS' : 'inaccessible'}</Fact>
           </DataList>
         </Cell>
       </Register>
@@ -417,6 +425,7 @@ function Operation({ entree }: { entree: JournalEntry }) {
       <span className="tdb-operation-titre">
         {commande === entree.title ? <Ps code={entree.title} /> : titreDuJournal(entree)}
         {entree.data?.origin === 'tui' ? <span className="tdb-operation-tui">TUI</span> : null}
+        {entree.data?.via === 'telephone' ? <span className="tdb-operation-tui">Téléphone</span> : null}
       </span>
       <span className="tdb-operation-type">{TYPE[entree.kind]}</span>
       {detail ? (

@@ -378,6 +378,16 @@
     flex-wrap: wrap;
     gap: var(--esp-3);
   }
+  /* L'appairage d'un téléphone : le champ du code, puis le bouton dessous, à la largeur du champ. */
+  .ossature-appairage {
+    display: grid;
+    justify-items: start;
+    gap: var(--esp-3);
+    inline-size: min(100%, 20rem);
+  }
+  .ossature-appairage > :first-child {
+    justify-self: stretch;
+  }
   .ossature-attente {
     padding-block: var(--esp-7);
   }

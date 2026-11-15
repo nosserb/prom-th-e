@@ -1,26 +1,44 @@
 /** États partagés de l'interface : connexion au serveur local, activité en cours, état de la plateforme, notifications. */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { PlatformStatus } from '@shared/types.ts'
-import { ApiError, api, connect, errorMessage, executionsEnVol, statique, suivreExecutions } from './api.ts'
+import { ApiError, api, appairer, connect, demandeUnAppairage, errorMessage, executionsEnVol, statique, suivreExecutions } from './api.ts'
 
 // ------------------------------------------------------------------ Connexion
 
-/** `statique` : la présentation publiée seule (B-plan 1.6). Aucun appel, aucune nouvelle tentative. */
-export type ConnectionPhase = 'connecting' | 'online' | 'offline' | 'statique'
+/**
+ * `statique` : la présentation publiée seule (B-plan 1.6). Aucun appel, aucune nouvelle tentative.
+ * `appairage` : un téléphone que le serveur ne connaît pas encore, ou plus (Réglages, Téléphone, sur le PC). La console attend son
+ * code, sans nouvelle tentative automatique.
+ */
+export type ConnectionPhase = 'connecting' | 'online' | 'offline' | 'statique' | 'appairage'
 
 interface Connection {
   phase: ConnectionPhase
   version: string | null
+  /** Vrai sur un téléphone appairé : la console est jointe par le réseau local. */
+  remote: boolean
+  /** Le nom de ce téléphone pour le serveur (« Chrome sur Android »). null sur le PC. */
+  device: string | null
+  /** En phase `appairage` : pourquoi le dernier appairage n'a pas abouti, avec les mots du serveur. null au premier affichage. */
+  pairingError: string | null
   retry(): void
-  /** À appeler quand un appel échoue parce que le serveur ne répond plus. */
+  /** À appeler quand un appel échoue parce que le serveur ne répond plus, ou ne reconnaît plus ce téléphone. */
   report(err: unknown): void
+  /** Appaire ce téléphone avec le code du PC, puis charge la console. Rend le message du refus, ou null. */
+  pair(code: string): Promise<string | null>
 }
 
 const ConnectionContext = createContext<Connection | null>(null)
 
+/** Le mot de la page quand un téléphone appairé ne l'est plus (retiré sur le PC, ou accès fermé puis rouvert). */
+const PLUS_APPAIRE = 'Ce téléphone n’est plus appairé avec la console. Demande un nouveau code sur le PC.'
+
 export function ConnectionProvider({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<ConnectionPhase>(() => (statique() ? 'statique' : 'connecting'))
   const [version, setVersion] = useState<string | null>(null)
+  const [remote, setRemote] = useState(false)
+  const [device, setDevice] = useState<string | null>(null)
+  const [pairingError, setPairingError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -30,10 +48,18 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
       .then((s) => {
         if (!alive) return
         setVersion(s.version)
+        setRemote(s.remote)
+        setDevice(s.device)
+        setPairingError(null)
         setPhase('online')
       })
-      .catch(() => {
-        if (alive) setPhase('offline')
+      .catch((err: unknown) => {
+        if (!alive) return
+        if (demandeUnAppairage(err)) {
+          // Le premier refus, sans code tenté, n'est pas une erreur : la page demande le code. Un code refusé garde ses mots.
+          setPairingError(err.code === 'not_paired' ? null : err.message)
+          setPhase('appairage')
+        } else setPhase('offline')
       })
     return () => {
       alive = false
@@ -59,9 +85,27 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
   }, [])
   const report = useCallback((err: unknown) => {
     if (err instanceof ApiError && err.offline) setPhase('offline')
+    else if (err instanceof ApiError && err.code === 'not_paired') {
+      setPairingError(PLUS_APPAIRE)
+      setPhase('appairage')
+    }
+  }, [])
+  const pair = useCallback(async (code: string): Promise<string | null> => {
+    try {
+      await appairer(code)
+    } catch (err) {
+      const message = errorMessage(err)
+      setPairingError(message)
+      return message
+    }
+    setPairingError(null)
+    failures.current = 0
+    setPhase('connecting')
+    setAttempt((n) => n + 1)
+    return null
   }, [])
 
-  const value = useMemo(() => ({ phase, version, retry, report }), [phase, version, retry, report])
+  const value = useMemo(() => ({ phase, version, remote, device, pairingError, retry, report, pair }), [phase, version, remote, device, pairingError, retry, report, pair])
   return <ConnectionContext.Provider value={value}>{children}</ConnectionContext.Provider>
 }
 

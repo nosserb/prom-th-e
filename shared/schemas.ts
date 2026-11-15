@@ -98,3 +98,8 @@ export type ScopeInput = z.infer<typeof scopeInput>
 export type AuditInput = z.infer<typeof auditInput>
 export type SettingsPatch = z.infer<typeof settingsPatch>
 export type DecisionInput = z.infer<typeof decisionInput>
+
+/** Ouvrir ou fermer l'accès depuis le téléphone (depuis le PC seulement). */
+export const phoneToggleInput = z.object({ active: z.boolean() }).strict()
+/** Le code d'appairage tapé ou scanné sur le téléphone. */
+export const pairInput = z.object({ code: z.string().min(1).max(32) }).strict()

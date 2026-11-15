@@ -134,6 +134,8 @@ function Faits({ entry }: { entry: JournalEntry }) {
   const d = entry.data ?? {}
   const cwd = texte(d.cwd)
   const origine = texte(d.origin)
+  // Une action faite depuis un téléphone appairé (Réglages, Téléphone) : le serveur note l'appareil.
+  const depuis = d.via === 'telephone' ? (texte(d.appareil) ? `Téléphone, ${texte(d.appareil)}` : 'Téléphone') : null
   const niveau = NIVEAUX.find((n) => n === d.level)
   const confirmation = texte(d.confirmation)
   const code = nombre(d.exitCode)
@@ -154,6 +156,11 @@ function Faits({ entry }: { entry: JournalEntry }) {
     origine ? (
       <Fact key="origine" label="Origine">
         {ORIGINE[origine] ?? origine}
+      </Fact>
+    ) : null,
+    depuis ? (
+      <Fact key="depuis" label="Depuis">
+        {depuis}
       </Fact>
     ) : null,
     niveau ? (
@@ -296,6 +303,7 @@ const Ligne = memo(function Ligne({ entry, ouverte, onBascule }: LigneProps) {
             {commande === entry.title ? <Ps code={entry.title} /> : titreDuJournal(entry)}
           </button>
           {entry.data?.origin === 'tui' ? <span className="journal-tui">TUI</span> : null}
+          {entry.data?.via === 'telephone' ? <span className="journal-tui">Téléphone</span> : null}
         </td>
         <td role="cell" className="journal-issue">
           {issue ? <Issue {...issue} /> : null}

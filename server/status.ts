@@ -28,6 +28,8 @@ export interface StatusDeps {
   targets: () => readonly ScopeTarget[]
   /** Nombre de requêtes refusées par la garde depuis le démarrage. */
   guardRejections: () => { count: number; last: string | null; reason: string | null }
+  /** Accès depuis le téléphone (server/telephone/acces.ts). */
+  phone: () => { active: boolean; urls: string[]; devices: number }
 }
 
 const DAYS = 14
@@ -146,7 +148,7 @@ export class StatusService {
     const speeds = ai.map((e) => Number(e.data?.tokensPerSec ?? 0)).filter((v) => v > 0).slice(-20)
 
     return {
-      server: { version: VERSION, startedAt, listen: `${config.host}:${config.port}`, dataDir: config.dataDir },
+      server: { version: VERSION, startedAt, listen: `${config.host}:${config.port}`, dataDir: config.dataDir, phone: this.deps.phone() },
       tui: { linked: fs.existsSync(path.join(config.tuiDir, RENDEZVOUS)), lastAt: fromTui.at(-1)?.at ?? null, actions: fromTui.length },
       ollama: { available: health.available, version: health.version, latencyMs: health.latencyMs, error: health.error, baseUrl: s.ollama.baseUrl },
       models,

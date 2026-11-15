@@ -43,14 +43,17 @@ export class Journal {
   private readonly file: string | null
   private readonly extra: readonly string[]
   private readonly keep: number
+  /** Ajouté aux données de chaque entrée : l'appareil quand la requête vient du téléphone. */
+  private readonly tag: () => Record<string, unknown> | null
   /** Taille connue de chaque fichier : s'il a grossi, un autre processus y a écrit. */
   private readonly sizes = new Map<string, number>()
 
   /** file null : journal en mémoire seulement (tests). extra : journaux lus mais jamais écrits. */
-  constructor(file: string | null, options: { keep?: number; extra?: readonly string[] } = {}) {
+  constructor(file: string | null, options: { keep?: number; extra?: readonly string[]; tag?: () => Record<string, unknown> | null } = {}) {
     this.file = file
     this.extra = options.extra ?? []
     this.keep = options.keep ?? 5000
+    this.tag = options.tag ?? (() => null)
     if (file) fs.mkdirSync(path.dirname(file), { recursive: true })
     this.load()
   }
@@ -93,7 +96,8 @@ export class Journal {
 
   add(entry: NewEntry): JournalEntry {
     this.refresh()
-    const full: JournalEntry = { id: randomBytes(8).toString('hex'), at: new Date().toISOString(), ...entry }
+    const tag = this.tag()
+    const full: JournalEntry = { id: randomBytes(8).toString('hex'), at: new Date().toISOString(), ...entry, ...(tag ? { data: { ...entry.data, ...tag } } : {}) }
     this.entries.push(full)
     if (this.entries.length > this.keep) this.entries.splice(0, this.entries.length - this.keep)
     if (this.file) {
