@@ -153,7 +153,26 @@ function hostArgs(label: string, flags: RegExp, valued: RegExp, refused: RegExp)
 
 const NMAP_FLAGS = /^(?:-Pn|-sV|-sT|-sS|-sU|-sn|-sC|-O|-A|-F|-n|-6|-v|-vv|--open|--reason|--version-light|--version-all|-T[0-4])$/
 const NMAP_VALUED = new Set(['-p', '--top-ports', '--script', '--max-retries', '--host-timeout', '--version-intensity'])
-const NMAP_RISKY_SCRIPTS = /dos|brute|exploit|fuzzer|intrusive|malware|flood|external|broadcast/i
+
+/**
+ * `--script` : une liste blanche, élément par élément. Une catégorie de nmap s'étend à tous ses scripts, et la plupart mêlent des
+ * scripts de lecture à d'autres. Relevé dans script.db (nmap 7.80) et la documentation de nmap :
+ * - `default` (celle de -sC et -A) et `version` n'ont aucun script intrusive, broadcast, brute, dos, exploit ni fuzzer. Deux
+ *   scripts de `default` sont external (http-open-proxy, socks-open-proxy : une requête vers un tiers, à travers le mandataire
+ *   de la cible) ;
+ * - `safe` est refusée : 40 scripts de diffusion sur le réseau local (hors de la cible), 27 qui écrivent à un service tiers, et
+ *   deux intrusive. `discovery` est refusée : 45 intrusive.
+ * Les scripts nommés sont dans `default`, `safe` ou `version`, sans intrusive, sauf ssl-enum-ciphers (discovery, intrusive) :
+ * nmap le dit intrusif parce qu'il ouvre beaucoup de connexions, « quite noisy ». Il n'essaie ni mot de passe ni faille, et la
+ * présentation le montre dans l'audit TLS.
+ * Un élément est l'un de ces noms, tel quel : ni joker, ni `all`, ni expression (and, or, not), ni `+`, ni chemin, ni fichier .nse.
+ * `--script-args` et les autres options `--script-*` ne sont pas dans les options admises : elles sont refusées.
+ */
+export const NMAP_CATEGORIES_ADMISES = ['default', 'version'] as const
+export const NMAP_SCRIPTS_ADMIS = ['banner', 'http-headers', 'http-methods', 'http-server-header', 'http-title', 'ssh-hostkey', 'ssh2-enum-algos', 'ssl-cert', 'ssl-enum-ciphers'] as const
+const NMAP_SCRIPTS = new Set<string>([...NMAP_CATEGORIES_ADMISES, ...NMAP_SCRIPTS_ADMIS])
+const scriptsAdmis = (value: string): boolean => value.split(',').every((element) => NMAP_SCRIPTS.has(element))
+const REFUS_DU_SCRIPT = `--script n’accepte que les catégories ${NMAP_CATEGORIES_ADMISES.join(' et ')}, et les scripts de lecture ${NMAP_SCRIPTS_ADMIS.join(', ')}, séparés par des virgules, sans joker, expression ni fichier.`
 
 /** nmap : options de découverte seulement, une cible à la fois, jamais d'évasion ni de script offensif. */
 export function nmapArgs(argv: string[]): AppArgResult {
@@ -169,8 +188,7 @@ export function nmapArgs(argv: string[]): AppArgResult {
       const value = eq > 0 ? raw.slice(eq + 1) : (argv[++i] ?? '')
       if (flag === '-p' && !/^[\dTU:,-]+$/.test(value)) reasons.push(block('app-args', 'nmap : liste de ports invalide.'))
       else if (flag === '--top-ports' && !(Number(value) >= 1 && Number(value) <= 1000)) reasons.push(block('app-args', 'nmap : --top-ports accepte 1 à 1000.'))
-      else if (flag === '--script' && (!/^[a-z0-9_,*-]+$/i.test(value) || NMAP_RISKY_SCRIPTS.test(value)))
-        reasons.push(block('app-args', `nmap : le script « ${value} » est refusé (catégories offensives, force brute ou déni de service exclues).`))
+      else if (flag === '--script' && !scriptsAdmis(value)) reasons.push(block('app-args', `nmap : le script « ${value} » est refusé. ${REFUS_DU_SCRIPT}`))
       else if (flag !== '-p' && flag !== '--top-ports' && flag !== '--script' && !/^[\w.]{1,12}$/.test(value)) reasons.push(block('app-args', `nmap : valeur invalide pour ${flag}.`))
       continue
     }

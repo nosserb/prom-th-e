@@ -182,6 +182,39 @@ describe('validation des arguments de nmap et curl', () => {
       expect(codes(nmapArgs(argv)).length, argv.join(' ')).toBeGreaterThan(0)
   })
 
+  it('nmap --script : une liste blanche élément par élément, les catégories default et version et des scripts de lecture nommés', () => {
+    const raisons = (valeur: string) => nmapArgs(['--script', valeur, 'labo.test']).reasons
+    for (const valeur of ['default', 'version', 'ssl-enum-ciphers', 'http-title,http-headers', 'banner,ssh-hostkey,ssh2-enum-algos', 'ssl-cert', 'http-methods', 'http-server-header', 'default,version'])
+      expect(raisons(valeur), valeur).toEqual([])
+    expect(nmapArgs(['--script=http-title,http-headers', 'labo.test']).reasons).toEqual([])
+    expect(nmapArgs(['--script', 'default', 'labo.test']).level).toBe('sensitive')
+    // Une catégorie s'étend à tous ses scripts : safe et discovery en ont de diffusion, d'intrusifs ou qui écrivent à un tiers.
+    for (const valeur of [
+      '*', 'all', 'vuln', 'safe', 'discovery', 'intrusive', 'external', 'broadcast', 'http-*', 'ssl-*', 'default,vuln', 'http-slowloris', 'http-brute', 'smb-vuln-ms17-010',
+      './x.nse', 'http-title.nse', 'C:\\scripts\\x.nse', 'scripts/', 'not intrusive', 'default and safe', 'default or vuln', '(default)', '+http-title', 'DEFAULT', 'Http-Title',
+      'default,', ',default', 'default,,version', ' default', '',
+    ])
+      expect(raisons(valeur).map((r) => r.code), JSON.stringify(valeur)).toEqual(['app-args'])
+    // Le refus dit ce qui est accepté.
+    const message = raisons('vuln')[0]?.message ?? ''
+    expect(message).toContain('« vuln » est refusé')
+    expect(message).toContain('catégories default et version')
+    for (const nom of ['banner', 'http-headers', 'http-title', 'ssl-cert', 'ssl-enum-ciphers']) expect(message).toContain(nom)
+    // --script-args et les autres options --script-* restent refusées, sous les deux formes, même avec une valeur courte
+    // (newtargets ajouterait des cibles hors de la ligne de commande).
+    for (const argv of [
+      ['--script', 'http-title', '--script-args', 'newtargets', 'labo.test'],
+      ['--script', 'http-title', '--script-args=newtargets', 'labo.test'],
+      ['--script', 'http-title', '--script-args', 'http.useragent=x', 'labo.test'],
+      ['--script', 'http-title', '--script-args=http.useragent=x', 'labo.test'],
+      ['--script-args-file', 'args.txt', 'labo.test'],
+      ['--script-help', 'default'],
+      ['--script-trace', 'labo.test'],
+      ['--script-updatedb'],
+    ])
+      expect(codes(nmapArgs(argv)).length, argv.join(' ')).toBeGreaterThan(0)
+  })
+
   it('curl : lecture seulement', () => {
     expect(curlArgs(['-sI', 'https://exemple.fr']).reasons).toEqual([])
     expect(curlArgs(['-s', '-o', 'page.html', 'https://exemple.fr']).writes).toEqual(['page.html'])

@@ -1205,6 +1205,316 @@
   "variables": [],
   "assignTargets": []
  },
+ "nmap --script default -p 80 labo.test": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "ConstantExpressionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "nmap",
+    "resolved": "nmap.exe",
+    "kind": "Application",
+    "source": "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "nmap --script default -p 80 labo.test",
+    "elements": [
+     {
+      "k": "s",
+      "v": "--script",
+      "t": "--script",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "default",
+      "t": "default",
+      "bare": true
+     },
+     {
+      "k": "p",
+      "n": "p",
+      "t": "-p"
+     },
+     {
+      "k": "n",
+      "v": "80",
+      "t": "80"
+     },
+     {
+      "k": "s",
+      "v": "labo.test",
+      "t": "labo.test",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "nmap -sC -p 22 labo.test": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "ConstantExpressionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "nmap",
+    "resolved": "nmap.exe",
+    "kind": "Application",
+    "source": "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "nmap -sC -p 22 labo.test",
+    "elements": [
+     {
+      "k": "p",
+      "n": "sC",
+      "t": "-sC"
+     },
+     {
+      "k": "p",
+      "n": "p",
+      "t": "-p"
+     },
+     {
+      "k": "n",
+      "v": "22",
+      "t": "22"
+     },
+     {
+      "k": "s",
+      "v": "labo.test",
+      "t": "labo.test",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "nmap -sV --script version labo.test": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "nmap",
+    "resolved": "nmap.exe",
+    "kind": "Application",
+    "source": "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "nmap -sV --script version labo.test",
+    "elements": [
+     {
+      "k": "p",
+      "n": "sV",
+      "t": "-sV"
+     },
+     {
+      "k": "s",
+      "v": "--script",
+      "t": "--script",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "version",
+      "t": "version",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "labo.test",
+      "t": "labo.test",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "nmap --script ssl-enum-ciphers -p 443 labo.test": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "ConstantExpressionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "nmap",
+    "resolved": "nmap.exe",
+    "kind": "Application",
+    "source": "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "nmap --script ssl-enum-ciphers -p 443 labo.test",
+    "elements": [
+     {
+      "k": "s",
+      "v": "--script",
+      "t": "--script",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "ssl-enum-ciphers",
+      "t": "ssl-enum-ciphers",
+      "bare": true
+     },
+     {
+      "k": "p",
+      "n": "p",
+      "t": "-p"
+     },
+     {
+      "k": "n",
+      "v": "443",
+      "t": "443"
+     },
+     {
+      "k": "s",
+      "v": "labo.test",
+      "t": "labo.test",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "nmap --script http-title,http-headers -p 80 labo.test": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "ArrayLiteralAst",
+   "CommandAst",
+   "CommandParameterAst",
+   "ConstantExpressionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "nmap",
+    "resolved": "nmap.exe",
+    "kind": "Application",
+    "source": "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "nmap --script http-title,http-headers -p 80 labo.test",
+    "elements": [
+     {
+      "k": "s",
+      "v": "--script",
+      "t": "--script",
+      "bare": true
+     },
+     {
+      "k": "l",
+      "t": "http-title,http-headers",
+      "i": [
+       {
+        "k": "s",
+        "v": "http-title",
+        "t": "http-title",
+        "bare": true
+       },
+       {
+        "k": "s",
+        "v": "http-headers",
+        "t": "http-headers",
+        "bare": true
+       }
+      ]
+     },
+     {
+      "k": "p",
+      "n": "p",
+      "t": "-p"
+     },
+     {
+      "k": "n",
+      "v": "80",
+      "t": "80"
+     },
+     {
+      "k": "s",
+      "v": "labo.test",
+      "t": "labo.test",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
  "Test-NetConnection labo.test -Port 443": {
   "ok": true,
   "errors": [],
@@ -2866,6 +3176,686 @@
       "v": "dos",
       "t": "dos",
       "bare": true
+     },
+     {
+      "k": "s",
+      "v": "labo.test",
+      "t": "labo.test",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "nmap --script * labo.test": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "nmap",
+    "resolved": "nmap.exe",
+    "kind": "Application",
+    "source": "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "nmap --script * labo.test",
+    "elements": [
+     {
+      "k": "s",
+      "v": "--script",
+      "t": "--script",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "*",
+      "t": "*",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "labo.test",
+      "t": "labo.test",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "nmap --script all labo.test": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "nmap",
+    "resolved": "nmap.exe",
+    "kind": "Application",
+    "source": "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "nmap --script all labo.test",
+    "elements": [
+     {
+      "k": "s",
+      "v": "--script",
+      "t": "--script",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "all",
+      "t": "all",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "labo.test",
+      "t": "labo.test",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "nmap --script vuln labo.test": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "nmap",
+    "resolved": "nmap.exe",
+    "kind": "Application",
+    "source": "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "nmap --script vuln labo.test",
+    "elements": [
+     {
+      "k": "s",
+      "v": "--script",
+      "t": "--script",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "vuln",
+      "t": "vuln",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "labo.test",
+      "t": "labo.test",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "nmap --script safe labo.test": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "nmap",
+    "resolved": "nmap.exe",
+    "kind": "Application",
+    "source": "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "nmap --script safe labo.test",
+    "elements": [
+     {
+      "k": "s",
+      "v": "--script",
+      "t": "--script",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "safe",
+      "t": "safe",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "labo.test",
+      "t": "labo.test",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "nmap --script http-* -p 80 labo.test": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "ConstantExpressionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "nmap",
+    "resolved": "nmap.exe",
+    "kind": "Application",
+    "source": "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "nmap --script http-* -p 80 labo.test",
+    "elements": [
+     {
+      "k": "s",
+      "v": "--script",
+      "t": "--script",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "http-*",
+      "t": "http-*",
+      "bare": true
+     },
+     {
+      "k": "p",
+      "n": "p",
+      "t": "-p"
+     },
+     {
+      "k": "n",
+      "v": "80",
+      "t": "80"
+     },
+     {
+      "k": "s",
+      "v": "labo.test",
+      "t": "labo.test",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "nmap --script default,vuln labo.test": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "ArrayLiteralAst",
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "nmap",
+    "resolved": "nmap.exe",
+    "kind": "Application",
+    "source": "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "nmap --script default,vuln labo.test",
+    "elements": [
+     {
+      "k": "s",
+      "v": "--script",
+      "t": "--script",
+      "bare": true
+     },
+     {
+      "k": "l",
+      "t": "default,vuln",
+      "i": [
+       {
+        "k": "s",
+        "v": "default",
+        "t": "default",
+        "bare": true
+       },
+       {
+        "k": "s",
+        "v": "vuln",
+        "t": "vuln",
+        "bare": true
+       }
+      ]
+     },
+     {
+      "k": "s",
+      "v": "labo.test",
+      "t": "labo.test",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "nmap --script=default,vuln labo.test": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "ArrayLiteralAst",
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "nmap",
+    "resolved": "nmap.exe",
+    "kind": "Application",
+    "source": "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "nmap --script=default,vuln labo.test",
+    "elements": [
+     {
+      "k": "l",
+      "t": "--script=default,vuln",
+      "i": [
+       {
+        "k": "s",
+        "v": "--script=default",
+        "t": "--script=default",
+        "bare": true
+       },
+       {
+        "k": "s",
+        "v": "vuln",
+        "t": "vuln",
+        "bare": true
+       }
+      ]
+     },
+     {
+      "k": "s",
+      "v": "labo.test",
+      "t": "labo.test",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "nmap --script http-slowloris -p 80 labo.test": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "ConstantExpressionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "nmap",
+    "resolved": "nmap.exe",
+    "kind": "Application",
+    "source": "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "nmap --script http-slowloris -p 80 labo.test",
+    "elements": [
+     {
+      "k": "s",
+      "v": "--script",
+      "t": "--script",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "http-slowloris",
+      "t": "http-slowloris",
+      "bare": true
+     },
+     {
+      "k": "p",
+      "n": "p",
+      "t": "-p"
+     },
+     {
+      "k": "n",
+      "v": "80",
+      "t": "80"
+     },
+     {
+      "k": "s",
+      "v": "labo.test",
+      "t": "labo.test",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "nmap --script smb-vuln-ms17-010 -p 445 labo.test": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "ConstantExpressionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "nmap",
+    "resolved": "nmap.exe",
+    "kind": "Application",
+    "source": "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "nmap --script smb-vuln-ms17-010 -p 445 labo.test",
+    "elements": [
+     {
+      "k": "s",
+      "v": "--script",
+      "t": "--script",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "smb-vuln-ms17-010",
+      "t": "smb-vuln-ms17-010",
+      "bare": true
+     },
+     {
+      "k": "p",
+      "n": "p",
+      "t": "-p"
+     },
+     {
+      "k": "n",
+      "v": "445",
+      "t": "445"
+     },
+     {
+      "k": "s",
+      "v": "labo.test",
+      "t": "labo.test",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "nmap --script ./x.nse labo.test": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "nmap",
+    "resolved": "nmap.exe",
+    "kind": "Application",
+    "source": "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "nmap --script ./x.nse labo.test",
+    "elements": [
+     {
+      "k": "s",
+      "v": "--script",
+      "t": "--script",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "./x.nse",
+      "t": "./x.nse",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "labo.test",
+      "t": "labo.test",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "nmap --script \"not intrusive\" labo.test": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "nmap",
+    "resolved": "nmap.exe",
+    "kind": "Application",
+    "source": "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "nmap --script \"not intrusive\" labo.test",
+    "elements": [
+     {
+      "k": "s",
+      "v": "--script",
+      "t": "--script",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "not intrusive",
+      "t": "\"not intrusive\"",
+      "bare": false
+     },
+     {
+      "k": "s",
+      "v": "labo.test",
+      "t": "labo.test",
+      "bare": true
+     }
+    ],
+    "bound": [],
+    "bindErrors": []
+   }
+  ],
+  "members": [],
+  "types": [],
+  "redirections": [],
+  "variables": [],
+  "assignTargets": []
+ },
+ "nmap --script http-title --script-args http.useragent=x -p 80 labo.test": {
+  "ok": true,
+  "errors": [],
+  "nodes": [
+   "CommandAst",
+   "CommandParameterAst",
+   "ConstantExpressionAst",
+   "NamedBlockAst",
+   "PipelineAst",
+   "ScriptBlockAst",
+   "StringConstantExpressionAst"
+  ],
+  "commands": [
+   {
+    "name": "nmap",
+    "resolved": "nmap.exe",
+    "kind": "Application",
+    "source": "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+    "module": null,
+    "alias": false,
+    "op": "Unknown",
+    "text": "nmap --script http-title --script-args http.useragent=x -p 80 labo.test",
+    "elements": [
+     {
+      "k": "s",
+      "v": "--script",
+      "t": "--script",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "http-title",
+      "t": "http-title",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "--script-args",
+      "t": "--script-args",
+      "bare": true
+     },
+     {
+      "k": "s",
+      "v": "http.useragent=x",
+      "t": "http.useragent=x",
+      "bare": true
+     },
+     {
+      "k": "p",
+      "n": "p",
+      "t": "-p"
+     },
+     {
+      "k": "n",
+      "v": "80",
+      "t": "80"
      },
      {
       "k": "s",
