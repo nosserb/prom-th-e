@@ -230,7 +230,7 @@ export function Hero({ statut }: { statut: PlatformStatus | null }) {
                   Voir une session
                 </ButtonLink>
               </div>
-              <LigneEtat phase={phase} adresse={statut?.server.listen ?? null} frais={frais} />
+              <LigneEtat phase={phase} adresse={statut?.server.listen ?? null} frais={frais} className={phase === 'statique' ? undefined : 'hero-ligne-etat'} />
             </div>
           </div>
           <Releve phase={phase} statut={statut} />

@@ -117,10 +117,22 @@
     column-gap: var(--esp-1);
     min-block-size: 1lh;
   }
-  /* « N commandes autorisées, M verrouillées » prend deux lignes de 390 à 1920 px de fenêtre (trois à 320) : deux sont réservées
-     avant la lecture, et le relevé ne grandit plus quand la console répond. */
+  /* « Refus par défaut : 154 commandes autorisées, 39 destructrices » : deux lignes au plus de 28 à 56 rem de page, où la valeur
+     a 316 px au moins. Deux sont réservées avant la lecture (M5). Ouvert : dans la colonne de droite, dès 56 rem de page, le relevé
+     n'a que 283 à 377 px. De 974 à 1180 px de fenêtre environ, la politique y prend trois ou quatre lignes et le moteur deux
+     (calcul sur les polices, pas mesuré). */
   .hero-releve-politique .hero-releve-valeur {
     min-block-size: 2lh;
+  }
+  /* Sous 28 rem de page, la rubrique passe au-dessus de sa valeur (les blocs des relevés sous 28 rem, releve.css). Avec la colonne
+     de 5,5 rem, la valeur n'avait que 162 px à 320 de fenêtre : le moteur y prenait deux lignes et la politique trois, pour une
+     et deux réservées, et le relevé grandissait de 39 px quand la console répondait (Q-MVT-3). En pile, la valeur a la largeur
+     du relevé moins 32 px, 262 px au moins de 320 à 448 : moteur, cerveau (« aucun modèle installé » et sa marque) et politique
+     tiennent dans leur réserve. Largeurs lues dans les polices (avances de Geist et de JetBrains Mono, sans crénage). */
+  @container page (width < 28rem) {
+    .hero-releve-ligne {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
   .hero-releve-phrase {
     display: grid;

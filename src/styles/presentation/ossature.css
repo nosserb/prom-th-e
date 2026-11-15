@@ -150,6 +150,19 @@
   .presentation-ligne-etat[data-frais] {
     animation: retombe var(--duree-4) linear;
   }
+  /* Ligne d'état du hero (hero-ligne-etat, posée hors de la page publiée seule, où l'état ne change jamais). « Console locale en
+     marche » et l'adresse ne tiennent ensemble que dès 335 px de page : à 320, l'adresse passait à la ligne quand la console
+     répondait, et la région grandissait de 15 px (Q-MVT-3). Sous 28 rem de page, l'adresse a sa ligne, sous le mot, et la ligne
+     garde deux lignes dans tous les états : la place de l'adresse est prise avant qu'elle arrive. */
+  @container page (width < 28rem) {
+    .hero-etat > .hero-ligne-etat {
+      min-block-size: 2lh;
+    }
+    .hero-ligne-etat > .presentation-ligne-etat-adresse {
+      flex-basis: 100%;
+      margin-inline-start: calc(var(--esp-5) + var(--esp-2));
+    }
+  }
 
   /* Lien dans une phrase : souligné, en or (ARB U6, critère 31). */
   .presentation-lien {
