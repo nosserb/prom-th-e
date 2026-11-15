@@ -27,6 +27,7 @@ import { api, apiText, errorMessage, saveText } from '@/services/api.ts'
 import { useConnection, useToast } from '@/services/stores.tsx'
 import { ActionDeBarre, useActionDeBarre } from './actionDeBarre.tsx'
 import { lienQuiLeve, lieuCommun, lieuDeLaRaison, type LieuQuiLeve } from './command.tsx'
+import { ATTRIBUTS_DE_L_HABILLAGE, hauteurDeLHabillage } from './habillage.ts'
 import '@/styles/console/journal.css'
 
 type Type = JournalKind | 'all'
@@ -90,9 +91,10 @@ function parJour(entrees: readonly JournalEntry[]): { cle: string; entrees: Jour
 
 /**
  * Barre collante dans le budget du Responsive (RESP 5.3, mesure 10) : rien ne colle sous 30 rem de haut, et ce qui est déjà
- * au-dessus (la marge de défilement de la racine : la barre haute de l'ossature, la pile des notifications et sa marge) plus
- * celle-ci font 20 % de la hauteur de la fenêtre au plus. Relue quand la pile arrive, change de taille ou part : Toasts pose
- * alors data-notifications-haut et --notifications-bas sur la racine (Overlay.tsx).
+ * au-dessus (habillage.ts : la barre haute de l'ossature, les erreurs de la pile et leur marge) plus celle-ci font 20 % de la
+ * hauteur de la fenêtre au plus. Les passagères n'y sont pas : elles passent par-dessus (CD, arbitrage P6-2 §1). Relue quand
+ * les erreurs arrivent, changent de taille ou partent : Toasts pose alors data-notifications-erreurs et
+ * --notifications-erreurs-bas sur la racine (Overlay.tsx).
  * Rend aussi la hauteur de la barre : les lignes s'en servent comme marge de défilement, pour qu'un arrêt du clavier n'y passe
  * pas dessous.
  */
@@ -104,7 +106,7 @@ function useCollante(barre: RefObject<HTMLElement | null>): { collante: boolean;
     if (!el || typeof ResizeObserver === 'undefined') return
     const mesurer = (): void => {
       const haut = window.innerHeight
-      const habillage = Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingBlockStart) || 0
+      const habillage = hauteurDeLHabillage()
       const hauteur = Math.ceil(el.getBoundingClientRect().height)
       const collante = haut >= SEUIL_HAUTEUR_REM * pxParRem() && habillage + hauteur <= haut * PART_COLLANTE
       setEtat((e) => (e.collante === collante && e.hauteur === hauteur ? e : { collante, hauteur }))
@@ -113,7 +115,7 @@ function useCollante(barre: RefObject<HTMLElement | null>): { collante: boolean;
     const obs = new ResizeObserver(mesurer)
     obs.observe(el)
     const pile = new MutationObserver(mesurer)
-    pile.observe(document.documentElement, { attributes: true, attributeFilter: ['data-notifications-haut', 'style'] })
+    pile.observe(document.documentElement, { attributes: true, attributeFilter: [...ATTRIBUTS_DE_L_HABILLAGE] })
     window.addEventListener('resize', mesurer)
     return () => {
       obs.disconnect()

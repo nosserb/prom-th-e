@@ -33,8 +33,11 @@ const SEGMENTS = [
   { value: 'moyenne', label: 'Moyenne' },
 ] as const
 const COLONNES = ['Modèle', 'Note s42', 'Note s7', 'Halluc. /17', 'Tokens/s', 'Sur GPU', 'Mots moy.'] as const
-/** Les 13 thèmes des 17 questions, en tête du détail (texte de l'UX, C-libelles-P8 §5), vérifiés contre questions.json. */
-const THEMES = 'Les 13 thèmes : reconnaissance réseau, web, revue de code, analyse de logs, élévation de privilèges sous Linux, examen d’un poste Windows, crypto, CTF, Active Directory, programmation en Python, pièges à hallucination, concision et conversation à plusieurs tours.'
+/**
+ * Les 13 thèmes des 17 questions, en tête du détail (texte de l'UX, C-libelles-P8 §5), vérifiés contre questions.json.
+ * Une espace insécable tient « à hallucination » ensemble : à 390, « à » finissait seul une ligne (coordinateur, clôture de C).
+ */
+const THEMES = 'Les 13 thèmes : reconnaissance réseau, web, revue de code, analyse de logs, élévation de privilèges sous Linux, examen d’un poste Windows, crypto, CTF, Active Directory, programmation en Python, pièges à\u00a0hallucination, concision et conversation à plusieurs tours.'
 /** La colonne du détail que la barre représente, selon l'image. La moyenne n'est pas une colonne. */
 const COLONNE_LUE: Record<ImageBanc, number | null> = { s42: 1, s7: 2, moyenne: null }
 

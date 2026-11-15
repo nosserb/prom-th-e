@@ -39,6 +39,8 @@ export default function AuditModulePage({ module }: { module: ModuleId }) {
   const { refresh } = useStatus()
   const { report } = useConnection()
   const toast = useToast()
+  // L'étiquette visible de la rangée de puces nomme leur groupe (C-arbitrage-P6-2 §2).
+  const etiquetteDesPuces = useId()
   const info = modules.data?.modules.find((m) => m.id === module)
   const [input, setInput] = useState<Record<string, string>>({})
   const [confirming, setConfirming] = useState(false)
@@ -194,7 +196,10 @@ export default function AuditModulePage({ module }: { module: ModuleId }) {
                     />
                   </Field>
                   {i === 0 && puces.length > 0 ? (
-                    <div className="audit-puces" role="group" aria-label="Choisir dans le périmètre">
+                    <div className="audit-puces" role="group" aria-labelledby={etiquetteDesPuces}>
+                      <span id={etiquetteDesPuces} className="audit-puces-etiquette">
+                        {fr('Ton périmètre :')}
+                      </span>
                       {puces.map((p) => (
                         <Button
                           key={p}
@@ -219,7 +224,8 @@ export default function AuditModulePage({ module }: { module: ModuleId }) {
               {reseau ? (
                 <p className="phrase-note">
                   Ce module envoie du trafic vers la cible. Le serveur refuse toute cible hors de ton périmètre autorisé
-                  {hosts.length === 0 ? ', qui ne contient que cette machine.' : '.'}
+                  {/* « Que cette machine » seulement sur un périmètre lu et vide : ni pendant la lecture, ni après un échec. */}
+                  {scope.data && hosts.length === 0 ? ', qui ne contient que cette machine.' : '.'}
                 </p>
               ) : null}
               {info.input === 'none' ? (

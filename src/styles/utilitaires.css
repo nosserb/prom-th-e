@@ -27,8 +27,9 @@
 }
 
 /* La pile des notifications en haut de la fenêtre réserve sa hauteur au défilement (WCAG 2.4.11, recette du QA) : un élément qui
-   prend le focus en défilant s'arrête sous elle, jamais dessous. --notifications-bas et l'attribut sont posés par Toasts
-   (Overlay.tsx) tant que la pile est en haut et porte une ligne. Ici, la couche la plus haute : la règle passe devant les marges
+   prend le focus en défilant s'arrête sous elle, jamais dessous. Toute la pile, passagères comprises (CD, arbitrage P6-2 §1) :
+   cette marge ne déplace rien à l'écran. --notifications-bas et l'attribut sont posés par Toasts (Overlay.tsx) tant que la pile
+   est en haut et porte une ligne. La marge du contenu de la console, elle, ne compte que les erreurs (ossature.css). Ici, la couche la plus haute : la règle passe devant les marges
    des ossatures, et les couvre. Le bas de la pile est toujours sous leur barre (3,5 rem en étroit) : dans la console, la pile
    commence sous la barre, et ailleurs à --esp-4 du haut, avec une ligne de --rangee (2,5 rem) au moins. */
 :root[data-notifications-haut] {

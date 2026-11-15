@@ -268,11 +268,18 @@
   .audit-formulaire > p {
     margin: 0;
   }
+  /* Les puces du périmètre, sous le champ de la cible. « Ton périmètre : » en tête de la même rangée, sans ligne de plus. Avec
+     plusieurs cibles, les puces passent à la ligne derrière l'étiquette (C-arbitrage-P6-2 §2). */
   .audit-puces {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: var(--esp-2);
     margin-block-start: calc(var(--esp-2) * -1);
+  }
+  .audit-puces-etiquette {
+    font: var(--t-note);
+    color: var(--texte-2);
   }
   .audit-puce {
     font-family: var(--f-code);

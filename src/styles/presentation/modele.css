@@ -12,9 +12,9 @@
  * Prométhée (data-choisie) au filet or. Replié en étroit (data-plie), avec la phrase des thèmes qui le précède.
  * La fiche et les deux faits, côte à côte à partir de 56 rem. En étroit, le corps de la fiche se replie sous son titre
  * (data-plie).
- * Fins de ligne (recette de P9, §10) : le chapeau, la phrase du graphique et les deux faits, des blocs de 2 ou 3 lignes,
- * sont équilibrés (balance). pretty laissait « 0 à 3. », « le détail. » et « seed 7. » seuls sur leur ligne, puisqu'il ne
- * corrige qu'un mot seul. La phrase des thèmes, plus longue, garde pretty.
+ * Fins de ligne (recette de P9, §10, et recette de clôture de C) : le chapeau, la phrase du graphique, les deux faits et la
+ * phrase des thèmes sont équilibrés (balance). pretty laissait « 0 à 3. », « le détail. », « seed 7. » et « plusieurs tours. »
+ * seuls ou presque sur leur ligne. balance garde le nombre de lignes : la hauteur ne change pas (mesuré).
  * Écrite de l'étroit vers le large.
  * Attributs lus : data-etat (montre), data-choisi, data-mesure, data-plie, data-fin, data-lue, data-choisie, data-pointeur.
  */
@@ -195,7 +195,7 @@
     margin: 0;
     color: var(--texte-2);
     font: var(--t-note);
-    text-wrap: pretty;
+    text-wrap: balance;
   }
   .modele-detail-themes[data-plie] {
     display: none;

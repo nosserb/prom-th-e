@@ -7,6 +7,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '@/App.tsx'
+import { hauteurDeLHabillage } from '@/console/habillage.ts'
 import { apiStream } from '@/services/api.ts'
 import { commencerActivite } from '@/services/stores.tsx'
 import { STATUS, fakeApi, offlineApi } from './fakeApi.ts'
@@ -179,7 +180,7 @@ describe('ossature large', () => {
     fakeApi({ 'GET /api/status': { ...STATUS, server: { ...STATUS.server, listen: '0.0.0.0:4317' } } })
     open('#console-journal')
     const pied = await piedDeLEtat()
-    await waitFor(() => expect(lignes(pied)).toEqual(['Prométhée 2.0.0', 'Console ouverte au réseau', '0.0.0.0:4317']))
+    await waitFor(() => expect(lignes(pied)).toEqual(['Prométhée 2.0.0', 'Console ouverte au\u00a0réseau', '0.0.0.0:4317']))
     const marques = [...pied.querySelectorAll('[data-issue]')]
     expect(marques.map((m) => m.getAttribute('data-issue'))).toEqual(['a-toi'])
     // La marque ne se lit pas, les mots suffisent.
@@ -210,7 +211,7 @@ describe('ossature large', () => {
     // La longueur du mot attendu, « Cette machine seulement » (Visual) : 18 signes.
     expect((pied.querySelector('.squelette') as HTMLElement).style.inlineSize).toBe('18ch')
     expect(pied.querySelector('[data-issue]')).toBeNull()
-    for (const mot of ['Cette machine seulement', 'Console ouverte au réseau', '127.0.0.1']) expect(pied.textContent).not.toContain(mot)
+    for (const mot of ['Cette machine seulement', 'Console ouverte au\u00a0réseau', 'Console ouverte', '127.0.0.1']) expect(pied.textContent).not.toContain(mot)
   })
 
   it('Ollama injoignable et moteur indisponible se lisent sans la marque', async () => {
@@ -374,5 +375,26 @@ describe('écrans de connexion', () => {
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Présentation' })).toBeInTheDocument()
     expect(screen.queryByText('Ollama', { selector: 'dt' })).not.toBeInTheDocument()
+  })
+})
+
+describe('habillage du haut, lu par le budget de ce qui colle', () => {
+  it('la barre haute et la marge du contenu (les erreurs), jamais la marge de défilement qui compte les passagères (CD, arbitrage P6-2 §1)', () => {
+    document.body.insertAdjacentHTML('beforeend', '<header class="ossature-barre"></header><main class="ossature-contenu"></main>')
+    const barre = document.querySelector('.ossature-barre') as HTMLElement
+    const contenu = document.querySelector('.ossature-contenu') as HTMLElement
+    const vraie = window.getComputedStyle.bind(window)
+    // Pas de mise en page simulée : la barre fait 56 px, les erreurs posent 72 px de marge au contenu, et la marge de défilement
+    // de la racine, qui compte une passagère de plus, en fait 300.
+    vi.spyOn(barre, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 390, 56))
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element) => (el === contenu ? ({ paddingBlockStart: '72px' } as CSSStyleDeclaration) : vraie(el)))
+    document.documentElement.style.scrollPaddingBlockStart = '300px'
+    expect(hauteurDeLHabillage()).toBe(128)
+    // En large, pas de barre haute : la marge du contenu seule.
+    barre.remove()
+    expect(hauteurDeLHabillage()).toBe(72)
+    contenu.remove()
+    document.documentElement.style.removeProperty('scroll-padding-block-start')
+    expect(hauteurDeLHabillage()).toBe(0)
   })
 })

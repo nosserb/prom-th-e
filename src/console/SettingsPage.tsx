@@ -32,6 +32,7 @@ import type { PartieDesReglages } from '@/lib/router.ts'
 import { pxParRem, SEUIL_HAUTEUR_REM } from '@/lib/seuils.ts'
 import { api, errorMessage } from '@/services/api.ts'
 import { useLoad, useStatus, useToast, type ToastTone } from '@/services/stores.tsx'
+import { ATTRIBUTS_DE_L_HABILLAGE, hauteurDeLHabillage } from './habillage.ts'
 import '@/styles/console/reglages.css'
 
 type Bascule = 'constrainedLanguage' | 'confirmRead'
@@ -88,9 +89,12 @@ const cle = (name: string): string => name.replace(/\.exe$/, '')
 const capitale = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 
 /**
- * Barres collantes dans le budget du Responsive (RESP 5.3, mesure 10) : rien ne colle sous 30 rem de haut, et la barre haute de
- * l'ossature (sa marge de défilement, posée par ossature.css), la barre de filtres et l'en-tête des colonnes font 20 % de la
- * hauteur de la fenêtre au plus. L'en-tête ne compte que s'il est affiché (il est caché à la vue sous 28 rem de page).
+ * Barres collantes dans le budget du Responsive (RESP 5.3, mesure 10) : rien ne colle sous 30 rem de haut, et l'habillage (la
+ * barre haute et la réserve des erreurs, hauteurDeLHabillage, habillage.ts), la barre de filtres et l'en-tête des colonnes font
+ * 20 % de la hauteur de la fenêtre au plus. Les passagères n'y sont pas : elles passent par-dessus (CD, arbitrage P6-2 §1).
+ * Relu quand les erreurs arrivent, changent de taille ou partent : Toasts pose alors data-notifications-erreurs et
+ * --notifications-erreurs-bas sur la racine (Overlay.tsx).
+ * L'en-tête ne compte que s'il est affiché (il est caché à la vue sous 28 rem de page).
  * Rend la hauteur de la barre de filtres : l'en-tête se pose dessous, les lignes s'en servent comme marge de défilement.
  */
 const PART_COLLANTE = 0.2
@@ -100,7 +104,7 @@ function useCollante(el: HTMLElement | null, entete: HTMLElement | null): { coll
     if (!el || typeof ResizeObserver === 'undefined') return
     const mesurer = (): void => {
       const haut = window.innerHeight
-      const habillage = Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingBlockStart) || 0
+      const habillage = hauteurDeLHabillage()
       const hauteur = Math.ceil(el.getBoundingClientRect().height)
       const tete = entete?.getBoundingClientRect().height ?? 0
       const colonnes = tete > 1 ? Math.ceil(tete) : 0
@@ -111,9 +115,12 @@ function useCollante(el: HTMLElement | null, entete: HTMLElement | null): { coll
     const obs = new ResizeObserver(mesurer)
     obs.observe(el)
     if (entete) obs.observe(entete)
+    const pile = new MutationObserver(mesurer)
+    pile.observe(document.documentElement, { attributes: true, attributeFilter: [...ATTRIBUTS_DE_L_HABILLAGE] })
     window.addEventListener('resize', mesurer)
     return () => {
       obs.disconnect()
+      pile.disconnect()
       window.removeEventListener('resize', mesurer)
     }
   }, [el, entete])

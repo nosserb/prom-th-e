@@ -6,14 +6,15 @@
  * Ancrée en haut à droite de la fenêtre, à toutes les largeurs (CD, arbitrage P5-P1 §1) : en large, en haut de la colonne de
  * contenu, jamais sur la barre latérale. La plus ancienne loin du bord : son retrait ne déplace rien. Les erreurs (seconde pile du
  * DOM) restent contre le bord : un succès qui part ne les fait pas sauter. Tant qu'elle porte une ligne, elle réserve sa hauteur
- * (Overlay.tsx, useReserveDeDefilement) : le contenu de la console commence sous elle, et le focus s'arrête sous elle.
+ * (Overlay.tsx, useReserveDeDefilement) : le focus s'arrête sous toute la pile, et le contenu de la console commence sous les
+ * erreurs. Les passagères, dessous, passent par-dessus le contenu sans rien réserver (CD, arbitrage P6-2 §1).
  * Rien ne recouvre un calque, fenêtre modale ou volet (B-decisions 13 et 14, N1, recette de P1 §2) : tant qu'il est ouvert, la
  * pile se replie en une ligne de compte (data-replie), en haut de la fenêtre, et le calque lui laisse sa hauteur
  * (--reserve-notifications, lu par calque.css et volet.css). En fenêtre basse, une fenêtre modale porte la ligne en tête de son
  * panneau (Overlay.tsx, CD arbitrage P5-P1 §2 ter) : la pile repliée n'a plus de ligne, elle ne se voit pas et ne réserve rien.
  * Les notifications restent dans le DOM, hors de la vue : une erreur qui arrive est annoncée, et toutes reviennent à la fermeture.
  * Mouvement : la pièce entre quand elle reçoit sa première ligne et sort avec la dernière, en --duree-1. Une ligne qui s'ajoute
- * apparaît en fondu, dans la pièce. Attributs lus : data-etat (usePresence), data-replie.
+ * apparaît en fondu, dans la pièce. Attributs lus : data-etat (usePresence), data-replie, data-degagee (useFocusJamaisCache).
  */
 /* Plafond : un tiers de la fenêtre (CD, revue de F4). Au-delà, la pièce défile, et elle défile depuis son bord d'ancrage, le
    haut, où sont les erreurs : ce bord est le début de l'axe, et la pile des erreurs vient avant l'autre dans l'axe (order).
@@ -44,14 +45,14 @@
   z-index: 1;
   background: var(--surface-1);
 }
-.notifications:has(.notification) {
+.notifications:has(.notification:not([data-degagee])) {
   border: 1px solid var(--trait-2);
   background: var(--surface-1);
   box-shadow: var(--elev-flottant);
   animation: entre var(--mvt-entree-s) backwards;
 }
 /* Toutes ses lignes s'en vont : la pièce part avec elles. */
-.notifications:has(.notification):not(:has(.notification:not([data-etat='sortie']))) {
+.notifications:has(.notification:not([data-degagee])):not(:has(.notification:not([data-etat='sortie'], [data-degagee]))) {
   pointer-events: none;
   animation: sort var(--duree-1) linear forwards;
 }
@@ -61,7 +62,7 @@
   display: flex;
   flex-direction: column-reverse;
 }
-.notifications-pile[role='status']:not(:empty):has(+ .notifications-pile:not(:empty)) {
+.notifications-pile[role='status']:has(.notification:not([data-degagee])):has(+ .notifications-pile:not(:empty)) {
   border-block-start: 1px solid var(--trait);
 }
 
@@ -80,9 +81,18 @@
   background: none;
   box-shadow: none;
 }
+/* Rien de visible dans la pièce (que des lignes dégagées du focus, ou repliée sans sa ligne de compte) : elle ne défile plus. Dans
+   Chrome, une zone qui défile, déborde et ne contient rien de focalisable devient un arrêt de tabulation. Le point d'une ligne
+   dégagée (1 px) déborde d'une pièce de 0 px et sa croix est inerte : la pièce vide prenait le focus, et la pause qui le suit
+   retenait la ligne (recette de clôture C, §8). */
+.notifications:not([data-replie]):not(:has(.notification:not([data-degagee]))),
+.notifications[data-replie]:not(:has(> .notifications-compte)) {
+  overflow: visible;
+}
 /* Hors de la vue, et chaque notification réduite à un point sur la ligne : aucune boîte, même invisible, ne s'étend sur le
    panneau (une loupe ou un outil de mesure suit les boîtes). */
-.notifications[data-replie] :is(.notifications-pile, .notification) {
+.notifications[data-replie] :is(.notifications-pile, .notification),
+.notification[data-degagee] {
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: 0;
@@ -127,7 +137,7 @@
   padding-inline-start: var(--esp-1);
   animation: apparait var(--mvt-entree-s) backwards;
 }
-.notification + .notification {
+.notification:not([data-degagee]) ~ .notification:not([data-degagee]) {
   border-block-end: 1px solid var(--trait);
 }
 /* La croix touche le bord de la pièce, qui défile donc rogne : son anneau rentre dans le bouton, comme celui d'un onglet ou d'un

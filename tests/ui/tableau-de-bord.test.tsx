@@ -87,7 +87,10 @@ describe('tableau de bord : textes et marques', () => {
     expect(connexions.querySelector('[data-issue="a-toi"]')).not.toBeNull()
     const premiere = document.querySelector('.tdb-ligne') as HTMLElement
     expect(within(premiere).getByText('Console ouverte au réseau')).toBeInTheDocument()
-    expect(within(premiere).getByText(/^Écoute.: 0\.0\.0\.0:4317\. Telle qu’elle est livrée, la console n’écoute que sur 127\.0\.0\.1\.$/)).toBeInTheDocument()
+    const detail = within(premiere).getByText(/^Écoute.: 0\.0\.0\.0:4317\. Telle qu’elle est livrée, la console n’écoute que sur 127\.0\.0\.1\.$/)
+    // L'adresse est liée à « sur » par une espace insécable : elle ne finit jamais seule une ligne. getByText ramène les espaces
+    // insécables à des espaces, le texte brut les garde.
+    expect(detail.textContent).toMatch(/ sur 127\.0\.0\.1\.$/)
     expect(premiere.querySelector('[data-issue="a-toi"]')).not.toBeNull()
     // Le mot de la marque vient de tons.ts, pas le mot par défaut de « à toi ».
     expect(within(premiere).getByText(EXPOSEE.mot)).toBeInTheDocument()

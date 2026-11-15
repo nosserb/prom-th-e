@@ -600,15 +600,21 @@ const ISSUE_NOTIFICATION: Record<ToastTone, IssueKind> = { ok: 'reussie', erreur
  * la pile repliée ne montre plus rien et ne réserve plus rien. Ses deux régions vivantes ne changent pas.
  */
 /**
- * Tant que la pile est en haut de la fenêtre et porte une ligne, elle réserve sa hauteur au défilement : un élément qui prend le
- * focus en défilant s'arrête sous elle, jamais dessous (WCAG 2.4.11, recette du QA). Elle y est à toutes les largeurs depuis
- * l'arbitrage P5-P1 §1. La mesure le vérifie quand même : une pièce posée ailleurs ne réserverait rien. Pose sur la racine
- * data-notifications-haut et --notifications-bas (le bas de la pile, en px), que lit utilitaires.css, au-dessus des marges des
- * ossatures. Mesure de mise en page (top calculé et offsetHeight) : ni le défilement ni le glissement d'entrée
- * ne la faussent. Relue quand la pile change de taille, quand la fenêtre change, quand le nombre de lignes change, et quand
- * elle se replie ou se déplie.
- * La console lit la même réserve pour faire commencer son contenu sous la pile (ossature.css). Repliée, la pile ne la change
- * pas : la page sous le calque ne bouge pas à son ouverture ni à sa fermeture. Elle est relue au dépli.
+ * Tant que la pile est en haut de la fenêtre et porte une ligne, elle pose deux valeurs sur la racine (CD, arbitrage P6-2 §1).
+ * - Le bas de toute la pile, passagères comprises : data-notifications-haut et --notifications-bas, en px. utilitaires.css en
+ *   fait la marge de défilement : un élément qui prend le focus en défilant s'arrête sous la pile entière, jamais dessous
+ *   (WCAG 2.4.11, recette du QA). Cette marge ne déplace rien à l'écran.
+ * - Le bas des erreurs seules : data-notifications-erreurs et --notifications-erreurs-bas, en px. La console en fait la marge de
+ *   son contenu (ossature.css). Une erreur reste jusqu'à ce qu'on la ferme : c'est elle qui ne doit rien recouvrir. Une
+ *   passagère (réussite, information, 5 s) se pose sous les erreurs, par-dessus le contenu : rien ne bouge à son arrivée ni à
+ *   son départ (recette de P6, groupe toast : 62 à 66 px, CLS 0,038 à 0,069 par enregistrement).
+ * Les erreurs sont la région du haut de la pièce, contre le bord, les passagères viennent dessous (order, notification.css) :
+ * le bas des erreurs est le bas de leur région, borné par celui de la pièce, qui défile à son plafond.
+ * La pile est en haut à toutes les largeurs depuis l'arbitrage P5-P1 §1. La mesure le vérifie quand même : une pièce posée
+ * ailleurs ne réserverait rien. Mesure de mise en page (top calculé, offsetTop et offsetHeight) : ni le défilement ni le
+ * glissement d'entrée ne la faussent. Relue quand la pile change de taille, quand la fenêtre change, quand le nombre de lignes
+ * change, et quand elle se replie ou se déplie. Repliée, la pile ne change rien : la page sous le calque ne bouge pas à son
+ * ouverture ni à sa fermeture. Elle est relue au dépli.
  */
 function useReserveDeDefilement(pile: RefObject<HTMLElement | null>, lignes: number, replie: boolean): void {
   const mesurer = useCallback(() => {
@@ -616,13 +622,18 @@ function useReserveDeDefilement(pile: RefObject<HTMLElement | null>, lignes: num
     if (el?.hasAttribute('data-replie')) return
     const racine = document.documentElement
     const haut = el ? Number.parseFloat(getComputedStyle(el).top) : Number.NaN
-    if (el && el.querySelector('.notification, .notifications-compte') && Number.isFinite(haut) && haut < window.innerHeight / 2) {
-      racine.style.setProperty('--notifications-bas', `${Math.ceil(haut + el.offsetHeight)}px`)
-      racine.setAttribute('data-notifications-haut', '')
-    } else {
-      racine.style.removeProperty('--notifications-bas')
-      racine.removeAttribute('data-notifications-haut')
-    }
+    const enHaut = el !== null && el.querySelector('.notification:not([data-degagee]), .notifications-compte') !== null && Number.isFinite(haut) && haut < window.innerHeight / 2
+    const bas = enHaut ? haut + el.offsetHeight : null
+    const erreurs = enHaut ? el.querySelector<HTMLElement>('[role="alert"]') : null
+    // Sans passagère, le bas des erreurs est celui de la pièce, son contour compris.
+    const basDesErreurs =
+      bas === null || !erreurs?.querySelector('.notification')
+        ? null
+        : el?.querySelector('[role="status"] .notification:not([data-degagee])')
+          ? Math.min(bas, haut + el.clientTop + erreurs.offsetTop + erreurs.offsetHeight)
+          : bas
+    poser(racine, '--notifications-bas', 'data-notifications-haut', bas)
+    poser(racine, '--notifications-erreurs-bas', 'data-notifications-erreurs', basDesErreurs)
   }, [pile])
   useLayoutEffect(() => {
     const el = pile.current
@@ -632,11 +643,102 @@ function useReserveDeDefilement(pile: RefObject<HTMLElement | null>, lignes: num
     return () => {
       observateur?.disconnect()
       window.removeEventListener('resize', mesurer)
-      document.documentElement.style.removeProperty('--notifications-bas')
-      document.documentElement.removeAttribute('data-notifications-haut')
+      poser(document.documentElement, '--notifications-bas', 'data-notifications-haut', null)
+      poser(document.documentElement, '--notifications-erreurs-bas', 'data-notifications-erreurs', null)
     }
   }, [pile, mesurer])
   useLayoutEffect(mesurer, [mesurer, lignes, replie])
+}
+
+/** Pose une valeur en px et son attribut sur la racine, ou retire les deux. */
+function poser(racine: HTMLElement, propriete: string, attribut: string, px: number | null): void {
+  if (px === null) {
+    racine.style.removeProperty(propriete)
+    racine.removeAttribute(attribut)
+  } else {
+    racine.style.setProperty(propriete, `${Math.ceil(px)}px`)
+    racine.setAttribute(attribut, '')
+  }
+}
+
+/** La boîte d'un élément, en px de la vue. */
+interface Boite {
+  haut: number
+  bas: number
+  gauche: number
+  droite: number
+}
+
+/**
+ * La place finale d'une ligne de la pile : sa boîte, moins le glissement d'entrée de la pièce (`entre`, translate de 8 px vers
+ * le haut, mouvement.css), qui peut être en cours. Une passagère qui arrive est comparée là où elle s'arrêtera.
+ */
+function placeFinale(ligne: HTMLElement, piece: HTMLElement): Boite {
+  const r = ligne.getBoundingClientRect()
+  const glisse = getComputedStyle(piece).translate
+  const [dx = '0', dy = '0'] = glisse && glisse !== 'none' ? glisse.split(' ') : []
+  const x = Number.parseFloat(dx) || 0
+  const y = Number.parseFloat(dy) || 0
+  return { haut: r.top - y, bas: r.bottom - y, gauche: r.left - x, droite: r.right - x }
+}
+
+const seChevauchent = (a: Boite, b: Boite): boolean => Math.min(a.bas, b.bas) - Math.max(a.haut, b.haut) > 0 && Math.min(a.droite, b.droite) - Math.max(a.gauche, b.gauche) > 0
+
+/**
+ * Une passagère ne cache jamais le focus (CD, arbitrage P6-2 §1 point 3 et §3). La marge de défilement compte toute la pile,
+ * mais en haut de la page, ou dans une boîte qui défile, un élément peut quand même prendre le focus sous une passagère, ou
+ * une passagère arriver sur l'élément qui a le focus, quel que soit le moyen qui le lui a donné. La passagère quitte alors la
+ * vue tout de suite, sans sortie, dans l'image même : elle est « dégagée » (data-degagee). L'état qu'elle confirme se lit sur
+ * le contrôle.
+ * Dégagée, elle reste dans sa région `role="status"`, réduite à un point comme sous un calque, jusqu'à sa minuterie. Retirée
+ * du DOM dans l'image où elle arrive, elle ne serait jamais passée dans l'arbre d'accessibilité, et donc jamais annoncée. Sa
+ * croix est inerte : on ne tombe pas sur un bouton invisible au clavier.
+ * - Comparé quand le focus entre dans un élément, et quand une passagère arrive, puis une seconde fois à l'image suivante :
+ *   le défilement du focus et l'entrée de la pièce sont alors faits. Chaque fois sur la place finale de la passagère.
+ * - Le focus l'emporte sur la pause au survol : la pause ne suspend que la minuterie (§3, choix 1).
+ * - Exclus : un focus dans la pile (la croix d'une notification, la ligne de compte), les erreurs (elles ont leur réserve et ne
+ *   recouvrent rien), et la pile repliée (rien ne s'y voit).
+ * Rend `degager`, à appeler à l'arrivée d'une passagère, et suit `focusin` lui-même tant qu'une passagère est là.
+ */
+function useFocusJamaisCache(pile: RefObject<HTMLElement | null>, passageres: boolean, replie: boolean, partir: (id: number) => void): () => void {
+  const partirRef = useRef(partir)
+  useEffect(() => {
+    partirRef.current = partir
+  })
+  const images = useRef(new Set<number>())
+  const comparer = useCallback(() => {
+    const piece = pile.current
+    const focus = document.activeElement
+    if (!piece || piece.hasAttribute('data-replie') || !(focus instanceof Element) || focus === document.body || focus === document.documentElement) return
+    if (piece.contains(focus)) return
+    const r = focus.getBoundingClientRect()
+    const cible: Boite = { haut: r.top, bas: r.bottom, gauche: r.left, droite: r.right }
+    for (const ligne of piece.querySelectorAll<HTMLElement>('[role="status"] .notification:not([data-etat="sortie"], [data-degagee])')) {
+      const id = Number(ligne.getAttribute('data-notification'))
+      if (Number.isFinite(id) && seChevauchent(placeFinale(ligne, piece), cible)) partirRef.current(id)
+    }
+  }, [pile])
+  const degager = useCallback(() => {
+    comparer()
+    const image = window.requestAnimationFrame(() => {
+      images.current.delete(image)
+      comparer()
+    })
+    images.current.add(image)
+  }, [comparer])
+  useEffect(() => {
+    if (!passageres || replie) return
+    document.addEventListener('focusin', degager)
+    return () => document.removeEventListener('focusin', degager)
+  }, [passageres, replie, degager])
+  useEffect(() => {
+    const enCours = images.current
+    return () => {
+      for (const image of enCours) window.cancelAnimationFrame(image)
+      enCours.clear()
+    }
+  }, [])
+  return degager
 }
 
 export function Toasts() {
@@ -651,9 +753,24 @@ export function Toasts() {
     setVues(toasts)
     if (parties.length) setPartantes((p) => [...p, ...parties])
   }
+  /** Les passagères dégagées du focus : hors de la vue d'un coup, sans sortie (§3, choix 2). La minuterie et la croix gardent la leur. */
+  const [degagees, setDegagees] = useState<ReadonlySet<number>>(() => new Set())
+  useEffect(() => {
+    setDegagees((s) => {
+      const gardees = [...s].filter((id) => toasts.some((t) => t.id === id) || partantes.some((t) => t.id === id))
+      return gardees.length === s.size ? s : new Set(gardees)
+    })
+  }, [toasts, partantes])
   const oublier = useCallback((id: number) => setPartantes((p) => p.filter((t) => t.id !== id)), [])
   const pileRef = useRef<HTMLDivElement>(null)
   useReserveDeDefilement(pileRef, partantes.length + toasts.length, replie)
+  const passageres = toasts.filter((t) => t.tone !== 'erreur').map((t) => t.id)
+  const degager = useFocusJamaisCache(pileRef, passageres.length > 0, replie, (id) => setDegagees((s) => (s.has(id) ? s : new Set(s).add(id))))
+  // Une passagère arrive : comparée à l'élément qui a déjà le focus (§3, choix 3).
+  const cleDesPassageres = passageres.join(' ')
+  useLayoutEffect(() => {
+    if (cleDesPassageres) degager()
+  }, [cleDesPassageres, degager])
   const avant = useRef<HTMLElement | null>(null)
   /** Ferme une notification. Si le focus était dans la pile, il passe à la suivante (dans l'ordre du DOM), sinon à celle d'avant, sinon là où il était avant d'y entrer. */
   const fermer = (id: number): void => {
@@ -671,7 +788,7 @@ export function Toasts() {
   const rendre = (erreurs: boolean) =>
     toutes
       .filter(({ t }) => (t.tone === 'erreur') === erreurs)
-      .map(({ t, open }) => <Notification key={t.id} toast={t} open={open} pause={pause} onClose={() => fermer(t.id)} onParti={() => oublier(t.id)} />)
+      .map(({ t, open }) => <Notification key={t.id} toast={t} open={open} pause={pause} degagee={degagees.has(t.id)} onClose={() => fermer(t.id)} onParti={() => oublier(t.id)} />)
 
   return createPortal(
     <div
@@ -737,7 +854,22 @@ export function CompteDesNotifications({ erreurs, autres }: { erreurs: number; a
  * réglage). Celui d'une erreur l'explique : une seconde ligne en --texte-2 (CD, décision 14).
  * Exportée pour l'atelier, qui la montre hors de la pile (`pause`, aucune minuterie).
  */
-export function Notification({ toast, open, pause, onClose, onParti }: { toast: Toast; open: boolean; pause: boolean; onClose(): void; onParti(): void }) {
+export function Notification({
+  toast,
+  open,
+  pause,
+  degagee = false,
+  onClose,
+  onParti,
+}: {
+  toast: Toast
+  open: boolean
+  pause: boolean
+  /** Hors de la vue parce qu'elle recouvrait le focus (useFocusJamaisCache) : encore lue, plus vue. */
+  degagee?: boolean
+  onClose(): void
+  onParti(): void
+}) {
   const { mounted, etat, onAnimationEnd } = usePresence(open)
   const reste = useRef(DUREE_NOTIFICATION_MS)
   const fermer = useRef(onClose)
@@ -759,7 +891,7 @@ export function Notification({ toast, open, pause, onClose, onParti }: { toast: 
   if (!mounted) return null
   const erreur = toast.tone === 'erreur'
   return (
-    <div className="notification" data-notification={toast.id} data-etat={etat} inert={!open} onAnimationEnd={onAnimationEnd}>
+    <div className="notification" data-notification={toast.id} data-etat={etat} data-degagee={degagee ? '' : undefined} inert={!open} onAnimationEnd={onAnimationEnd}>
       <MarqueIssue kind={ISSUE_NOTIFICATION[toast.tone]} />
       <p className="notification-texte">
         <span className="notification-mot">{toast.title}</span>
@@ -770,7 +902,7 @@ export function Notification({ toast, open, pause, onClose, onParti }: { toast: 
           </>
         ) : null}
       </p>
-      <IconButton label="Fermer la notification" icon={<X />} size="s" onClick={onClose} data-fermer-notification="" />
+      <IconButton label="Fermer la notification" icon={<X />} size="s" onClick={onClose} data-fermer-notification="" inert={degagee || undefined} />
       {toast.body && erreur ? <p className="notification-corps">{toast.body}</p> : null}
     </div>
   )

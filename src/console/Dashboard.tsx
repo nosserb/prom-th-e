@@ -234,7 +234,8 @@ function aTraiter(s: PlatformStatus): Ligne[] {
       cle: 'exposee',
       marque: <Issue {...EXPOSEE} />,
       objet: ECOUTE_EXPOSEE,
-      detail: fr(`Écoute : ${s.server.listen}. Telle qu’elle est livrée, la console n’écoute que sur 127.0.0.1.`),
+      // Espace insécable avant l'adresse : « 127.0.0.1. » ne finit jamais seul une ligne (recette de clôture du QA).
+      detail: fr(`Écoute : ${s.server.listen}. Telle qu’elle est livrée, la console n’écoute que sur 127.0.0.1.`),
       action: { libelle: 'Voir le serveur', nom: 'Voir le serveur dans les réglages', href: href({ page: 'settings', partie: 'serveur' }) },
     })
   }

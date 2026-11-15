@@ -42,17 +42,20 @@
   .ossature[data-forme='etroite'] {
     --ossature-habillage: var(--barre-h);
   }
-  /* La pile des notifications, en haut à toutes les largeurs (data-notifications-haut et --notifications-bas posés par Toasts ;
-     CD, arbitrage P5-P1 §1) : le contenu ne commence jamais sous elle, puisqu'en haut de la page aucune marge de défilement ne
-     peut l'en sortir (recette de P1, §3.1). Ce qui dépasse de l'habillage, pile et marge comprises, est --ossature-pile : le
-     contenu commence sous la pile, ce qui colle (filtres du journal, réglages) s'arrête sous elle, et une page « application »
-     (terminal, cerveau) la retire de sa hauteur. En large, la colonne de contenu seule descend : la barre latérale ne bouge pas.
+  /* Les erreurs de la pile des notifications, en haut à toutes les largeurs (data-notifications-erreurs et
+     --notifications-erreurs-bas posés par Toasts ; CD, arbitrages P5-P1 §1 et P6-2 §1) : le contenu ne commence jamais sous
+     elles, puisqu'en haut de la page aucune marge de défilement ne peut l'en sortir (recette de P1, §3.1). Ce qui dépasse de
+     l'habillage, erreurs et marge comprises, est --ossature-pile : le contenu commence sous les erreurs, ce qui colle (filtres du
+     journal, réglages) s'arrête sous elles, et une page « application » (terminal, cerveau) la retire de sa hauteur. En large,
+     la colonne de contenu seule descend : la barre latérale ne bouge pas.
+     Les passagères (réussite, information) ne réservent rien : elles passent par-dessus le contenu, sous les erreurs, et rien ne
+     bouge à leur arrivée ni à leur départ. La marge de défilement de la racine, elle, compte toute la pile (utilitaires.css).
      Repliée sous un calque, la pile garde sa réserve : la page ne bouge pas dessous. */
-  :root[data-notifications-haut] .ossature {
-    --ossature-pile: max(0px, var(--notifications-bas) + var(--esp-2) - var(--ossature-habillage));
+  :root[data-notifications-erreurs] .ossature {
+    --ossature-pile: max(0px, var(--notifications-erreurs-bas) + var(--esp-2) - var(--ossature-habillage));
     --ossature-barre: calc(var(--ossature-habillage) + var(--ossature-pile));
   }
-  :root[data-notifications-haut] .ossature > .ossature-contenu {
+  :root[data-notifications-erreurs] .ossature > .ossature-contenu {
     padding-block-start: var(--ossature-pile);
   }
 

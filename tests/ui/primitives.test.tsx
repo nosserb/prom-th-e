@@ -13,7 +13,7 @@ import { Button } from '@/components/Button.tsx'
 import { AIDE_CASE, aConfirmer, CommandConfirm, PHRASE_DU_NIVEAU, type PreviewAConfirmer } from '@/components/CommandConfirm.tsx'
 import { Checkbox, Field, Input, Range, Switch } from '@/components/Field.tsx'
 import { Empty, Skeleton } from '@/components/Message.tsx'
-import { ConfirmDialog, Modal, SECOURS_SORTIE_MS, texteDuCompte, Toasts, Volet, usePresence } from '@/components/Overlay.tsx'
+import { ConfirmDialog, DUREE_NOTIFICATION_MS, Modal, SECOURS_SORTIE_MS, texteDuCompte, Toasts, Volet, usePresence } from '@/components/Overlay.tsx'
 import { Issue, Level } from '@/components/Status.tsx'
 import { Segmented, TabPanel, Tabs } from '@/components/Tabs.tsx'
 import { Repli } from '@/components/Text.tsx'
@@ -1115,6 +1115,9 @@ describe('notifications', () => {
     })
     expect(racine).toHaveAttribute('data-notifications-haut')
     expect(racine.style.getPropertyValue('--notifications-bas')).toBe('122px')
+    // Une erreur seule : le bas des erreurs est celui de la pièce.
+    expect(racine).toHaveAttribute('data-notifications-erreurs')
+    expect(racine.style.getPropertyValue('--notifications-erreurs-bas')).toBe('122px')
 
     // En large, la pile est ancrée en bas : rien n'est réservé en haut.
     pile.style.top = `${window.innerHeight - 74}px`
@@ -1135,10 +1138,259 @@ describe('notifications', () => {
     expect(document.querySelector('.notifications .notification')).toBeNull()
     expect(racine).not.toHaveAttribute('data-notifications-haut')
 
+    expect(racine).not.toHaveAttribute('data-notifications-erreurs')
+
     pile.style.top = '64px'
     vue.unmount()
     expect(racine).not.toHaveAttribute('data-notifications-haut')
     expect(racine.style.getPropertyValue('--notifications-bas')).toBe('')
+    expect(racine).not.toHaveAttribute('data-notifications-erreurs')
+    expect(racine.style.getPropertyValue('--notifications-erreurs-bas')).toBe('')
+  })
+
+  it('les passagères ne réservent rien : la marge du contenu suit le bas des erreurs, la marge de défilement le bas de toute la pile (CD, arbitrage P6-2 §1)', () => {
+    vi.useFakeTimers()
+    const racine = document.documentElement
+    function Banc({ items }: { items: [tone: 'ok' | 'erreur', title: string][] }) {
+      return (
+        <ToastProvider>
+          <Pousse items={items} />
+          <Toasts />
+        </ToastProvider>
+      )
+    }
+    /** Pas de mise en page simulée : la pièce, son contour et la région des erreurs sont posés à la main, comme en étroit. */
+    const poserLaPiece = (hauteur: number, erreurs: { haut: number; hauteur: number } | null): void => {
+      const pile = document.querySelector('.notifications') as HTMLElement
+      pile.style.top = '64px'
+      Object.defineProperty(pile, 'offsetHeight', { configurable: true, value: hauteur })
+      Object.defineProperty(pile, 'clientTop', { configurable: true, value: 1 })
+      const alerte = pile.querySelector('[role="alert"]') as HTMLElement
+      Object.defineProperty(alerte, 'offsetTop', { configurable: true, value: erreurs?.haut ?? 0 })
+      Object.defineProperty(alerte, 'offsetHeight', { configurable: true, value: erreurs?.hauteur ?? 0 })
+      act(() => {
+        window.dispatchEvent(new Event('resize'))
+      })
+    }
+    const valeurs = (): [string, string | null] => [racine.style.getPropertyValue('--notifications-bas'), racine.hasAttribute('data-notifications-erreurs') ? racine.style.getPropertyValue('--notifications-erreurs-bas') : null]
+
+    // Une passagère seule : la marge de défilement la compte, le contenu ne descend pas.
+    const seule = render(<Banc items={[['ok', 'Réglage enregistré']]} />)
+    poserLaPiece(42, null)
+    expect(racine).toHaveAttribute('data-notifications-haut')
+    expect(valeurs()).toEqual(['106px', null])
+    // Elle part au bout de 5 s : rien n'a bougé, rien ne bouge.
+    act(() => vi.advanceTimersByTime(DUREE_NOTIFICATION_MS + SECOURS_SORTIE_MS + 50))
+    expect(document.querySelector('.notifications .notification')).toBeNull()
+    expect(racine).not.toHaveAttribute('data-notifications-haut')
+    expect(racine).not.toHaveAttribute('data-notifications-erreurs')
+    seule.unmount()
+
+    // Une erreur, puis une passagère dessous : le bas des erreurs est le bas de leur région, contour compris.
+    const deux = render(<Banc items={[['erreur', 'Export impossible'], ['ok', 'Réglage enregistré']]} />)
+    poserLaPiece(100, { haut: 0, hauteur: 57 })
+    expect(valeurs()).toEqual(['164px', '122px'])
+    // La passagère part : le bas des erreurs ne change pas, le contenu ne remonte pas.
+    act(() => vi.advanceTimersByTime(DUREE_NOTIFICATION_MS + SECOURS_SORTIE_MS + 50))
+    expect(within(screen.getByRole('alert')).getByText('Export impossible')).toBeInTheDocument()
+    expect(screen.getByRole('status').querySelector('.notification')).toBeNull()
+    poserLaPiece(58, { haut: 0, hauteur: 57 })
+    expect(valeurs()).toEqual(['122px', '122px'])
+    deux.unmount()
+
+    // Au plafond, la pièce défile : le bas des erreurs ne passe jamais celui de la pièce.
+    render(<Banc items={[['erreur', 'Export impossible'], ['ok', 'Réglage enregistré']]} />)
+    poserLaPiece(280, { haut: 0, hauteur: 400 })
+    expect(valeurs()).toEqual(['344px', '344px'])
+  })
+
+  /**
+   * Une passagère ne cache jamais le focus (CD, arbitrage P6-2 §3). jsdom ne fait pas de mise en page : les boîtes sont posées à
+   * la main. Une passagère occupe y 64 à 104 sur toute la largeur de la pièce, une erreur aussi.
+   */
+  const LIGNE = new DOMRect(16, 64, 358, 40)
+  function BancDuFocus({ items = [] }: { items?: [tone: 'ok' | 'erreur' | 'info', title: string][] }) {
+    const push = useToast()
+    return (
+      <>
+        <Pousse items={items} />
+        <Toasts />
+        <button type="button">Bascule</button>
+        <button type="button">Loin</button>
+        <button type="button" onClick={() => push('ok', 'Réglage enregistré')}>
+          Pousser
+        </button>
+      </>
+    )
+  }
+  /** Les boîtes : les lignes de la pile (et ce qu'elles contiennent) à LIGNE, les boutons du banc où le test les met. */
+  const poserLesBoites = (boutons: Record<string, DOMRect>): void => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.closest('.notification')) return LIGNE
+      const nom = this.textContent ?? ''
+      return boutons[nom] ?? new DOMRect(0, 0, 0, 0)
+    })
+  }
+  const passagere = (): HTMLElement | null => document.querySelector<HTMLElement>('[role="status"] .notification')
+  const minuterieDesImages = (): void => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'requestAnimationFrame', 'cancelAnimationFrame', 'Date'] })
+  }
+
+  it('focus sous une passagère : elle quitte la vue dans l’image, même en pause au survol, et reste lue dans sa région (CD, arbitrage P6-2 §3, choix 1)', () => {
+    minuterieDesImages()
+    poserLesBoites({ Bascule: new DOMRect(300, 80, 40, 24), Loin: new DOMRect(300, 400, 40, 24) })
+    render(
+      <ToastProvider>
+        <BancDuFocus items={[['ok', 'Réglage enregistré']]} />
+      </ToastProvider>,
+    )
+    const pile = document.querySelector('.notifications') as HTMLElement
+    // Le pointeur repose sur la pile : la minuterie est en pause.
+    fireEvent.pointerEnter(pile)
+    act(() => vi.advanceTimersByTime(DUREE_NOTIFICATION_MS + 1000))
+    expect(passagere()).not.toHaveAttribute('data-etat', 'sortie')
+    act(() => screen.getByRole('button', { name: 'Loin' }).focus())
+    expect(passagere()).not.toHaveAttribute('data-degagee')
+    act(() => screen.getByRole('button', { name: 'Bascule' }).focus())
+    // Le focus l'emporte : dégagée tout de suite, sans attendre une image ni la fin de la pause.
+    expect(passagere()).toHaveAttribute('data-degagee')
+    expect(passagere()).not.toHaveAttribute('data-etat', 'sortie')
+    // Toujours dans la région vivante, avec son texte, mais sa croix ne prend plus le focus.
+    expect(within(screen.getByRole('status')).getByText('Réglage enregistré')).toBeInTheDocument()
+    expect(within(passagere() as HTMLElement).getByRole('button', { hidden: true })).toHaveAttribute('inert')
+    // Elle part du DOM à sa minuterie, une fois la pause finie.
+    fireEvent.pointerLeave(pile)
+    act(() => vi.advanceTimersByTime(DUREE_NOTIFICATION_MS + SECOURS_SORTIE_MS + 50))
+    expect(passagere()).toBeNull()
+  })
+
+  it('le départ sans sortie ne vaut que pour le focus : la croix et la minuterie gardent leur sortie (CD, arbitrage P6-2 §3, choix 2)', () => {
+    minuterieDesImages()
+    poserLesBoites({ Bascule: new DOMRect(300, 80, 40, 24), Loin: new DOMRect(300, 400, 40, 24) })
+    // Une sortie jouable : usePresence garde la ligne montée pendant sa sortie.
+    Object.defineProperty(Element.prototype, 'getAnimations', { configurable: true, value: () => [] })
+    try {
+      render(
+        <ToastProvider>
+          <BancDuFocus />
+        </ToastProvider>,
+      )
+      const pousser = screen.getByRole('button', { name: 'Pousser' })
+      // La croix.
+      fireEvent.click(pousser)
+      fireEvent.click(within(passagere() as HTMLElement).getByRole('button', { name: 'Fermer la notification' }))
+      expect(passagere()).toHaveAttribute('data-etat', 'sortie')
+      expect(passagere()).not.toHaveAttribute('data-degagee')
+      act(() => vi.advanceTimersByTime(SECOURS_SORTIE_MS + 50))
+      expect(passagere()).toBeNull()
+      // La minuterie.
+      fireEvent.click(pousser)
+      act(() => vi.advanceTimersByTime(DUREE_NOTIFICATION_MS + 10))
+      expect(passagere()).toHaveAttribute('data-etat', 'sortie')
+      act(() => vi.advanceTimersByTime(SECOURS_SORTIE_MS + 50))
+      expect(passagere()).toBeNull()
+      // Le focus : aucune sortie, la ligne quitte la vue dans l'image.
+      fireEvent.click(pousser)
+      act(() => screen.getByRole('button', { name: 'Bascule' }).focus())
+      expect(passagere()).toHaveAttribute('data-degagee')
+      expect(passagere()).not.toHaveAttribute('data-etat', 'sortie')
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'getAnimations')
+    }
+  })
+
+  it('une passagère qui arrive sur l’élément qui a le focus est dégagée à son arrivée, focus donné au clavier comme au pointeur, et reste annoncée (CD, arbitrage P6-2 §3, choix 3)', async () => {
+    poserLesBoites({ Bascule: new DOMRect(300, 80, 40, 24), Loin: new DOMRect(300, 400, 40, 24) })
+    const user = userEvent.setup()
+    render(
+      <ToastProvider>
+        <BancDuFocus />
+      </ToastProvider>,
+    )
+    // Ce que la région des passagères a reçu : la ligne y entre, même dégagée.
+    const recues: string[] = []
+    const region = screen.getByRole('status')
+    new MutationObserver((ms) => {
+      for (const m of ms) for (const n of m.addedNodes) if (n instanceof HTMLElement && n.matches('.notification')) recues.push(n.textContent ?? '')
+    }).observe(region, { childList: true })
+    const pousser = screen.getByRole('button', { name: 'Pousser' })
+
+    // Focus loin de la pile : la passagère reste à la vue.
+    act(() => screen.getByRole('button', { name: 'Loin' }).focus())
+    fireEvent.click(pousser)
+    expect(passagere()).not.toHaveAttribute('data-degagee')
+    fireEvent.click(within(passagere() as HTMLElement).getByRole('button', { name: 'Fermer la notification' }))
+    expect(passagere()).toBeNull()
+
+    // Focus donné au pointeur sur la bascule, puis l'enregistrement : la passagère arrive dégagée, sans une image à la vue.
+    await user.click(screen.getByRole('button', { name: 'Bascule' }))
+    expect(screen.getByRole('button', { name: 'Bascule' })).toHaveFocus()
+    fireEvent.click(pousser)
+    expect(passagere()).toHaveAttribute('data-degagee')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(recues).toEqual(['Réglage enregistré', 'Réglage enregistré'])
+    expect(within(region).getByText('Réglage enregistré')).toBeInTheDocument()
+  })
+
+  it('exclusions : un focus dans la pile, les erreurs, et la seconde comparaison à l’image suivante sur la place finale (CD, arbitrage P6-2 §3, choix 4)', () => {
+    minuterieDesImages()
+    const boutons: Record<string, DOMRect> = { Bascule: new DOMRect(300, 80, 40, 24), Loin: new DOMRect(300, 400, 40, 24) }
+    poserLesBoites(boutons)
+    const vue = render(
+      <ToastProvider>
+        <BancDuFocus items={[['erreur', 'Export impossible'], ['ok', 'Réglage enregistré']]} />
+      </ToastProvider>,
+    )
+    // Un focus qui entre dans la pile : sur la croix de la passagère, qui la recouvre forcément.
+    act(() => within(passagere() as HTMLElement).getByRole('button', { name: 'Fermer la notification' }).focus())
+    expect(passagere()).not.toHaveAttribute('data-degagee')
+    // Une erreur sur l'élément focalisé ne part jamais par cette voie. La passagère, si.
+    act(() => screen.getByRole('button', { name: 'Bascule' }).focus())
+    const erreur = document.querySelector('[role="alert"] .notification') as HTMLElement
+    expect(erreur).not.toHaveAttribute('data-degagee')
+    expect(passagere()).toHaveAttribute('data-degagee')
+    vue.unmount()
+
+    // Le focus arrive loin, puis le défilement l'amène sous la passagère : la seconde comparaison, à l'image suivante, la voit.
+    render(
+      <ToastProvider>
+        <BancDuFocus items={[['ok', 'Réglage enregistré']]} />
+      </ToastProvider>,
+    )
+    act(() => screen.getByRole('button', { name: 'Loin' }).focus())
+    boutons.Loin = new DOMRect(300, 90, 40, 24)
+    expect(passagere()).not.toHaveAttribute('data-degagee')
+    act(() => vi.advanceTimersByTime(20))
+    expect(passagere()).toHaveAttribute('data-degagee')
+  })
+
+  it('la place finale : une pièce encore en glissement d’entrée est comparée là où elle s’arrêtera (CD, arbitrage P6-2 §3, choix 4)', () => {
+    // L'élément focalisé finit à y 106. La ligne, encore 8 px plus bas (y 108 à 148), ne le touche pas ; à sa place finale
+    // (y 100 à 140), si.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.closest('.notification')) return new DOMRect(16, 108, 358, 40)
+      return (this.textContent ?? '') === 'Bascule' ? new DOMRect(300, 96, 40, 10) : new DOMRect(0, 0, 0, 0)
+    })
+    const vraie = window.getComputedStyle.bind(window)
+    const glisse = { valeur: '0px 8px' }
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element, pseudo?: string | null) => {
+      const style = vraie(el, pseudo)
+      return el.classList.contains('notifications') ? (new Proxy(style, { get: (cible, cle) => (cle === 'translate' ? glisse.valeur : Reflect.get(cible, cle)) }) as CSSStyleDeclaration) : style
+    })
+    render(
+      <ToastProvider>
+        <BancDuFocus />
+      </ToastProvider>,
+    )
+    act(() => screen.getByRole('button', { name: 'Bascule' }).focus())
+    fireEvent.click(screen.getByRole('button', { name: 'Pousser' }))
+    expect(passagere()).toHaveAttribute('data-degagee')
+
+    // Sans glissement, la même boîte ne touche pas l'élément : rien ne part.
+    fireEvent.click(within(passagere() as HTMLElement).getByRole('button', { name: 'Fermer la notification', hidden: true }))
+    glisse.valeur = 'none'
+    fireEvent.click(screen.getByRole('button', { name: 'Pousser' }))
+    expect(passagere()).not.toHaveAttribute('data-degagee')
   })
 
   it('portail dans #calques, erreur en role="alert" jusqu’à sa fermeture, succès retiré après 5 s', () => {
@@ -1405,6 +1657,97 @@ describe('notifications', () => {
     expect(document.querySelector('.notifications-compte')).toBeNull()
   })
 
+  it('la pile n’est jamais un arrêt de tabulation quand rien n’y est visible : sans ligne à la vue, elle ne défile plus (recette de clôture C, §8)', async () => {
+    // Chrome fait un arrêt de tabulation d'une zone qui défile, déborde et ne contient rien de focalisable. jsdom ne fait ni la mise
+    // en page ni cet arrêt : le test lit la règle qui retire le défilement et vérifie, sur la pile rendue, les états où elle vaut.
+    const css = lire('composants/notification.css').replace(/\/\*[\s\S]*?\*\//g, '')
+    const piece = /(?:^|\})\s*\.notifications \{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(piece).toMatch(/overflow-y: auto;/)
+    const sansDefilement = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, , corps]) => /(?:^|;)\s*overflow: visible;/.test(corps ?? '')).map(([, selecteur]) => (selecteur ?? '').trim())
+    expect(sansDefilement).toHaveLength(1)
+    const rienAVoir = sansDefilement[0] as string
+    const croixAtteignables = (pile: Element): number => [...pile.querySelectorAll('button')].filter((b) => !b.closest('[inert]')).length
+
+    // Une passagère à la vue : la pièce défile, sa croix est atteignable.
+    minuterieDesImages()
+    poserLesBoites({ Bascule: new DOMRect(300, 80, 40, 24), Loin: new DOMRect(300, 400, 40, 24) })
+    const banc = render(
+      <ToastProvider>
+        <BancDuFocus items={[['ok', 'Réglage enregistré']]} />
+      </ToastProvider>,
+    )
+    const pile = document.querySelector('.notifications') as HTMLElement
+    expect(croixAtteignables(pile)).toBe(1)
+    expect(pile.matches(rienAVoir)).toBe(false)
+    // Dégagée par le focus : rien à la vue ni d'atteignable dans la pièce, elle ne défile plus.
+    act(() => screen.getByRole('button', { name: 'Bascule' }).focus())
+    expect(passagere()).toHaveAttribute('data-degagee')
+    expect(croixAtteignables(pile)).toBe(0)
+    expect(pile.matches(rienAVoir)).toBe(true)
+    // Une passagère arrive loin du focus : la pièce défile de nouveau.
+    act(() => screen.getByRole('button', { name: 'Loin' }).focus())
+    fireEvent.click(screen.getByRole('button', { name: 'Pousser' }))
+    expect(document.querySelectorAll('[role="status"] .notification:not([data-degagee])')).toHaveLength(1)
+    expect(pile.matches(rienAVoir)).toBe(false)
+    banc.unmount()
+
+    // Une erreur reste à la vue quand la passagère est dégagée : la pièce défile.
+    const avecErreur = render(
+      <ToastProvider>
+        <BancDuFocus
+          items={[
+            ['erreur', 'Export impossible'],
+            ['ok', 'Réglage enregistré'],
+          ]}
+        />
+      </ToastProvider>,
+    )
+    act(() => screen.getByRole('button', { name: 'Bascule' }).focus())
+    expect(passagere()).toHaveAttribute('data-degagee')
+    expect((document.querySelector('.notifications') as HTMLElement).matches(rienAVoir)).toBe(false)
+    avecErreur.unmount()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+
+    // Repliée sous un volet : sa ligne de compte se voit dans la pièce, elle défile.
+    const user = userEvent.setup()
+    const tiroir = render(<BancDuTiroir />)
+    await user.click(screen.getByRole('button', { name: 'Ouvrir le menu' }))
+    const sousLeVolet = document.querySelector('.notifications') as HTMLElement
+    expect(sousLeVolet).toHaveAttribute('data-replie')
+    expect(sousLeVolet.querySelector(':scope > .notifications-compte')).not.toBeNull()
+    expect(sousLeVolet.matches(rienAVoir)).toBe(false)
+    await user.keyboard('{Escape}')
+    tiroir.unmount()
+
+    // Fenêtre basse : la fenêtre modale porte la ligne en tête de son panneau, la pièce repliée n'a plus rien à la vue.
+    fenetreBasse()
+    function BancDeLaFenetreBasse() {
+      const [open, setOpen] = useState(false)
+      return (
+        <ToastProvider>
+          <Pousse items={TROIS_ERREURS} />
+          <Toasts />
+          <button type="button" onClick={() => setOpen(true)}>
+            Ouvrir
+          </button>
+          <Modal title="Déclarer une cible" open={open} onClose={() => setOpen(false)}>
+            <button type="button">Dans la fenêtre</button>
+          </Modal>
+        </ToastProvider>
+      )
+    }
+    render(<BancDeLaFenetreBasse />)
+    const basse = document.querySelector('.notifications') as HTMLElement
+    expect(basse.matches(rienAVoir)).toBe(false)
+    await user.click(screen.getByRole('button', { name: 'Ouvrir' }))
+    expect(basse).toHaveAttribute('data-replie')
+    expect(lignesDeCompte()).toEqual(['panneau « Déclarer une cible », en tête : 3 erreurs en attente'])
+    expect(basse.matches(rienAVoir)).toBe(true)
+    await user.keyboard('{Escape}')
+    expect(basse.matches(rienAVoir)).toBe(false)
+  })
+
   it('repliée sous un calque, la pile garde sa réserve (la page ne bouge pas dessous), relue au dépli', async () => {
     const user = userEvent.setup()
     const racine = document.documentElement
@@ -1446,11 +1789,15 @@ describe('notifications', () => {
     // les deux formes : aucune règle de la pile ne nomme une forme.
     expect(ossature).toMatch(/\.ossature \{\s*--ossature-habillage: 0px;\s*--ossature-barre: var\(--ossature-habillage\);/)
     expect(ossature).toMatch(/\.ossature\[data-forme='etroite'\] \{\s*--ossature-habillage: var\(--barre-h\);\s*\}/)
+    // La marge du contenu ne compte que les erreurs (CD, arbitrage P6-2 §1) : aucune règle de l'ossature ne lit le bas de toute la pile.
     expect(ossature).toMatch(
-      /:root\[data-notifications-haut\] \.ossature \{\s*--ossature-pile: max\(0px, var\(--notifications-bas\) \+ var\(--esp-2\) - var\(--ossature-habillage\)\);\s*--ossature-barre: calc\(var\(--ossature-habillage\) \+ var\(--ossature-pile\)\);/,
+      /:root\[data-notifications-erreurs\] \.ossature \{\s*--ossature-pile: max\(0px, var\(--notifications-erreurs-bas\) \+ var\(--esp-2\) - var\(--ossature-habillage\)\);\s*--ossature-barre: calc\(var\(--ossature-habillage\) \+ var\(--ossature-pile\)\);/,
     )
-    expect(ossature).toMatch(/:root\[data-notifications-haut\] \.ossature > \.ossature-contenu \{\s*padding-block-start: var\(--ossature-pile\);/)
-    expect(ossature).not.toMatch(/\[data-notifications-haut\][^{]*data-forme/)
+    expect(ossature).toMatch(/:root\[data-notifications-erreurs\] \.ossature > \.ossature-contenu \{\s*padding-block-start: var\(--ossature-pile\);/)
+    expect(ossature).not.toMatch(/\[data-notifications-erreurs\][^{]*data-forme/)
+    expect(ossature.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/data-notifications-haut|--notifications-bas\b/)
+    // La marge de défilement, elle, compte toute la pile, passagères comprises.
+    expect(lire('utilitaires.css').replace(/\/\*[\s\S]*?\*\//g, '')).toMatch(/:root\[data-notifications-haut\] \{\s*scroll-padding-block-start: calc\(var\(--notifications-bas\) \+ var\(--esp-2\)\);/)
     // Les pages « application » et ce qui colle sous la barre lisent --ossature-barre : la pile y est comptée.
     for (const [feuille, regle] of [
       ['console/terminal.css', 'block-size: calc(100dvh - var(--ossature-barre, 0px));'],
@@ -1469,8 +1816,9 @@ describe('notifications', () => {
     expect(piece).toMatch(/inset-block: var\(--notifications-haut, var\(--esp-4\)\) auto;/)
     expect(piece).toMatch(/flex-direction: column;/)
     expect(piece).not.toMatch(/inset-block-end/)
-    // Le filet entre les deux piles est au-dessus de celle des autres notifications, qui suit les erreurs dans l'axe.
-    expect(css).toMatch(/\.notifications-pile\[role='status'\]:not\(:empty\):has\(\+ \.notifications-pile:not\(:empty\)\) \{\s*border-block-start: 1px solid var\(--trait\);\s*\}/)
+    // Le filet entre les deux piles est au-dessus de celle des autres notifications, qui suit les erreurs dans l'axe. Une passagère
+    // dégagée du focus ne compte pas : seule, elle ne laisse pas de filet sous les erreurs.
+    expect(css).toMatch(/\.notifications-pile\[role='status'\]:has\(\.notification:not\(\[data-degagee\]\)\):has\(\+ \.notifications-pile:not\(:empty\)\) \{\s*border-block-start: 1px solid var\(--trait\);\s*\}/)
   })
 
   it('dans la fenêtre basse, le corps d’un dialogue perd sa marge basse : le pied ferme le panneau (CD, arbitrage P5-P1 §2 bis)', () => {

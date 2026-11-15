@@ -22,4 +22,5 @@ export function enLocal(listen: string): boolean {
  * local : « 127.0.0.1 » serait faux pour [::1] ou localhost.
  */
 export const ECOUTE_LOCALE = 'Cette machine seulement'
-export const ECOUTE_EXPOSEE = 'Console ouverte au réseau'
+/** « au réseau » lié par une espace insécable : à 320, « réseau » ne finit pas seul la ligne du pied (recette de clôture du QA). */
+export const ECOUTE_EXPOSEE = 'Console ouverte au\u00a0réseau'
