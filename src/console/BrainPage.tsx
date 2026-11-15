@@ -15,9 +15,9 @@
  * travaille (MVT 18).
  * Le fil ne colle au bas que si tu y es. Chaque tour est mémorisé : un jeton ne redessine que la réponse qui s'écrit.
  */
-import { Brain, ChevronDown, CircleStop, Eye, MessagesSquare, Plus, Send, Trash2, X } from 'lucide-react'
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
-import type { BrainEvent, ChatMessage, Conversation, ConversationSummary, PlatformStatus, Proposal, ProposalStatus, TuiSession, WebSource } from '@shared/types.ts'
+import { Brain, ChevronDown, CircleStop, Eye, FileText, MessagesSquare, Plus, Send, Trash2, X } from 'lucide-react'
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type RefObject } from 'react'
+import type { BrainEvent, ChatMessage, Conversation, ConversationSummary, PlatformStatus, PromptAttachment, Proposal, ProposalStatus, TuiSession, WebSource } from '@shared/types.ts'
 import { Flame } from '@/components/brand.tsx'
 import { Button, IconButton } from '@/components/Button.tsx'
 import { Output, Ps } from '@/components/Code.tsx'
@@ -45,6 +45,10 @@ type Modeles = PlatformStatus['models']
 const CAPACITE: Record<string, string> = { tools: 'propose des commandes', vision: 'lit les images', thinking: 'raisonne à part', embedding: 'vecteurs' }
 
 const AIDE_DU_CHAMP = 'Entrée pour envoyer, Maj + Entrée pour aller à la ligne.'
+/** Au-delà de ce nombre de caractères, un collage devient une pièce jointe au lieu de remplir le champ (comme ChatGPT). */
+const SEUIL_PIECE_JOINTE = 1800
+/** Caractères au plus dans un message, texte tapé et pièces jointes réunis. Suit MAX_MESSAGE_CHARS de shared/schemas.ts. */
+const MAX_MESSAGE_CHARS = 16000
 const SUGGESTIONS = ['Quels ports écoutent sur ma machine ?', 'Mon pare-feu Windows est-il activé ?', 'Explique ce qu’est une attaque par force brute.', 'Quels comptes locaux existent sur ce PC ?']
 
 /** Le texte que le serveur écrit quand tu arrêtes une réponse (server/brain/ollama.ts) : une annulation, pas un échec. */
@@ -336,13 +340,47 @@ interface TourProps {
   onEcarter(p: Proposal): void
 }
 
+/**
+ * Un long texte collé, montré comme une pièce jointe (comme ChatGPT) : son nom, sa taille, et son texte à l'ouverture. Dans le
+ * composeur, un bouton la retire. Dans l'historique, elle se lit seulement. Elle garde son aperçu ouvert chez elle.
+ */
+function PieceJointe({ attachment, onRetirer }: { attachment: PromptAttachment; onRetirer?: () => void }) {
+  const [ouvert, setOuvert] = useState(false)
+  return (
+    <span className="piece-jointe">
+      <button type="button" className="piece-jointe-ouvrir" onClick={() => setOuvert(true)} aria-haspopup="dialog" aria-label={`Voir ${attachment.name}`}>
+        <FileText aria-hidden="true" />
+        <span className="piece-jointe-nom">{attachment.name}</span>
+        <span className="piece-jointe-taille">{num(attachment.text.length)} caractères</span>
+      </button>
+      {onRetirer ? <IconButton className="piece-jointe-retirer" size="s" label={`Retirer ${attachment.name}`} icon={<X aria-hidden="true" />} onClick={onRetirer} /> : null}
+      {ouvert ? (
+        <Modal title={attachment.name} size="l" onClose={() => setOuvert(false)}>
+          <pre className="piece-jointe-texte">{attachment.text}</pre>
+        </Modal>
+      ) : null}
+    </span>
+  )
+}
+
 /** Un tour de parole : la marge de 48 px (« Toi », ou la flamme de Prométhée), puis le texte. Mémorisé (B-plan P4). */
 const Tour = memo(function Tour({ message, enFlux, flamme, live, enTete, occupe, frais, sources, onRelire, onEcarter }: TourProps) {
   if (message.role === 'user') {
     return (
       <div className="cerveau-tour" data-qui="toi">
         <span className="cerveau-marge cerveau-toi">Toi</span>
-        <p className="cerveau-question">{message.content}</p>
+        <div className="cerveau-question-bloc">
+          {message.content ? <p className="cerveau-question">{message.content}</p> : null}
+          {message.attachments && message.attachments.length > 0 ? (
+            <ul className="piece-jointe-liste" aria-label="Pièces jointes">
+              {message.attachments.map((a, i) => (
+                <li key={i}>
+                  <PieceJointe attachment={a} />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
       </div>
     )
   }
@@ -404,6 +442,7 @@ export default function BrainPage() {
   const [busy, setBusy] = useState(false)
   const [live, setLive] = useState<Record<string, string>>({})
   const [text, setText] = useState('')
+  const [attachments, setAttachments] = useState<PromptAttachment[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
   // Les calques restent montés le temps de leur sortie (MVT 8) : l'objet est gardé, `…Ouvert` dit s'il attend.
   const [dialogue, setDialogue] = useState<{ proposal: Proposal; preview: PreviewAConfirmer } | null>(null)
@@ -545,10 +584,15 @@ export default function BrainPage() {
   )
 
   const send = useCallback(
-    async (raw: string) => {
+    async (raw: string, joints: PromptAttachment[]) => {
       const content = raw.trim()
-      if (!content || busy || !ready) return
+      if ((!content && joints.length === 0) || busy || !ready) return
+      if (content.length + joints.reduce((n, a) => n + a.text.length, 0) > MAX_MESSAGE_CHARS) {
+        toast('erreur', 'Message trop long', `Texte et pièces jointes réunis, ${MAX_MESSAGE_CHARS} caractères au plus.`)
+        return
+      }
       setText('')
+      setAttachments([])
       // Envoyé par le bouton : il s'éteint avec le champ vide et perdrait le focus. Le champ le reprend.
       composer.current?.focus()
       stick.current = true
@@ -564,13 +608,14 @@ export default function BrainPage() {
         } catch (err) {
           report(err)
           setText(raw)
+          setAttachments(joints)
           toast('erreur', 'Conversation impossible à créer', errorMessage(err))
           return
         }
       }
       // Comme le serveur à l'envoi (server/brain/brain.ts) : une proposition qui attendait expire, sans attendre de relire.
       setMessages((all) => all.map((m) => (m.proposal?.status === 'pending' || m.proposal?.status === 'running' ? { ...m, proposal: { ...m.proposal, status: 'expired', ticket: null } } : m)))
-      await stream(id, `/api/brain/conversations/${id}/send`, { text: content })
+      await stream(id, `/api/brain/conversations/${id}/send`, { text: content, ...(joints.length > 0 ? { attachments: joints } : {}) })
     },
     [busy, ready, current, report, stream, toast],
   )
@@ -680,9 +725,26 @@ export default function BrainPage() {
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault()
-      void send(text)
+      void send(text, attachments)
     }
   }
+
+  /** Un collage plus long que le seuil devient une pièce jointe (comme ChatGPT) au lieu de remplir le champ. */
+  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>): void => {
+    const colle = e.clipboardData.getData('text') || e.clipboardData.getData('text/plain')
+    if (colle.length < SEUIL_PIECE_JOINTE) return
+    e.preventDefault()
+    setAttachments((liste) => {
+      const n = liste.filter((a) => /^Texte collé( \d+)?\.txt$/.test(a.name)).length
+      return [...liste, { name: n === 0 ? 'Texte collé.txt' : `Texte collé ${n + 1}.txt`, text: colle }]
+    })
+    toast('info', 'Texte collé en pièce jointe', 'Trop long pour le champ, il part avec ton message.')
+  }
+  const retirerPiece = (i: number): void => {
+    setAttachments((liste) => liste.filter((_, k) => k !== i))
+    composer.current?.focus()
+  }
+  const peutEnvoyer = ready && (text.trim().length > 0 || attachments.length > 0)
 
   // La proposition qui attend ta décision : la dernière, elle porte le feu (U3).
   const attente = [...messages].reverse().find((m) => m.proposal?.status === 'pending')?.proposal?.id ?? null
@@ -843,6 +905,16 @@ export default function BrainPage() {
               {enAttente ? <AttenteDuModele charge={charge} /> : null}
             </div>
 
+            {attachments.length > 0 ? (
+              <ul className="piece-jointe-liste piece-jointe-composeur" aria-label="Pièces jointes à envoyer">
+                {attachments.map((a, i) => (
+                  <li key={i}>
+                    <PieceJointe attachment={a} onRetirer={() => retirerPiece(i)} />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+
             {/* Un appui sur le bord de la rangée donne le focus au champ, comme au terminal. */}
             <div
               className="cerveau-saisie"
@@ -856,6 +928,7 @@ export default function BrainPage() {
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={onKeyDown}
+                onPaste={onPaste}
                 rows={Math.min(6, Math.max(1, text.split('\n').length))}
                 placeholder={ready ? (aideVisible ? `Ta question. ${AIDE_DU_CHAMP}` : 'Ta question') : status === null ? 'Connexion au modèle…' : 'Le cerveau n’est pas disponible.'}
                 disabled={!ready}
@@ -874,7 +947,7 @@ export default function BrainPage() {
                   <span className="cerveau-envoyer-mot">Arrêter</span>
                 </Button>
               ) : (
-                <Button className="cerveau-envoyer" variant={attente ? 'contour' : 'feu'} icon={<Send aria-hidden="true" />} onClick={() => void send(text)} disabled={!ready || !text.trim()}>
+                <Button className="cerveau-envoyer" variant={attente ? 'contour' : 'feu'} icon={<Send aria-hidden="true" />} onClick={() => void send(text, attachments)} disabled={!peutEnvoyer}>
                   <span className="cerveau-envoyer-mot">Envoyer</span>
                 </Button>
               )}

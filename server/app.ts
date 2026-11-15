@@ -308,7 +308,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   })
   router.add('POST', '/api/brain/conversations/:id/send', async (ctx) => {
     const input = await ctx.body(sendInput)
-    await pipeEvents(ctx, await brain.send(ctx.params.id ?? '', input.text))
+    await pipeEvents(ctx, await brain.send(ctx.params.id ?? '', input.text, input.attachments ?? []))
   })
   router.add('POST', '/api/brain/conversations/:id/decision', async (ctx) => {
     const input = await ctx.body(decisionInput)

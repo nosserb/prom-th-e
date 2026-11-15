@@ -6,7 +6,7 @@
  * decide(), déclenché par un clic de l'utilisateur, qui lance la commande via le moteur.
  */
 import { randomBytes } from 'node:crypto'
-import type { BrainEvent, ChatMessage, Conversation, LoadedModel, ModelInfo, PageRead, Place, PlaceSet, Proposal, Recall, Settings, Verdict, WebSearch, ZoneSpec } from '../../shared/types.ts'
+import type { BrainEvent, ChatMessage, Conversation, LoadedModel, ModelInfo, PageRead, Place, PlaceSet, PromptAttachment, Proposal, Recall, Settings, Verdict, WebSearch, ZoneSpec } from '../../shared/types.ts'
 import { AppError, badRequest, describeError } from '../errors.ts'
 import type { Engine, Execution } from '../engine/engine.ts'
 import type { Journal } from '../journal.ts'
@@ -94,6 +94,13 @@ function proposalResult(p: Proposal): string {
   }
 }
 
+/** Le message de l'utilisateur tel que le modèle le lit : le texte tapé, puis chaque pièce jointe sous un en-tête qui la nomme. */
+export function userText(m: ChatMessage): string {
+  const parts = m.content.trim() ? [m.content] : []
+  for (const a of m.attachments ?? []) parts.push(`[Fichier joint : ${a.name}]\n${a.text}`)
+  return parts.join('\n\n')
+}
+
 /**
  * Reconstruit l'historique au format du modèle à partir des messages enregistrés.
  *
@@ -106,7 +113,7 @@ export function toTurns(conversation: Conversation): ChatTurn[] {
   const turns: ChatTurn[] = []
   const lastIndex = conversation.messages.length - 1
   conversation.messages.forEach((m, i) => {
-    if (m.role === 'user') turns.push({ role: 'user', content: m.content })
+    if (m.role === 'user') turns.push({ role: 'user', content: userText(m) })
     else if (m.search) {
       // La recherche se présente au modèle comme un appel d'outil suivi de son résultat
       const args = { requete: m.search.query, ...(m.search.placeQuery ? { lieu: m.search.placeQuery } : {}) }
@@ -396,8 +403,8 @@ export class Brain {
     return recall
   }
 
-  /** Envoie un message de l'utilisateur. Les vérifications ont lieu avant le premier événement. */
-  async send(conversationId: string, text: string): Promise<AsyncGenerator<BrainEvent>> {
+  /** Envoie un message de l'utilisateur. attachments : de longs textes collés, rangés à part (comme des fichiers joints). */
+  async send(conversationId: string, text: string, attachments: PromptAttachment[] = []): Promise<AsyncGenerator<BrainEvent>> {
     const { store, provider } = this.deps
     const conversation = store.get(conversationId)
     const installed = await provider().listModels()
@@ -407,9 +414,13 @@ export class Brain {
 
     for (const m of conversation.messages) if (m.proposal?.status === 'pending' || m.proposal?.status === 'running') m.proposal = { ...m.proposal, status: 'expired', ticket: null }
     conversation.model = model.name
-    const user: ChatMessage = { id: id16(), role: 'user', content: text, at: new Date().toISOString() }
+    const user: ChatMessage = { id: id16(), role: 'user', content: text, at: new Date().toISOString(), ...(attachments.length > 0 ? { attachments } : {}) }
     conversation.messages.push(user)
-    if (conversation.messages.length === 1) conversation.title = text.replace(/\s+/g, ' ').slice(0, 64)
+    // Titre : le texte tapé, sinon le nom de la première pièce jointe, sinon le début de son contenu
+    if (conversation.messages.length === 1) {
+      const titre = text.trim() || attachments[0]?.name || attachments[0]?.text || ''
+      conversation.title = titre.replace(/\s+/g, ' ').slice(0, 64)
+    }
     store.save(conversation)
 
     const self = this
@@ -575,7 +586,7 @@ export class Brain {
         if (outputs.length > 0) {
           // Les résultats de recherche et les passages lus comptent aussi comme source : un prix lu sur le web n'est pas inventé
           const found = conversation.messages.flatMap((m) => [...(m.search ? [searchResultText(m.search, true)] : []), ...(m.recall ? [extractsText(m.recall.extracts, 0)] : [])])
-          const references = [...outputs, ...found, ...conversation.messages.filter((m) => m.role === 'user').map((m) => m.content)].join('\n')
+          const references = [...outputs, ...found, ...conversation.messages.filter((m) => m.role === 'user').map((m) => userText(m))].join('\n')
           const missing = unverifiedValues(message.content, references)
           if (missing.length > 0) message.unverified = missing.slice(0, 12)
         }

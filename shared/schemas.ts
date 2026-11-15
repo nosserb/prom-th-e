@@ -86,7 +86,22 @@ export const settingsPatch = z
   })
   .partial()
 
-export const sendInput = z.object({ text: z.string().trim().min(1).max(8000) })
+/** Caractères au plus dans un message, texte tapé et pièces jointes réunis. Le petit modèle local n'en lit pas davantage. */
+export const MAX_MESSAGE_CHARS = 16000
+const promptAttachment = z.object({
+  name: z.string().trim().min(1).max(120),
+  text: z.string().min(1).max(MAX_MESSAGE_CHARS),
+})
+export const sendInput = z
+  .object({
+    text: z.string().max(MAX_MESSAGE_CHARS).default(''),
+    /** De longs textes collés, rangés hors du champ de saisie. Leur contenu est donné au modèle à la suite du texte tapé. */
+    attachments: z.array(promptAttachment).max(6).optional(),
+  })
+  .refine((d) => d.text.trim().length > 0 || (d.attachments?.length ?? 0) > 0, { error: 'Message vide.' })
+  .refine((d) => d.text.length + (d.attachments?.reduce((n, a) => n + a.text.length, 0) ?? 0) <= MAX_MESSAGE_CHARS, {
+    error: `Le message dépasse ${MAX_MESSAGE_CHARS} caractères.`,
+  })
 export const decisionInput = z.object({
   proposalId: z.string().regex(/^[a-f0-9]{16}$/),
   decision: z.enum(['approve', 'deny']),

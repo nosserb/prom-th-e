@@ -371,6 +371,77 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
+  .cerveau-question-bloc {
+    display: grid;
+    justify-items: start;
+    gap: var(--esp-2);
+    min-inline-size: 0;
+  }
+
+  /* Pièces jointes : de longs textes collés, montrés comme des cartes de fichier (dans l'historique et dans le composeur). */
+  .piece-jointe-liste {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--esp-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .piece-jointe-composeur {
+    margin-block-start: var(--esp-2);
+  }
+  .piece-jointe {
+    display: inline-flex;
+    align-items: stretch;
+    max-inline-size: 100%;
+    border: 1px solid var(--trait);
+    border-radius: var(--r-controle);
+    background-color: var(--surface-1);
+  }
+  .piece-jointe-ouvrir {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--esp-2);
+    min-inline-size: 0;
+    padding: var(--esp-2) var(--esp-3);
+    border: 0;
+    background: none;
+    color: var(--texte);
+    font: var(--t-donnee);
+    text-align: start;
+    cursor: pointer;
+  }
+  .piece-jointe-ouvrir:hover {
+    background-color: var(--surface-2);
+  }
+  .piece-jointe-ouvrir > svg {
+    flex: none;
+    color: var(--texte-2);
+  }
+  .piece-jointe-nom {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .piece-jointe-taille {
+    flex: none;
+    color: var(--texte-3);
+    font: var(--t-note);
+  }
+  .piece-jointe-retirer {
+    flex: none;
+    border-inline-start: 1px solid var(--trait);
+  }
+  .piece-jointe-texte {
+    max-block-size: 60vh;
+    margin: 0;
+    overflow: auto;
+    color: var(--texte);
+    font: var(--t-donnee);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
   .cerveau-reponse {
     display: grid;
     gap: var(--esp-3);

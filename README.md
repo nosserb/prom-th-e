@@ -84,7 +84,7 @@ New-NetFirewallRule -DisplayName "Prométhée, téléphone par Tailscale" -Direc
 |---|---|
 | Tableau de bord | État d'Ollama, modèle chargé, moteur PowerShell, politique, commandes sur 14 jours, alertes, état des audits, dernières opérations. Tout est mesuré, rien n'est simulé. |
 | Terminal | PowerShell sous liste blanche : analyse, verdict (lecture, sensible, refusée), confirmation, exécution réelle, sortie en direct, annulation. |
-| Cerveau | Conversation avec le modèle local. Il propose des commandes, tu les relis et tu décides. Il cherche sur le web quand la question le demande, sources et carte à l'appui, lit les meilleures pages et relit son savoir avant de répondre. Les sessions de la TUI sont visibles en lecture seule. |
+| Cerveau | Conversation avec le modèle local. Il propose des commandes, tu les relis et tu décides. Il cherche sur le web quand la question le demande, sources et carte à l'appui, lit les meilleures pages et relit son savoir avant de répondre. Un texte trop long collé dans le champ devient une pièce jointe. Les sessions de la TUI sont visibles en lecture seule. |
 | Savoir | Les pages lues et retenues après les recherches : titre, site, date, utilisations, texte. Oubli d'une page ou de tout. |
 | Audits | Huit modules : surface d'attaque, ports, en-têtes HTTP, TLS, application web, fichiers exposés, configuration Windows, fichiers locaux. Les modules réseau refusent toute cible absente du périmètre déclaré. |
 | Rapports | Constats ouverts par gravité, historique des audits, export Markdown. |

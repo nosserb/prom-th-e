@@ -387,11 +387,23 @@ export interface WebSearch {
   extracts?: KnowledgeExtract[]
 }
 
+/**
+ * Un long texte collé dans le message, rangé à part pour ne pas encombrer la zone de saisie (comme un fichier joint). Son
+ * contenu est donné au modèle à la suite du texte tapé, sous un en-tête qui le nomme.
+ */
+export interface PromptAttachment {
+  /** Nom affiché, par exemple « Texte collé.txt ». */
+  name: string
+  text: string
+}
+
 export interface ChatMessage {
   id: string
   role: 'user' | 'assistant'
   content: string
   at: string
+  /** Pièces jointes d'un message de l'utilisateur : de longs textes collés, gardés hors du champ de saisie. */
+  attachments?: PromptAttachment[]
   model?: string
   proposal?: Proposal
   search?: WebSearch
