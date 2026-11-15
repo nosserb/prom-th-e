@@ -3,7 +3,7 @@
  * Deux signaux qui ne se mélangent jamais (décision 9) : le niveau d'une commande (icône et mot, composant Level) et l'issue
  * d'une opération (carré et mot, composant Issue). Un ton n'est qu'une couleur de rôle : il ne porte aucun sens sans son mot.
  */
-import type { AuditCheck, CatalogLevel, ExecSummary, JournalEntry, JournalOutcome, Proposal, ProposalStatus, RiskLevel } from '@shared/types.ts'
+import type { CatalogLevel, ExecSummary, JournalEntry, JournalOutcome, Proposal, ProposalStatus, RiskLevel } from '@shared/types.ts'
 
 /** Les quatre tons d'ARB 2.1. L'or n'est pas un ton. */
 export type Ton = 'sur' | 'attention' | 'danger' | 'eteint'
@@ -40,7 +40,7 @@ export type MotDIssue =
   | 'Délai dépassé'
   | typeof EXPOSEE.mot
   | `Échec, code ${number}`
-  | `code ${number}`
+  | 'Réussie, code 0'
 
 /** Le mot d'une issue quand la page n'en donne pas d'autre. `neutre` vaut « Annulée » : « Écartée par toi » et « Expirée » se demandent. */
 export const MOT_DE_L_ISSUE: Record<IssueKind, MotDIssue> = {
@@ -106,7 +106,7 @@ export const ISSUE_DE_LA_PROPOSITION: Record<Exclude<ProposalStatus, 'done'>, Is
 }
 
 /**
- * `done` sans résultat : « Réussie ». Le serveur ne pose `done` que pour un code 0 (brain.ts) : l'issue est connue, seul le
+ * `done` sans résultat : « Réussie ». Le serveur ne pose `done` que pour un code de sortie 0 (brain.ts) : l'issue est connue, seul le
  * littéral manque. « Terminée » dirait la fin, pas l'issue (CD, partie 4).
  */
 export function issueDeLaProposition(proposition: Pick<Proposal, 'status' | 'result'>): IssueEtMot {
@@ -114,15 +114,14 @@ export function issueDeLaProposition(proposition: Pick<Proposal, 'status' | 'res
   return proposition.result ? issueDeLaFin(proposition.result) : { kind: 'reussie', mot: 'Réussie' }
 }
 
-export const TON_DE_LA_VERIFICATION: Record<AuditCheck['status'], Ton> = { pass: 'sur', fail: 'danger', warn: 'attention', info: 'eteint', skip: 'eteint' }
-
 /**
- * Fin d'une commande : l'issue et son mot (« code 0 », « Échec, code 1 », « Délai dépassé », « Annulée »). En niveaux de gris,
- * réussie et échec ont le même carré : le mot les sépare (CD, décision 17).
+ * Fin d'une commande : l'issue et son mot (« Réussie, code 0 », « Échec, code 1 », « Délai dépassé », « Annulée »). En niveaux de
+ * gris, réussie et échec ont le même carré : le mot les sépare (CD, décision 17). Le code reste à côté du mot : il apprend
+ * PowerShell (CD, J2). Le journal et le tableau de bord disent « Réussie » seul (issueDuJournal).
  */
 export function issueDeLaFin(fin: Pick<ExecSummary, 'exitCode' | 'cancelled' | 'timedOut'>): IssueEtMot {
   if (fin.cancelled) return { kind: 'neutre', mot: 'Annulée' }
   if (fin.timedOut) return { kind: 'echec', mot: 'Délai dépassé' }
   if (fin.exitCode === null) return { kind: 'echec', mot: 'Échec' }
-  return fin.exitCode === 0 ? { kind: 'reussie', mot: 'code 0' } : { kind: 'echec', mot: `Échec, code ${fin.exitCode}` }
+  return fin.exitCode === 0 ? { kind: 'reussie', mot: 'Réussie, code 0' } : { kind: 'echec', mot: `Échec, code ${fin.exitCode}` }
 }

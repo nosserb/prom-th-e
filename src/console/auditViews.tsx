@@ -358,7 +358,7 @@ function RetirerUneCible({ cible, onClose, onRetiree }: { cible: ScopeTarget; on
     }
   }
   return (
-    <ConfirmDialog title="Retirer cette cible ?" tone="danger" confirmLabel="Retirer du périmètre" confirmIcon={<Trash2 aria-hidden="true" />} busy={busy} onConfirm={() => void retirer()} onCancel={onClose}>
+    <ConfirmDialog title="Retirer cette cible ?" tone="contour" confirmLabel="Retirer du périmètre" confirmIcon={<Trash2 aria-hidden="true" />} busy={busy} onConfirm={() => void retirer()} onCancel={onClose}>
       <p className="audit-objet">
         <span className="t-donnee">{cible.host}</span>
       </p>

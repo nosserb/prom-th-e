@@ -67,7 +67,7 @@ function Sections({ courante }: { courante: string | null }) {
     const touche = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape') return
       setOuvert(false)
-      bouton.current?.focus()
+      bouton.current?.focus({ preventScroll: true })
     }
     const appui = (e: PointerEvent): void => {
       if (!zone.current?.contains(e.target as Node)) setOuvert(false)

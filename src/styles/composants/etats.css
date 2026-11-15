@@ -59,6 +59,10 @@
   block-size: calc(var(--cellule) * 8);
   animation: pas calc(var(--pas-feu) * 4) steps(4) infinite;
 }
+/* Dans un bouton, à la place de l'icône : centré sur la ligne comme elle (bouton.css, .bouton > svg). */
+.bouton > .occupe {
+  align-self: center;
+}
 .occupe::before {
   content: '';
   position: absolute;

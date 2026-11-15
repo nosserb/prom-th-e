@@ -189,7 +189,7 @@ export function useCalque({ racine, panneau, actif, onEchap, focus }: OptionsCal
       const i = pile.lastIndexOf(el)
       if (i >= 0) pile.splice(i, 1)
       appliquer()
-      if (precedent?.isConnected) precedent.focus()
+      if (precedent?.isConnected) precedent.focus({ preventScroll: true })
     }
   }, [actif, racine, panneau])
 }
@@ -356,7 +356,7 @@ function ModalOuverte({ title, subtitle, onClose, children, footer, placement, s
       data-etat={etat}
       inert={!actif}
       onAnimationEnd={onAnimationEnd}
-      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      onMouseDown={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); onClose() }}
     >
       <PanneauCalque ref={panneau} modal compte={compte} {...{ title, subtitle, onClose, footer, size, lintel, describedBy, question, alerte }}>
         {children}
@@ -416,8 +416,12 @@ export function PanneauCalque({ ref, title, subtitle, onClose, children, footer,
 interface ConfirmDialogBase {
   /** La question (« Exécuter cette commande ? »). Pas de sous-titre : rien ne s'intercale avant la commande (B-decisions 13). */
   title: string
-  /** `attention` : exécution, bouton feu. `danger` : suppression, déblocage, bouton rouge. */
-  tone?: 'attention' | 'danger'
+  /**
+   * Le bouton qui confirme (CD, D-arbitrage-visuel T-4). `attention` : une exécution, bouton feu. `danger` : un effacement qui
+   * ne revient pas, bouton rouge. `contour` : un geste qui se défait depuis la console (retirer, désactiver, débloquer), bouton
+   * contour, ni rouge ni feu. Le focus d'ouverture ne dépend pas du ton.
+   */
+  tone?: 'attention' | 'danger' | 'contour'
   confirmLabel: string
   cancelLabel?: string
   confirmDisabled?: boolean
@@ -491,7 +495,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
     [initialFocus],
   )
   const occupe = props.busy === true
-  const variante = tone === 'danger' ? 'danger' : 'feu'
+  const variante = tone === 'attention' ? 'feu' : tone
   const bouton =
     props.busy === undefined ? (
       <Button ref={confirmer} variant={variante} icon={props.confirmIcon} disabled={confirmDisabled} {...armement}>
@@ -562,7 +566,7 @@ export function Volet({ side, title, open, onClose, children, hideTitle = false,
   useCalque({ racine, panneau, actif: open, onEchap: onClose, focus: () => initialFocus?.current })
   return createPortal(
     <div ref={racine} className="volet-calque" data-ouvert={open ? '' : undefined} data-instant={!open && instant ? '' : undefined} inert={!open} aria-hidden={open ? undefined : true}>
-      <div className="volet-voile" onMouseDown={onClose} />
+      <div className="volet-voile" onMouseDown={(e) => { e.preventDefault(); onClose() }} />
       <div ref={panneau} className="volet" data-cote={side} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <div className="volet-tete" data-cache={hideTitle ? '' : undefined}>
           <h2 id={titleId} className={hideTitle ? 't-titre-3 sr' : 't-titre-3'}>
@@ -780,7 +784,7 @@ export function Toasts() {
       const i = croix.findIndex((b) => b.closest('[data-notification]')?.getAttribute('data-notification') === String(id))
       const suivante = i < 0 ? undefined : (croix[i + 1] ?? croix[i - 1])
       const retour = suivante ?? (avant.current?.isConnected ? avant.current : null)
-      retour?.focus()
+      retour?.focus({ preventScroll: true })
     }
     dismiss(id)
   }

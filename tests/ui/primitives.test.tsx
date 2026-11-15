@@ -471,9 +471,26 @@ describe('ConfirmDialog', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
+  it('le ton choisit le bouton qui confirme (CD, T-4) : feu pour une exécution, rouge pour un effacement, contour pour un geste qui se défait', () => {
+    for (const [tone, variante] of [
+      ['attention', 'feu'],
+      ['danger', 'danger'],
+      ['contour', 'contour'],
+    ] as const) {
+      const vue = render(
+        <ConfirmDialog title="Retirer cette cible ?" tone={tone} confirmLabel="Confirmer" onConfirm={rien} onCancel={rien}>
+          <p>192.168.1.10</p>
+        </ConfirmDialog>,
+      )
+      expect(screen.getByRole('button', { name: 'Confirmer' })).toHaveAttribute('data-variante', variante)
+      expect(screen.getByRole('button', { name: 'Annuler' })).toHaveAttribute('data-variante', 'contour')
+      vue.unmount()
+    }
+  })
+
   it('focus à l’ouverture (UX C1, ARB U7) : « Annuler » quel que soit le ton, « Exécuter » sur demande, la case quand il y en a une', () => {
-    // Par défaut, en attention comme en danger : « Annuler ». C'est le cas d'une lecture proposée par le modèle.
-    for (const tone of ['attention', 'danger'] as const) {
+    // Par défaut, quel que soit le ton : « Annuler ». C'est le cas d'une lecture proposée par le modèle.
+    for (const tone of ['attention', 'danger', 'contour'] as const) {
       const vue = render(
         <ConfirmDialog title="Exécuter cette commande ?" tone={tone} confirmLabel="Exécuter" onConfirm={rien} onCancel={rien}>
           <Ps as="commande" code="Get-Date" />
@@ -917,7 +934,7 @@ describe('signaux d’état', () => {
   it('un refus de la politique n’est pas un niveau, et la fin d’une commande a son mot', () => {
     expect(niveauDuRisque('denied')).toBeNull()
     expect(niveauDuRisque('sensitive')).toBe('sensitive')
-    expect(issueDeLaFin({ exitCode: 0, cancelled: false, timedOut: false })).toEqual({ kind: 'reussie', mot: 'code 0' })
+    expect(issueDeLaFin({ exitCode: 0, cancelled: false, timedOut: false })).toEqual({ kind: 'reussie', mot: 'Réussie, code 0' })
     expect(issueDeLaFin({ exitCode: 1, cancelled: false, timedOut: false })).toEqual({ kind: 'echec', mot: 'Échec, code 1' })
     expect(issueDeLaFin({ exitCode: null, cancelled: true, timedOut: false })).toEqual({ kind: 'neutre', mot: 'Annulée' })
     expect(issueDeLaFin({ exitCode: null, cancelled: false, timedOut: true })).toEqual({ kind: 'echec', mot: 'Délai dépassé' })

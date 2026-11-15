@@ -123,7 +123,7 @@ function PointsCD() {
           <Ps as="bloc" code={'# Pare-feu : les trois profils\nGet-NetFirewallProfile | Select-Object Name, Enabled'} />
         </li>
         <li>Coin cranté du feu gardé. Survol : le haut du dégradé à 70 % d’ambre vers le blanc cassé, le bas à l’ambre. Contour : bord en cendre claire. Danger : fond rouge à 12 %.</li>
-        <li>Issue : la marque porte la couleur, le mot reste en texte principal. Seule exception, « Refusée », le verdict de la politique : un bouclier à croix à la place du carré, le mot en rouge et en graisse 600, et dans un message le filet de tête en rouge. Un échec se dit « Échec, code 1 ».</li>
+        <li>Issue : la marque porte la couleur, le mot reste en texte principal. Seule exception, « Refusée », le verdict de la politique : un bouclier à croix à la place du carré, le mot en rouge et en graisse 600, et dans un message le filet de tête en rouge. Au terminal et au Cerveau, une commande finie se dit « Réussie, code 0 » ou « Échec, code 1 ».</li>
         <li>Ton refus d’une proposition du modèle : « Écartée par toi », neutre, jamais le rouge ni le bouclier.</li>
         <li>Jauge de méandre : or et trait 2. Bascule active : contour et pouce or, piste sans teinte.</li>
         <li>Onglets à 40 px au pointeur fin et 44 au doigt (jeton de rangée). Segments à la hauteur du contrôle, contour du groupe rentré.</li>

@@ -7,7 +7,7 @@
  * La page tient dans la fenêtre (à partir de 30 rem de haut) : en-tête d'une rangée, puis l'écran qui prend la hauteur restante,
  * la rangée de saisie et la légende des niveaux. Le panneau Exemples, Historique, Aide est une colonne de 320 px à partir de
  * 56 rem de conteneur, un volet sinon. Un seul DOM pour le panneau : il est dans la colonne ou dans le volet, jamais les deux.
- * L'écran est le journal de la page (`role="log"`) : c'est lui qui annonce, aucune autre région ne répète « code 0 » ou un refus.
+ * L'écran est le journal de la page (`role="log"`) : c'est lui qui annonce, aucune autre région ne répète « Réussie, code 0 » ou un refus.
  */
 import { CircleStop, CornerDownLeft, FolderOpen, ListChecks } from 'lucide-react'
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'

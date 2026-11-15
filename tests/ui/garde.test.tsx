@@ -106,8 +106,80 @@ function parse(css: string): Parsed {
 type Rule = (sheets: Sheet[]) => string[]
 const at = (sheet: Sheet, line: number, message: string): string => `${sheet.file}:${line} : ${message}`
 
-const NAMED_COLORS = 'white|black|red|green|blue|yellow|orange|purple|pink|gray|grey|silver|gold|brown|navy|teal|maroon|olive|lime|aqua|cyan|magenta|fuchsia|crimson|coral|salmon|tomato|orangered|darkorange|ivory|beige|khaki|indigo|violet|turquoise'
-const COLOR = new RegExp(`#[0-9a-f]{3,8}\\b|\\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\\(|\\b(?:${NAMED_COLORS})\\b`, 'i')
+/** Les 148 noms de couleur de CSS Color 4 (CD, G-2). Cherchés comme identifiants entiers : `steelblue` est trouvé, pas `blue` dans `steelblue`. */
+const NAMED_COLORS = [
+  'aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse',
+  'chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta',
+  'darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet',
+  'deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green',
+  'greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral',
+  'lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray',
+  'lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple',
+  'mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite',
+  'navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink',
+  'plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue',
+  'slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen',
+]
+  .join(' ')
+  .split(' ')
+// Un nom suivi d'une parenthèse est une fonction (tan()), pas une couleur.
+const COLOR = new RegExp(`#[0-9a-f]{3,8}\\b|\\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\\(|(?<![\\w-])(?:${NAMED_COLORS.join('|')})(?![\\w(-])`, 'i')
+/** Une valeur sans ses noms de propriétés personnalisées ni ses chaînes : ni `--p-or-500` ni `content: 'white'` ne sont des couleurs. */
+const sansNoms = (value: string): string => value.replace(/--[\w-]+/g, '').replace(/(["'])(?:(?!\1)[^\\]|\\.)*\1/g, '')
+/** Teinte (degrés) et saturation (0 à 1) HSL d'une couleur hexadécimale. */
+function teinte(hexa: string): { h: number; s: number } {
+  const x = hexa.length <= 5 ? [...hexa.slice(1, 4)].map((c) => c + c).join('') : hexa.slice(1, 7)
+  const [r = 0, g = 0, b = 0] = [0, 2, 4].map((i) => parseInt(x.slice(i, i + 2), 16) / 255)
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const d = max - min
+  if (d === 0) return { h: 0, s: 0 }
+  const s = d / (1 - Math.abs(max + min - 1))
+  const t = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4
+  return { h: (t * 60 + 360) % 360, s }
+}
+/** Les quatre couleurs de la TUI (CD, T-2) : les seules primitives bleues ou violettes, lues seulement dans son cadre. */
+const PRIMITIVES_TUI_FROIDES = ['--p-tui-bleu', '--p-tui-violet', '--p-tui-cyan', '--p-tui-rose']
+const TUI_FROIDES = /var\(\s*--tui-(?:memoire|plan|agent|direct)\s*\)/
+
+/** Découpe au premier niveau, hors parenthèses, crochets et chaînes : une liste à ses virgules, un sélecteur à ses combinateurs. */
+function premierNiveau(texte: string, coupe: (c: string) => boolean): string[] {
+  const parts: string[] = []
+  let profondeur = 0
+  let chaine = ''
+  let courant = ''
+  for (const c of texte) {
+    if (chaine) chaine = c === chaine ? '' : chaine
+    else if (c === '"' || c === "'") chaine = c
+    else if (c === '(' || c === '[') profondeur++
+    else if (c === ')' || c === ']') profondeur--
+    else if (profondeur === 0 && coupe(c)) {
+      parts.push(courant)
+      courant = ''
+      continue
+    }
+    courant += c
+  }
+  parts.push(courant)
+  return parts.map((p) => p.trim()).filter(Boolean)
+}
+/** Le sujet d'un sélecteur : son dernier composé. */
+const sujetDe = (selecteur: string): string => premierNiveau(selecteur, (c) => /[\s>+~]/.test(c)).at(-1) ?? ''
+/**
+ * Les classes qu'un sujet définit : sa première classe, sinon, s'il commence par :is() ou :where(), la classe du sujet de chacun
+ * de leurs arguments (CD, G-3 : `.bouton > :is(svg, .occupe)` définit `.occupe`). Les autres pseudo-classes fonctionnelles
+ * (`:not()`, `:has()`) et les classes qui suivent la première précisent un état : elles ne définissent rien.
+ */
+function classesDefinies(sujet: string): string[] {
+  const premiere = /^[\w*-]*\.(-?[_a-zA-Z][\w-]*)/.exec(sujet)
+  if (premiere?.[1]) return [premiere[1]]
+  const dans = /^[\w*-]*:(?:is|where)\(/.exec(sujet)
+  if (!dans) return []
+  let profondeur = 1
+  let fin = dans[0].length
+  for (; fin < sujet.length && profondeur > 0; fin++) profondeur += sujet[fin] === '(' ? 1 : sujet[fin] === ')' ? -1 : 0
+  return premierNiveau(sujet.slice(dans[0].length, fin - 1), (c) => c === ',').flatMap((argument) => classesDefinies(sujetDe(argument)))
+}
 const WIDTH_QUERY = /\b(?:min-|max-)?width\b/i
 /** Le cadre de la TUI : le seul sélecteur sous lequel ses jetons de sens existent (semantiques.css). */
 const CADRE_TUI = "[data-cadre='tui']"
@@ -119,7 +191,20 @@ const RULES: Record<string, Rule> = {
   'aucune couleur hors jetons/primitives.css': (sheets) =>
     sheets
       .filter((s) => s.file !== 'jetons/primitives.css')
-      .flatMap((s) => parse(s.css).declarations.filter((d) => COLOR.test(d.value.replace(/--[\w-]+/g, ''))).map((d) => at(s, d.line, `${d.prop}: ${d.value}`))),
+      .flatMap((s) => parse(s.css).declarations.filter((d) => COLOR.test(sansNoms(d.value))).map((d) => at(s, d.line, `${d.prop}: ${d.value}`))),
+
+  // Comme toute couleur vit dans primitives.css, ce test garde « rien de bleu ni de violet » (CD, G-2) : teinte de 170° à 330° et
+  // saturation HSL de 15 % ou plus. Seules exceptions, les quatre couleurs de la TUI (T-2). Les primitives sont écrites en hexadécimal.
+  'aucune primitive bleue ou violette, hors des quatre couleurs de la TUI': (sheets) =>
+    sheets
+      .filter((s) => s.file === 'jetons/primitives.css')
+      .flatMap((s) =>
+        parse(s.css)
+          .declarations.filter((d) => d.prop.startsWith('--') && !PRIMITIVES_TUI_FROIDES.includes(d.prop))
+          .flatMap((d) => [...d.value.matchAll(/#[0-9a-f]{3,8}\b/gi)].map((m) => ({ d, t: teinte(m[0]) })))
+          .filter(({ t }) => t.h >= 170 && t.h <= 330 && t.s >= 0.15)
+          .map(({ d, t }) => at(s, d.line, `${d.prop}: ${d.value} (teinte ${Math.round(t.h)}°, saturation ${Math.round(t.s * 100)} %)`)),
+      ),
 
   'aucun --p- hors de jetons/': (sheets) =>
     sheets
@@ -180,13 +265,13 @@ const RULES: Record<string, Rule> = {
         if (block.prelude.startsWith('@')) continue
         // Le coupe-circuit du mouvement réduit nomme l'indicateur qu'il garde vivant : il le précise, il ne le définit pas.
         if (s.file === 'socle/mouvement.css' && /^@media \(prefers-reduced-motion: reduce\)/.test(block.parent)) continue
-        // Sujet de chaque sélecteur : le dernier composé, sans le contenu des pseudo-classes fonctionnelles. Sa première classe est celle qu'il définit.
-        // Un composé qui commence par & (imbrication) précise son parent : ses classes sont des états, pas des définitions.
-        for (const selector of block.prelude.replace(/\((?:[^()]|\([^()]*\))*\)/g, '').split(',')) {
-          const subject = selector.trim().split(/\s*[\s>+~]\s*/).pop() ?? ''
+        // Sujet de chaque sélecteur : le dernier composé. Sa première classe est celle qu'il définit, ou celles des sujets de ses
+        // arguments s'il commence par :is() ou :where() (classesDefinies). Un composé qui commence par & (imbrication) précise son
+        // parent : ses classes sont des états, pas des définitions.
+        for (const selector of premierNiveau(block.prelude, (c) => c === ',')) {
+          const subject = sujetDe(selector)
           if (subject.startsWith('&')) continue
-          const name = /\.(-?[_a-zA-Z][\w-]*)/.exec(subject)?.[1]
-          if (name) owners.set(name, (owners.get(name) ?? new Set()).add(s.file))
+          for (const name of classesDefinies(subject)) owners.set(name, (owners.get(name) ?? new Set()).add(s.file))
         }
       }
     }
@@ -226,6 +311,19 @@ const RULES: Record<string, Rule> = {
         .map((d) => at(s, d.line, `${d.prop}: ${d.value}`)),
     ),
 
+  // Bornes de T-2 (CD) : les couleurs froides de la TUI ne sont lues que sous son cadre, et leurs jetons de sens que par sa feuille.
+  "--p-tui-* : lus seulement sous [data-cadre='tui']": (sheets) =>
+    sheets.flatMap((s) =>
+      parse(s.css)
+        .declarations.filter((d) => /var\(\s*--p-tui-/.test(d.value) && d.parent.replaceAll('"', "'") !== CADRE_TUI)
+        .map((d) => at(s, d.line, `${d.parent || ':racine'} { ${d.prop}: ${d.value} }`)),
+    ),
+
+  '--tui-memoire, --tui-plan, --tui-agent et --tui-direct : lus seulement dans presentation/tui.css': (sheets) =>
+    sheets
+      .filter((s) => s.file !== 'presentation/tui.css')
+      .flatMap((s) => parse(s.css).declarations.filter((d) => TUI_FROIDES.test(d.value)).map((d) => at(s, d.line, `${d.prop}: ${d.value}`))),
+
   "--tui-* : déclarés seulement sous [data-cadre='tui'], dans jetons/semantiques.css": (sheets) =>
     sheets.flatMap((s) =>
       parse(s.css)
@@ -246,8 +344,16 @@ const FAULTY: Record<keyof typeof RULES, { sheets: Sheet[]; expected: string[] }
       { file: 'jetons/primitives.css', css: ':root {\n  --p-or-500: #d99a21;\n}' },
       { file: 'jetons/semantiques.css', css: ':root {\n  --or: var(--p-or-500);\n  --voile: rgb(7 6 5 / 0.72);\n}' },
       { file: 'composants/bouton.css', css: '.bouton {\n  color: var(--texte);\n  border-color: White;\n  background: color-mix(in oklab, var(--feu) 20%, transparent);\n}\n/* #fff dans un commentaire */\n.bouton-feu { outline: 1px solid #FF6500 }' },
+      { file: 'composants/lien.css', css: '.a {\n  color: SteelBlue;\n  animation: orange-pulse 1s;\n  rotate: calc(tan(45deg) * 1rad);\n  content: "white";\n  background: var(--p-gold);\n}' },
     ],
-    expected: ['jetons/semantiques.css:3 : --voile: rgb(7 6 5 / 0.72)', 'composants/bouton.css:3 : border-color: White', 'composants/bouton.css:7 : outline: 1px solid #FF6500'],
+    expected: ['jetons/semantiques.css:3 : --voile: rgb(7 6 5 / 0.72)', 'composants/bouton.css:3 : border-color: White', 'composants/bouton.css:7 : outline: 1px solid #FF6500', 'composants/lien.css:2 : color: SteelBlue'],
+  },
+  'aucune primitive bleue ou violette, hors des quatre couleurs de la TUI': {
+    sheets: [
+      { file: 'jetons/primitives.css', css: ':root {\n  --p-or-500: #d99a21;\n  --p-tui-bleu: #5fafff;\n  --p-ardoise: #5a6b8c;\n  --p-gris: #8a8d91;\n  --p-violet: #a0f;\n}' },
+      { file: 'jetons/semantiques.css', css: ':root {\n  --lien: #3366ff;\n}' },
+    ],
+    expected: ['jetons/primitives.css:4 : --p-ardoise: #5a6b8c (teinte 220°, saturation 22 %)', 'jetons/primitives.css:6 : --p-violet: #a0f (teinte 280°, saturation 100 %)'],
   },
   'aucun --p- hors de jetons/': {
     sheets: [
@@ -295,13 +401,24 @@ const FAULTY: Record<keyof typeof RULES, { sheets: Sheet[]; expected: string[] }
   },
   'une classe est définie dans un seul fichier': {
     sheets: [
-      { file: 'composants/bouton.css', css: '.bouton { color: var(--texte) }\n.bouton.actif, .bouton:is(.a, .b) { color: var(--or) }\n.lien { &.actif { color: var(--or) } }' },
-      { file: 'composants/onglets.css', css: '.onglet.actif { color: var(--or) }\n.calque .bouton { margin: 0 }\n.onglet { &.actif { color: var(--or) } }' },
-      { file: 'composants/etats.css', css: '.occupe { animation: pas 1s infinite }\n.etat-vide { gap: 0 }' },
+      {
+        file: 'composants/bouton.css',
+        css: ".bouton { color: var(--texte) }\n.bouton.actif, .bouton:is(.a, .b) { color: var(--or) }\n.lien { &.actif { color: var(--or) } }\n.bouton > :is(svg, .occupe) { align-self: center }\n.bouton[data-x='a b'] > .icone:not(.y, .z) { gap: 0 }",
+      },
+      { file: 'composants/onglets.css', css: '.onglet.actif { color: var(--or) }\n.calque .bouton { margin: 0 }\n.onglet { &.actif { color: var(--or) } }\n:where(.barre .icone, .onglet) { gap: 0 }' },
+      { file: 'composants/etats.css', css: '.occupe { animation: pas 1s infinite }\n.etat-vide { gap: 0 }\n.y, .z { gap: 0 }' },
       { file: 'socle/mouvement.css', css: '@media (prefers-reduced-motion: reduce) {\n  .occupe { animation: clignote 1s infinite !important }\n}\n.etat-vide { gap: 0 }' },
       { file: 'presentation/tete.css', css: '.tete > .bouton:hover { color: var(--feu) }\n.tete .marque { gap: var(--esp-2) }\n.tete :is(.marque, .lien) { gap: 0 }' },
     ],
-    expected: ['.bouton : composants/bouton.css, composants/onglets.css, presentation/tete.css', '.etat-vide : composants/etats.css, socle/mouvement.css'],
+    // Les sujets de :is() et de :where() comptent (G-3) : .occupe dans bouton.css, .icone dans onglets.css, .lien dans tete.css.
+    // Ni les arguments de :not(), ni une classe qui en suit une autre, ni un attribut à espace ne définissent rien.
+    expected: [
+      '.bouton : composants/bouton.css, composants/onglets.css, presentation/tete.css',
+      '.lien : composants/bouton.css, presentation/tete.css',
+      '.occupe : composants/bouton.css, composants/etats.css',
+      '.icone : composants/bouton.css, composants/onglets.css',
+      '.etat-vide : composants/etats.css, socle/mouvement.css',
+    ],
   },
   'font-variation-settings seulement dans utilitaires.css': {
     sheets: [
@@ -340,6 +457,21 @@ const FAULTY: Record<keyof typeof RULES, { sheets: Sheet[]; expected: string[] }
       { file: 'presentation/tui.css', css: '.tui-plan {\n  color: var(--p-tui-cyan);\n}' },
     ],
     expected: ['jetons/echelles.css:2 : --p-tui-gris: #9c9183', 'presentation/tui.css:2 : color: var(--p-tui-cyan)'],
+  },
+  "--p-tui-* : lus seulement sous [data-cadre='tui']": {
+    sheets: [
+      { file: 'jetons/semantiques.css', css: ":root {\n  --accent-froid: var(--p-tui-bleu);\n}\n[data-cadre='tui'] {\n  --tui-memoire: var(--p-tui-bleu);\n}\n[data-cadre=\"tui\"] {\n  --tui-plan: var(--p-tui-cyan);\n}" },
+      { file: 'presentation/tui.css', css: '.tui-glyphe {\n  color: var( --p-tui-rose);\n}' },
+    ],
+    expected: ['jetons/semantiques.css:2 : :root { --accent-froid: var(--p-tui-bleu) }', 'presentation/tui.css:2 : .tui-glyphe { color: var( --p-tui-rose) }'],
+  },
+  '--tui-memoire, --tui-plan, --tui-agent et --tui-direct : lus seulement dans presentation/tui.css': {
+    sheets: [
+      { file: 'presentation/tui.css', css: ".tui-glyphe[data-mode='memoire'] {\n  color: var(--tui-memoire);\n}" },
+      { file: 'presentation/tui-detail.css', css: '.detail-mode {\n  color: var(--tui-plan);\n  border-color: var(--tui-dim);\n}' },
+      { file: 'presentation/demo.css', css: '.demo-agent { color: var( --tui-agent ) }' },
+    ],
+    expected: ['presentation/tui-detail.css:2 : color: var(--tui-plan)', 'presentation/demo.css:1 : color: var( --tui-agent )'],
   },
   "--tui-* : déclarés seulement sous [data-cadre='tui'], dans jetons/semantiques.css": {
     sheets: [
@@ -471,5 +603,129 @@ describe('titres : chaque h1 à h4 porte sa classe .t-*', () => {
       .map((file) => ({ file, text: fs.readFileSync(new URL(file, SRC), 'utf8') }))
     expect(sources.length).toBeGreaterThan(30)
     expect(titresSansStyle(sources)).toEqual([])
+  })
+})
+
+/**
+ * Le dessin du logo garde ses couleurs écrites (CD, D-arbitrage-visuel V-4 et V-5 : gelé, il ne suit pas la palette). Celles qui
+ * ont une primitive doivent la valoir : deux sources qui divergent se verraient ici, pas à l'œil.
+ */
+describe('logo : les couleurs du dessin qui ont une primitive la valent', () => {
+  const primitives = fs.readFileSync(new URL('jetons/primitives.css', ROOT), 'utf8')
+  const brand = fs.readFileSync(new URL('../components/brand.tsx', ROOT), 'utf8')
+  const primitive = (nom: string): string => {
+    const valeur = new RegExp(`${nom}:\\s*(#[0-9a-f]{6})\\s*;`, 'i').exec(primitives)?.[1]
+    if (!valeur) throw new Error(`${nom} introuvable dans primitives.css`)
+    return valeur.toLowerCase()
+  }
+  const hexas = (texte: string): string[] => [...texte.matchAll(/'(#[0-9a-f]{6})'/gi)].map((m) => (m[1] ?? '').toLowerCase())
+  const constante = (nom: string): string => new RegExp(`const ${nom} = ([^\\n]+)`).exec(brand)?.[1] ?? ''
+
+  it('BRONZE vaut --p-bronze', () => {
+    expect(hexas(constante('BRONZE'))).toEqual([primitive('--p-bronze')])
+  })
+
+  it('les deux braises les plus chaudes valent --marque-ambre et --marque-feu, et le repli vaut --marque-ambre', () => {
+    expect(hexas(constante('BRAISES_TEINTES')).slice(-2)).toEqual([primitive('--marque-ambre'), primitive('--marque-feu')])
+    const replis = [...brand.matchAll(/BRAISES_TEINTES\[[^\]]*\] \?\? '(#[0-9a-f]{6})'/gi)].map((m) => (m[1] ?? '').toLowerCase())
+    expect(replis.length).toBeGreaterThan(0)
+    for (const repli of replis) expect(repli).toBe(primitive('--marque-ambre'))
+  })
+})
+
+// ------------------------------------------------------------------ Couleurs écrites dans le code (G-1)
+
+/** Un fichier de code ou un SVG : chemin depuis la racine du projet, avec des `/`, et son texte. */
+interface Fichier {
+  file: string
+  text: string
+}
+
+/** Les commentaires d'un fichier de code, blanchis (lignes gardées). `//` après `:` (une adresse) ou dans une chaîne n'en est pas un. */
+const sansCommentaires = (texte: string): string =>
+  texte.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')).replace(/(^|[^:'"`\w])\/\/[^\n]*/g, (m, avant: string) => avant + ' '.repeat(m.length - avant.length))
+
+/** Une couleur écrite : `#` et 3, 4, 6 ou 8 chiffres hexadécimaux, ou une fonction de couleur avec des nombres. `#accueil` n'en est pas une. */
+const COULEUR_ECRITE = /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{4}|[0-9a-f]{3})(?![\w-])|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(\s*[-\d.]/gi
+
+/**
+ * Exceptions nommées (CD, G-1), chacune avec sa raison. Une exception vaut pour un fichier et, s'il y a lieu, pour les lignes qui
+ * portent son motif : une couleur ajoutée ailleurs dans le même fichier est relevée.
+ */
+const EXCEPTIONS_COULEUR: { file: string; ligne?: RegExp; raison: string }[] = [
+  { file: 'public/favicon.svg', raison: 'dessin du logo, gelé' },
+  {
+    file: 'src/components/brand.tsx',
+    ligne: /^const (?:NAME_GOLD|BRONZE|FLAME_COLORS|BRAISES_TEINTES)\b[^=]*= |BRAISES_TEINTES\[[^\]]*\] \?\? '#/,
+    raison: 'dessin du logo, gelé (BRONZE et les braises valent leurs primitives, test plus haut)',
+  },
+  { file: 'src/atelier/Primitives.tsx', ligne: /<span className="t-donnee">#8b8a5a<\/span>/, raison: 'le texte de l’atelier nomme la teinte du commentaire de code (T-1)' },
+]
+
+function couleursEcrites(fichiers: Fichier[]): string[] {
+  const fautes: string[] = []
+  for (const { file, text } of fichiers) {
+    const lignes = sansCommentaires(text).split('\n')
+    lignes.forEach((ligne, i) => {
+      if (EXCEPTIONS_COULEUR.some((e) => e.file === file && (!e.ligne || e.ligne.test(ligne.trim())))) return
+      for (const m of ligne.matchAll(COULEUR_ECRITE)) fautes.push(`${file}:${i + 1} : ${m[0]}`)
+    })
+  }
+  return fautes
+}
+
+describe('couleurs écrites dans le code et les SVG : aucune hors des exceptions nommées (G-1)', () => {
+  it('relève chaque couleur écrite d’un fichier fautif, et rien d’autre', () => {
+    const essai: Fichier[] = [
+      {
+        file: 'src/console/Essai.tsx',
+        text: [
+          "const a = '#ff6500'",
+          "const b = <a href=\"#accueil\" style={{ color: 'rgb(255 0 0)' }}>Accueil</a>",
+          '// #fff dans un commentaire, et une adresse : https://example.test/#abc',
+          "const c = { fond: 'var(--fond)', lien: '#console', vide: '#add-x' }",
+          '/* rgba(0, 0, 0, 0.5) */ const d = <rect fill="#ABC" />',
+        ].join('\n'),
+      },
+      { file: 'src/components/brand.tsx', text: "const BRONZE = '#9a6b1c'\nconst AUTRE = '#123456'\nteinte: BRAISES_TEINTES[0] ?? '#ff9900' })" },
+      { file: 'public/favicon.svg', text: '<svg><rect fill="#ffd700"/></svg>' },
+      { file: 'public/autre.svg', text: '<svg><rect fill="#ffd700"/></svg>' },
+    ]
+    expect(couleursEcrites(essai)).toEqual([
+      'src/console/Essai.tsx:1 : #ff6500',
+      'src/console/Essai.tsx:2 : rgb(2',
+      'src/console/Essai.tsx:5 : #ABC',
+      'src/components/brand.tsx:2 : #123456',
+      'public/autre.svg:1 : #ffd700',
+    ])
+  })
+
+  const RACINE = new URL('../../', here)
+  const lire = (dossier: string, garder: (f: string) => boolean): Fichier[] =>
+    fs
+      .readdirSync(new URL(dossier, RACINE), { recursive: true, encoding: 'utf8' })
+      .map((f) => `${dossier}${f.replaceAll('\\', '/')}`)
+      .filter(garder)
+      .map((file) => ({ file, text: fs.readFileSync(new URL(file, RACINE), 'utf8') }))
+  const code = lire('src/', (f) => /\.tsx?$/.test(f))
+  const svg = lire('public/', (f) => f.endsWith('.svg'))
+
+  it('src/**/*.{ts,tsx} et public/*.svg la respectent', () => {
+    expect(code.length).toBeGreaterThan(50)
+    expect(svg.map((s) => s.file)).toContain('public/favicon.svg')
+    expect(couleursEcrites([...code, ...svg])).toEqual([])
+  })
+
+  it('chaque exception nommée sert encore', () => {
+    for (const e of EXCEPTIONS_COULEUR) {
+      const f = [...code, ...svg].find((x) => x.file === e.file)
+      expect(f, `${e.file} : ${e.raison}`).toBeDefined()
+      const lignes = sansCommentaires(f?.text ?? '').split('\n').filter((l) => !e.ligne || e.ligne.test(l.trim()))
+      expect(lignes.some((l) => l.match(COULEUR_ECRITE)), `${e.file} : ${e.raison}`).toBe(true)
+    }
+  })
+
+  it('les quatre couleurs froides de la TUI ne sont lues par aucun composant (T-2)', () => {
+    expect(code.filter((f) => /--(?:p-)?tui-(?:memoire|plan|agent|direct|bleu|violet|cyan|rose)\b/.test(sansCommentaires(f.text))).map((f) => f.file)).toEqual([])
   })
 })

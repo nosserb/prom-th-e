@@ -619,7 +619,7 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
         {aDesactiver ? (
           <ConfirmDialog
             title={DESACTIVER[aDesactiver].titre}
-            tone="danger"
+            tone="contour"
             confirmLabel="Désactiver"
             onCancel={() => setADesactiver(null)}
             onConfirm={() => {
@@ -635,7 +635,7 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
         {aRetirer ? (
           <ConfirmDialog
             title="Retirer ce dossier autorisé ?"
-            tone="danger"
+            tone="contour"
             confirmLabel="Retirer"
             confirmIcon={<Trash2 aria-hidden="true" />}
             onCancel={() => setARetirer(null)}
@@ -653,7 +653,7 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
         {aDebloquer ? (
           <ConfirmDialog
             title={`Débloquer ${aDebloquer.name} ?`}
-            tone="danger"
+            tone="contour"
             confirmLabel="Débloquer"
             confirmIcon={<LockOpen aria-hidden="true" />}
             confirmDisabled={tape.trim().toLowerCase() !== aDebloquer.name.toLowerCase()}

@@ -63,7 +63,6 @@
   /* Une case peinte dans une cellule : le nombre dans sa teinte, sur son fond. */
   .atelier-case {
     display: block;
-    min-inline-size: 6rem;
     padding: var(--esp-1) var(--esp-2);
   }
   .atelier-verdict {

@@ -270,7 +270,7 @@ function Proposition({ proposal, live, enTete, occupe, frais, onRelire, onEcarte
   const ecoule = useSecondes(status === 'running' ? debut : null)
   const sortie = result?.output ?? live ?? ''
   const niveau = niveauDuRisque(verdict.level)
-  // Une commande qui a tourné : l'issue de sa fin (« code 0 », « Échec, code 1 », « Annulée »), sinon celle de la proposition.
+  // Une commande qui a tourné : l'issue de sa fin (« Réussie, code 0 », « Échec, code 1 », « Annulée »), sinon celle de la proposition.
   const issue = (status === 'done' || status === 'failed') && result ? issueDeLaFin(result) : issueDeLaProposition(proposal)
   return (
     <section className="cerveau-prop" data-etat={status} aria-labelledby={titre} aria-busy={status === 'running' ? true : undefined}>

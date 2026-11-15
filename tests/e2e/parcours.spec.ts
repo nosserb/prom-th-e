@@ -54,7 +54,7 @@ test('terminal : une commande de lecture s’exécute après confirmation', asyn
   await expect(dialog).toContainText('Elle lit sans rien modifier.')
   await confirm(dialog, 'Exécuter')
   await expect(page.getByLabel('Sortie de la commande')).toContainText(String(new Date().getFullYear()))
-  await expect(page.getByText('code 0')).toBeVisible()
+  await expect(page.getByText('Réussie, code 0')).toBeVisible()
   expect(problems).toEqual([])
 })
 
@@ -172,7 +172,7 @@ test('réglages : sans confirmation des lectures, une lecture part directement',
   expect(ecritures).toHaveLength(1)
   await page.goto('/#console-terminal')
   await runInTerminal(page, 'whoami')
-  await expect(page.getByText('code 0')).toBeVisible()
+  await expect(page.getByText('Réussie, code 0')).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
   // Rétablir une protection reste immédiat (UX 4.8) : aucune confirmation.

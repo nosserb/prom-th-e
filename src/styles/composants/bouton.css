@@ -60,7 +60,7 @@
   block-size: var(--ico-s);
   stroke-width: var(--ico-trait);
 }
-.bouton > :is(svg, .occupe) {
+.bouton > svg {
   align-self: center;
 }
 .bouton svg > * {

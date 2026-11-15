@@ -100,7 +100,7 @@ describe('terminal', () => {
     await user.click(await armed(within(dialog).getByRole('button', { name: 'Exécuter' })))
 
     expect(await screen.findByText('jeudi 12 novembre 2026')).toBeInTheDocument()
-    expect(screen.getByText('code 0')).toBeInTheDocument()
+    expect(screen.getByText('Réussie, code 0')).toBeInTheDocument()
     expect(api.calls.find((c) => c.path === '/api/engine/run')?.body).toEqual({ ticket: 'a'.repeat(32), confirm: true, acknowledge: false, confirmation: 'human' })
   })
 
