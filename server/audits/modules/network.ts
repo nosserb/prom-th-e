@@ -6,7 +6,7 @@ import { badRequest } from '../../errors.ts'
 import { httpRequest, pool, tcpProbe, tlsProbe, type PortState, type TlsInfo, type TlsVersion } from '../net.ts'
 import { parseHost, plural, type AuditModule, type AuditOutput, type NewFinding } from '../types.ts'
 
-const targetField = { key: 'target', label: 'Cible', help: 'Nom d’hôte ou adresse IP, dans ton périmètre autorisé.', placeholder: 'exemple.fr', required: true }
+const targetField = { key: 'target', label: 'Cible', help: 'Nom d’hôte ou IP de ton périmètre autorisé.', placeholder: 'exemple.fr', required: true }
 
 // ------------------------------------------------------------------ Surface d'attaque
 
@@ -188,7 +188,7 @@ export const portsModule: AuditModule = {
     fields: [
       targetField,
       { key: 'ports', label: 'Ports à tester', help: `Vide : les ${DEFAULT_PORTS.length} ports courants.`, placeholder: '22, 443, 8000-8010', required: false },
-      { key: 'expected', label: 'Ports attendus ouverts', help: 'Si tu remplis la liste, tout autre port ouvert sera signalé.', placeholder: '80, 443', required: false },
+      { key: 'expected', label: 'Ports attendus ouverts', help: 'Rempli : tout autre port ouvert est signalé.', placeholder: '80, 443', required: false },
     ],
   },
   resolve: (input) => {
