@@ -325,7 +325,7 @@ function Panneau({ onglet, onOnglet, onChoisir, past, journalCharge, autorisees,
       <p className="phrase-note terminal-politique">
         Refus par défaut
         {autorisees !== null && verrouillees !== null ? ` : ${num(autorisees)} commandes autorisées, ${num(verrouillees)} destructrices verrouillées` : ''}.{' '}
-        <a className="terminal-lien" href={href({ page: 'settings' })}>
+        <a className="terminal-lien" href={href({ page: 'settings', partie: 'liste-blanche' })}>
           Voir la liste blanche
         </a>
       </p>

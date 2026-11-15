@@ -10,9 +10,11 @@
  * Mono de 12 px (--t-code-tui), dans le cadre seulement. Coins à --r-flottant (cadre) et --r-controle (boîtes).
  * Mouvement : aucun. Ni transition, ni fondu, ni curseur qui clignote dans un cadre : un état de TUI remplace le précédent.
  * Seule exception, la retombée d'un refus qui vient d'arriver (data-frais, retombe, catalogue 16), absente sous reduce.
+ * Une sortie en colonnes plus large que son cadre défile de côté (C-arbitrage-P8-2 §1) : un masque fixe à droite, sans
+ * transition, dit qu'il reste à voir. C'est celui du détail de ε (modele.css), ôté en bout de défilement et au focus.
  * Attributs lus : data-ton (accent, dim, ok, danger, alerte), data-mode (lib/modesTui.ts), data-etat sur un appel (attente,
  * execution, ok, refus), data-frais, data-diff (+, -), data-variante sur une invite (danger), data-choisi et data-appui sur
- * une option.
+ * une option, data-deborde et data-fin sur une sortie.
  * Préfixe tui- : les noms de l'héritage (landing.css : .tui, .tui-saisie, .tui-invite…) ne sont pas repris.
  */
 @layer pages {
@@ -171,6 +173,14 @@
   .tui-bloc[data-pli] {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+  /* Posé par SortieEnColonnes seulement si la sortie déborde : rien ne change pour une sortie qui tient (1440). Un glissement au
+     doigt en bout de sortie ne fait pas revenir la page en arrière. */
+  .tui-bloc[data-deborde] {
+    overscroll-behavior-x: contain;
+  }
+  .tui-bloc[data-deborde]:not([data-fin], :focus-visible) {
+    mask-image: linear-gradient(to right, var(--fond) calc(100% - 2rem), transparent);
   }
   @media (prefers-reduced-motion: no-preference) {
     .tui-appel[data-frais] {

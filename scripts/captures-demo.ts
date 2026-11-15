@@ -72,10 +72,10 @@ try {
   // β : l'invite de la commande en lecture et ses trois réponses, puis celle de la commande qui écrit, puis le refus.
   await validation.getByRole('listbox', { name: 'Veux-tu exécuter cette commande ?' }).getByRole('option', { name: /ne plus demander/ }).waitFor()
   await validation.screenshot({ path: path.join(out, `validation-lecture-${width}.png`) })
-  await validation.getByRole('button', { name: /Commande qui écrit/ }).click()
+  await validation.getByRole('button', { name: 'Écrit', exact: true }).click()
   await validation.getByRole('listbox', { name: 'Veux-tu exécuter cette commande ?' }).getByText('▲ sensible').waitFor()
   await validation.screenshot({ path: path.join(out, `validation-ecrit-${width}.png`) })
-  await validation.getByRole('button', { name: /Commande qui supprime/ }).click()
+  await validation.getByRole('button', { name: 'Supprime', exact: true }).click()
   await validation.getByText('✕ Refusée par la politique').waitFor()
   await validation.screenshot({ path: path.join(out, `validation-refus-${width}.png`) })
   const fonctionnement = page.locator('#fonctionnement')

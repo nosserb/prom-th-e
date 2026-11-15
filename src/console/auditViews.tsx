@@ -5,7 +5,7 @@
  * et 4.6, DEC 6 (suppression confirmée), RESP 5.4 (historiques et vérifications en relevé, un seul DOM), RESP 5.5.
  */
 import { Download, Eye, Plus, Trash2 } from 'lucide-react'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { AuditCheck, AuditRun, AuditSummary, Finding, ScopeTarget } from '@shared/types.ts'
 import { SeverityBar } from '@/components/charts.tsx'
 import { Button, IconButton } from '@/components/Button.tsx'
@@ -17,9 +17,10 @@ import { Band } from '@/components/Register.tsx'
 import { Issue, MarqueIssue, SeverityGauge } from '@/components/Status.tsx'
 import { Table, type Colonne } from '@/components/Table.tsx'
 import { ago, dateTime, duration, fr } from '@/lib/format.ts'
+import { useFenetreBasse } from '@/lib/seuils.ts'
 import { api, apiText, errorMessage, saveText } from '@/services/api.ts'
 import { useLoad, useToast } from '@/services/stores.tsx'
-import { actionable, CIBLE_LOCALE, cibleEnPhrase, countBySeverity, issueDuPassage, parGravite, resteACorriger, VERIFICATION } from './auditUtils.ts'
+import { actionable, CIBLE_LOCALE, cibleEnPhrase, countBySeverity, issueDuPassage, parGravite, resteACorriger, VERIFICATION, type ApresSuppression } from './auditUtils.ts'
 import '@/styles/console/audits.css'
 
 /** Ce qu'un passage a donné, en une ligne : l'issue, puis ce qu'il reste à corriger. */
@@ -236,8 +237,10 @@ export function Historique({
 /**
  * Suppression d'un passage, confirmée (DEC 6, UX I1). L'objet d'abord, puis ce qui disparaît et ce qui reste. Le serveur efface
  * le fichier du passage, le journal garde sa ligne (module, cible, résumé, nombre de constats) : `server/audits/registry.ts`.
+ * La suite dit ce que deviennent les rapports et le tableau de bord, qui lisent le même dernier passage réussi (`latest()`),
+ * et seulement quand ils changent (C-arbitrage-P5-P1 §4, textes de C-libelles-P8 §8). La page la calcule par `apresSuppression`.
  */
-export function SupprimerUnPassage({ run, titre, onClose, onSupprime }: { run: AuditSummary; titre: string; onClose(): void; onSupprime(id: string): void }) {
+export function SupprimerUnPassage({ run, titre, apres, onClose, onSupprime }: { run: AuditSummary; titre: string; apres: ApresSuppression; onClose(): void; onSupprime(id: string): void }) {
   const toast = useToast()
   const [busy, setBusy] = useState(false)
   const supprimer = async (): Promise<void> => {
@@ -257,7 +260,14 @@ export function SupprimerUnPassage({ run, titre, onClose, onSupprime }: { run: A
       <p className="audit-objet">
         {titre} sur <Cible target={run.target} enPhrase />, {dateTime(run.startedAt)}.
       </p>
-      <p>Ses constats et ses vérifications sont effacés du disque. Le journal garde la ligne de ce passage, avec son résumé.</p>
+      <p>
+        Ses constats et ses vérifications sont effacés du disque. Le journal garde la ligne de ce passage, avec son résumé.
+        {apres.cas === 'relais'
+          ? ` Les rapports et le tableau de bord reprendront les constats du passage du ${dateTime(apres.passage.startedAt)}.`
+          : apres.cas === 'plus-rien'
+            ? ' Les rapports et le tableau de bord n’auront plus aucun constat de ce module pour cette cible. Rien n’est corrigé pour autant.'
+            : null}
+      </p>
     </ConfirmDialog>
   )
 }
@@ -360,9 +370,25 @@ function RetirerUneCible({ cible, onClose, onRetiree }: { cible: ScopeTarget; on
 /**
  * Déclarer une cible (UX C2 : le champ prend le focus, la croix en dernier). L'avertissement de la loi et l'attestation restent
  * au-dessus du bouton, « Ajouter au périmètre » reste éteint tant que la case est vide. Dialogue à champ : ancré en haut en étroit.
+ *
+ * Garantie de la loi (C-arbitrage-P5-P1 §2) : on ne voit pas la case « J'atteste » sans la loi entière au-dessus d'elle.
+ * 1. La loi est juste avant la case, sans rien entre elles, dans le même conteneur qui défile (`audits-declaration-loi`).
+ * 2. La loi, la case et tout ce qui suit tiennent dans la hauteur visible de ce conteneur. Dans la fenêtre basse, le pied en
+ *    fait partie : ses deux boutons passent sur une rangée, à la taille s (`audits-declaration-pied`). Son remplissage
+ *    (`data-pied-serre`, lu par calque.css) et l'écart entre la loi et la case se resserrent (§2 bis).
+ * 3. La case porte `aria-describedby` vers la loi : le lecteur d'écran la lit quand le focus arrive sur la case.
  */
 function DeclarerUneCible({ onClose, onAjoutee }: { onClose(): void; onAjoutee(): void }) {
   const toast = useToast()
+  const loi = useId()
+  const basse = useFenetreBasse()
+  const ajouter = useRef<HTMLButtonElement>(null)
+  const annuler = useRef<HTMLButtonElement>(null)
+  const dernierFocus = useRef<'ajouter' | 'annuler' | null>(null)
+  // Passer la ligne des 30 rem (un téléphone qu'on tourne) recrée les deux boutons du pied : celui qui avait le focus le reprend.
+  useLayoutEffect(() => {
+    if (document.activeElement === document.body && dernierFocus.current) (dernierFocus.current === 'ajouter' ? ajouter : annuler).current?.focus()
+  }, [basse])
   const [host, setHost] = useState('')
   const [note, setNote] = useState('')
   const [sous, setSous] = useState(false)
@@ -383,18 +409,49 @@ function DeclarerUneCible({ onClose, onAjoutee }: { onClose(): void; onAjoutee()
       setBusy(false)
     }
   }
+  const taille = basse ? 's' : 'm'
+  const boutons = (
+    <>
+      <Button
+        ref={ajouter}
+        type="submit"
+        form="form-cible"
+        variant="feu"
+        size={taille}
+        icon={<Plus aria-hidden="true" />}
+        busy={busy}
+        disabled={!atteste || !host.trim()}
+        onFocus={() => {
+          dernierFocus.current = 'ajouter'
+        }}
+      >
+        Ajouter au périmètre
+      </Button>
+      <Button
+        ref={annuler}
+        size={taille}
+        onClick={onClose}
+        onFocus={() => {
+          dernierFocus.current = 'annuler'
+        }}
+      >
+        Annuler
+      </Button>
+    </>
+  )
   return (
     <Modal
       title="Déclarer une cible"
       subtitle="Un nom d’hôte ou une adresse IP que tu as le droit de tester."
       onClose={onClose}
       footer={
-        <>
-          <Button type="submit" form="form-cible" variant="feu" icon={<Plus aria-hidden="true" />} busy={busy} disabled={!atteste || !host.trim()}>
-            Ajouter au périmètre
-          </Button>
-          <Button onClick={onClose}>Annuler</Button>
-        </>
+        basse ? (
+          <div className="audits-declaration-pied" data-pied-serre="">
+            {boutons}
+          </div>
+        ) : (
+          boutons
+        )
       }
     >
       <form id="form-cible" className="audits-declaration" onSubmit={(e) => void submit(e)}>
@@ -405,18 +462,21 @@ function DeclarerUneCible({ onClose, onAjoutee }: { onClose(): void; onAjoutee()
           <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Mon site personnel, labo du cours, autorisation du 12/11…" maxLength={200} />
         </Field>
         <Checkbox label="Inclure aussi ses sous-domaines" checked={sous} onChange={setSous} />
-        <Message issue="a-toi" word="Attention" variant="securite">
-          Accéder à un système sans autorisation est un délit (article 323-1 du Code pénal). Cette déclaration est écrite au journal.
-        </Message>
-        <Checkbox
-          label={
-            <>
-              <span className="audits-atteste">J’atteste</span> que cette cible m’appartient, ou que j’ai une autorisation écrite de son propriétaire pour la tester.
-            </>
-          }
-          checked={atteste}
-          onChange={setAtteste}
-        />
+        <div className="audits-declaration-loi">
+          <Message id={loi} issue="a-toi" word="Attention" variant="securite">
+            Accéder à un système sans autorisation est un délit (article 323-1 du Code pénal). Cette déclaration est écrite au journal.
+          </Message>
+          <Checkbox
+            label={
+              <>
+                <span className="audits-atteste">J’atteste</span> que cette cible m’appartient, ou que j’ai une autorisation écrite de son propriétaire pour la tester.
+              </>
+            }
+            checked={atteste}
+            onChange={setAtteste}
+            aria-describedby={loi}
+          />
+        </div>
       </form>
     </Modal>
   )

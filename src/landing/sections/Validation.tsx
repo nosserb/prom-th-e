@@ -1,7 +1,9 @@
 /**
  * β, la validation de chaque commande dans la TUI (P8 ; MVP 2 β ; UX 4.9 : avant la démo ; RESP 6). La démonstration, puis les
- * neuf règles, quatre en étroit et le reste replié (tout reste dans le DOM). La règle que la démonstration joue est marquée
- * (aria-current), les huit autres restent lisibles. Aucune couleur : le niveau se lit dans la démo, en mots.
+ * neuf règles. En étroit, les trois que la démonstration joue, et le reste replié (tout reste dans le DOM). La règle jouée est
+ * marquée (aria-current), les huit autres restent lisibles. Aucune couleur : le niveau se lit dans la démo, en mots.
+ * Le chapeau dit les deux garde-fous. Ce que Prométhée propose de lui-même est en tête de la première règle, qui le dit
+ * (C-arbitrage-P4-P8 §1).
  */
 import '@/styles/presentation/validation.css'
 import { useState } from 'react'
@@ -13,7 +15,7 @@ import { section } from './Nav.tsx'
 
 /** Les neuf règles. `joue` : la commande de la démonstration qui la montre. */
 const REGLES: readonly { titre: string; texte: string; joue?: PermKind }[] = [
-  { titre: 'Commande en lecture', texte: 'Affichée avec une phrase d’explication et son verdict. « Ne plus demander » vaut pour son nom, jusqu’à la fin de la session.', joue: 'safe' },
+  { titre: 'Commande en lecture', texte: 'Prométhée n’en propose pas d’autre de lui-même. Affichée avec une phrase d’explication et son verdict. « Ne plus demander » vaut pour son nom, jusqu’à la fin de la session.', joue: 'safe' },
   { titre: 'Commande sensible', texte: 'Elle écrit, contacte le réseau ou vient de ta liste personnelle : redemandée à chaque fois, avec ce qu’elle écrit et qui elle contacte.', joue: 'write' },
   { titre: 'Commande qui modifie ou supprime', texte: 'Encadré rouge et avertissement. Une commande destructrice est refusée tant que tu ne l’as pas débloquée avec /permissions autoriser.', joue: 'refused' },
   { titre: 'Cible hors périmètre', texte: 'Un test de ports ou un scan n’est permis que sur cette machine et sur les cibles déclarées avec /perimetre, après attestation.' },
@@ -35,12 +37,12 @@ export function Validation() {
       word={s.mot}
       title="Tu valides chaque commande"
       lead={fr(
-        'Deux garde-fous se suivent. La politique d’abord : chaque commande est analysée sans être exécutée, et ce qui sort de la liste blanche ou du périmètre est refusé sans t’être proposé. Ta validation ensuite : Prométhée ne te demande pas de confirmation par écrit, il propose la commande exacte et c’est toi qui tranches. De sa propre initiative, il s’en tient aux commandes en lecture seule.',
+        'La politique refuse ce qui sort de la liste blanche ou du périmètre, sans te le proposer. Tu tranches ensuite sur la commande exacte.',
       )}
     >
       <div className="validation-grille">
         <PermissionDemo onKind={setJoue} />
-        <Repli shown={4} label="règles" className="validation-regles">
+        <Repli shown={3} label="règles" className="validation-regles">
           {REGLES.map((r) => (
             <li key={r.titre} className="validation-regle" aria-current={r.joue === joue ? 'true' : undefined}>
               <strong className="validation-regle-titre">{r.titre}</strong>

@@ -75,8 +75,10 @@
     block-size: var(--ico-s);
     stroke-width: var(--ico-trait);
   }
-  /* Coupé par le début : la boîte est de droite à gauche, le chemin garde son ordre dans son bdi. Le chemin entier reste lu. */
+  /* Coupé par le début : la boîte est de droite à gauche, le chemin garde son ordre dans son bdi. Le chemin entier reste lu.
+     Positionnée : son « Dossier courant » (.sr, en position absolue) reste dans la boîte qui le rogne (defilement.spec.ts). */
   .terminal-chemin {
+    position: relative;
     min-inline-size: 0;
     overflow: hidden;
     direction: rtl;

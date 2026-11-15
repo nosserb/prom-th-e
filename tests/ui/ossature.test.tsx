@@ -79,7 +79,7 @@ describe('ossature large', () => {
     const ligne = async (nom: string): Promise<HTMLElement> => (await screen.findByText(nom, { selector: 'dt' })).parentElement as HTMLElement
     await waitFor(async () => expect(within(await ligne('Ollama')).getByRole('definition')).toHaveTextContent('promethee:latest'))
     expect(within(await ligne('Moteur')).getByRole('definition')).toHaveTextContent('PowerShell 5.1')
-    expect(screen.getByText('Prométhée 2.0.0 · 127.0.0.1 uniquement')).toBeInTheDocument()
+    expect(screen.getByText('Prométhée 2.0.0')).toBeInTheDocument()
     expect(screen.queryByText('Activité', { selector: 'dt' })).not.toBeInTheDocument()
     let fin = (): void => undefined
     act(() => {
@@ -154,6 +154,63 @@ describe('ossature large', () => {
     expect(await ligne('Activité')).toHaveTextContent('en cours')
     expect(await ligne('Moteur')).toHaveTextContent('PowerShell 5.1')
     act(() => fin())
+  })
+
+  /** Le pied de l'état : la version, puis l'écoute du serveur. */
+  const piedDeLEtat = async (): Promise<HTMLElement> => (await screen.findByText('Prométhée 2.0.0')).parentElement as HTMLElement
+  const lignes = (pied: HTMLElement): string[] => [...pied.children].map((l) => l.textContent ?? '')
+
+  it('le pied dit l’écoute lue dans l’état : « Cette machine seulement » en boucle locale, [::1] compris, sans marque ni adresse (B-decisions §34)', async () => {
+    for (const listen of ['127.0.0.1:4317', '[::1]:4317']) {
+      large()
+      fakeApi({ 'GET /api/status': { ...STATUS, server: { ...STATUS.server, listen } } })
+      window.location.hash = '#console-journal'
+      const vue = render(<App />)
+      const pied = await piedDeLEtat()
+      await waitFor(() => expect(lignes(pied), listen).toEqual(['Prométhée 2.0.0', 'Cette machine seulement']))
+      expect(pied.querySelector('[data-issue]'), listen).toBeNull()
+      expect(pied.textContent, listen).not.toContain(listen.replace(/:\d+$/, ''))
+      vue.unmount()
+    }
+  })
+
+  it('exposée : le demi-carré « à toi », « Console ouverte au réseau » puis l’adresse, sans rouge ni lien (B-decisions §34)', async () => {
+    large()
+    fakeApi({ 'GET /api/status': { ...STATUS, server: { ...STATUS.server, listen: '0.0.0.0:4317' } } })
+    open('#console-journal')
+    const pied = await piedDeLEtat()
+    await waitFor(() => expect(lignes(pied)).toEqual(['Prométhée 2.0.0', 'Console ouverte au réseau', '0.0.0.0:4317']))
+    const marques = [...pied.querySelectorAll('[data-issue]')]
+    expect(marques.map((m) => m.getAttribute('data-issue'))).toEqual(['a-toi'])
+    // La marque ne se lit pas, les mots suffisent.
+    expect(marques[0]).toHaveAttribute('aria-hidden', 'true')
+    expect(within(pied).queryByRole('link')).toBeNull()
+    expect(pied.textContent).not.toContain('127.0.0.1')
+  })
+
+  it('les grilles du pied ont une colonne bornée : un squelette ne l’élargit pas au-delà de la barre (Visual, P2)', () => {
+    const fs = (globalThis as unknown as { process: { getBuiltinModule(id: 'node:fs'): { readFileSync(p: URL, e: 'utf8'): string } } }).process.getBuiltinModule('node:fs')
+    const ici = import.meta.url
+    const css = fs.readFileSync(new URL('../../src/styles/console/ossature.css', ici), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    for (const grille of ['ossature-pied', 'ossature-etat', 'ossature-systemes', 'ossature-instance'])
+      expect(css, grille).toMatch(new RegExp(`\\.${grille} \\{\\s*display: grid;\\s*grid-template-columns: minmax\\(0, 1fr\\);`))
+    // Le squelette se borne à sa ligne.
+    const etats = fs.readFileSync(new URL('../../src/styles/composants/etats.css', ici), 'utf8')
+    expect(etats).toMatch(/\.squelette \{[^}]*max-inline-size: 100%;/)
+  })
+
+  it('pas encore lu : la version seule, un squelette et aucun mot sur l’écoute (B-decisions §34)', async () => {
+    large()
+    // Un état qui n'arrive jamais : la réponse s'ouvre et son corps ne finit pas.
+    fakeApi({ 'GET /api/status': () => new Response(new ReadableStream(), { status: 200, headers: { 'Content-Type': 'application/json' } }) })
+    open('#console-journal')
+    const pied = await piedDeLEtat()
+    expect(lignes(pied)).toEqual(['Prométhée 2.0.0', ''])
+    expect(pied.querySelector('.squelette')).toHaveAttribute('aria-hidden', 'true')
+    // La longueur du mot attendu, « Cette machine seulement » (Visual) : 18 signes.
+    expect((pied.querySelector('.squelette') as HTMLElement).style.inlineSize).toBe('18ch')
+    expect(pied.querySelector('[data-issue]')).toBeNull()
+    for (const mot of ['Cette machine seulement', 'Console ouverte au réseau', '127.0.0.1']) expect(pied.textContent).not.toContain(mot)
   })
 
   it('Ollama injoignable et moteur indisponible se lisent sans la marque', async () => {

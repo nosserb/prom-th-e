@@ -3,11 +3,18 @@
  * de refus en --danger. Aucune autre issue ne porte ces signes. Le navigateur simulé n'applique pas les feuilles : on lit le DOM
  * (l'issue est posée sur la racine du message et sur l'issue) et les règles des deux feuilles qui les dessinent.
  */
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import type { JournalEntry, PolicyReason, Verdict } from '@shared/types.ts'
+import App from '@/App.tsx'
 import { Message } from '@/components/Message.tsx'
 import { Issue } from '@/components/Status.tsx'
+import { LIEN_QUI_LEVE, lieuQuiLeve, raisonDuRefus, Refus, VerdictDetails, type LieuQuiLeve } from '@/console/command.tsx'
+import { lieuDuRefusAuJournal } from '@/console/Journal.tsx'
+import { href } from '@/lib/router.ts'
 import { TON_DE_L_ISSUE, type IssueKind } from '@/lib/tons.ts'
+import { fakeApi, verdict } from './fakeApi.ts'
 
 interface Fs {
   readFileSync(path: URL, encoding: 'utf8'): string
@@ -195,5 +202,139 @@ describe('les deux messages de sécurité : filet rouge pour le refus, ambre pou
       .filter((f) => f !== 'composants/message.css')
       .flatMap((f) => regles(fs.readFileSync(new URL(f, STYLES), 'utf8')).filter((r) => vise(r.selecteur) && /(^|[;\s])(border|background|outline|box-shadow)[\w-]*\s*:/.test(r.corps)).map((r) => `${f} : ${r.selecteur}`))
     expect(fautes).toEqual([])
+  })
+})
+
+/** Une raison bloquante inventée. Rien n'est soumis : ni prévisualisation, ni exécution. */
+const bloque = (code: string, subject?: string): PolicyReason => ({ code, message: `Raison ${code}${subject ? ` (${subject})` : ''}.`, severity: 'block', ...(subject ? { subject } : {}) })
+const refus = (...reasons: PolicyReason[]): Verdict => verdict('denied', { reasons })
+
+describe('le lien sous un refus mène au lieu qui lève chacune de ses raisons, sinon il n’y en a pas (CD, arbitrage P4-P8 §3)', () => {
+  it('la règle, sur des verdicts inventés : un seul lieu pour toutes les raisons bloquantes, sinon aucun', () => {
+    const cas: [nom: string, verdict: Verdict, lieu: LieuQuiLeve | null][] = [
+      ['hors liste blanche, nommée', refus(bloque('not-allowlisted', 'winget')), 'liste-blanche'],
+      ['hors liste blanche, sans sujet (type de commande non pris en charge)', refus(bloque('not-allowlisted')), null],
+      ['destructrice', refus(bloque('destructive', 'Remove-Item')), 'liste-blanche'],
+      ['destructrice, même sans sujet', refus(bloque('destructive')), 'liste-blanche'],
+      ['deux raisons levées par la liste blanche', refus(bloque('not-allowlisted', 'winget'), bloque('destructive', 'Remove-Item')), 'liste-blanche'],
+      ['cible hors périmètre', refus(bloque('target-out-of-scope', '192.0.2.10')), 'perimetre'],
+      ['chemin réseau seul', refus(bloque('unc-path')), null],
+      ['interdite', refus(bloque('forbidden')), null],
+      ['mixte : destructrice et chemin réseau', refus(bloque('destructive', 'Remove-Item'), bloque('unc-path')), null],
+      ['mixte : hors liste blanche nommée et sans sujet', refus(bloque('not-allowlisted', 'winget'), bloque('not-allowlisted')), null],
+      ['mixte : cible hors périmètre et chemin réseau', refus(bloque('target-out-of-scope', '192.0.2.10'), bloque('unc-path')), null],
+      ['deux lieux : liste blanche et périmètre', refus(bloque('destructive', 'Remove-Item'), bloque('target-out-of-scope', '192.0.2.10')), null],
+      ['aucune raison bloquante', refus(), null],
+      [
+        'un avis et une note ne comptent pas',
+        refus(bloque('destructive', 'Remove-Item'), { code: 'unc-path', message: 'Avis.', severity: 'warn' }, { code: 'forbidden', message: 'Note.', severity: 'info' }),
+        'liste-blanche',
+      ],
+    ]
+    expect(cas.map(([nom, v]) => [nom, lieuQuiLeve(v)])).toEqual(cas.map(([nom, , lieu]) => [nom, lieu]))
+  })
+
+  it('le message du refus : la raison entière d’abord, le lien après, et rien quand aucun lieu ne lève le refus', () => {
+    const voir = (v: Verdict): { lien: HTMLElement | null; message: HTMLElement } => {
+      const vue = render(<Refus verdict={v} />)
+      const message = vue.container.querySelector('.message') as HTMLElement
+      return { lien: message.querySelector('a'), message }
+    }
+    const blanche = voir(refus(bloque('not-allowlisted', 'winget'), bloque('destructive', 'Remove-Item')))
+    expect(blanche.lien).toHaveTextContent('Voir la liste blanche')
+    expect(blanche.lien).toHaveAttribute('href', '#console-reglages-liste-blanche')
+    const raison = screen.getByText('Raison not-allowlisted (winget). Raison destructive (Remove-Item).')
+    expect(raison.compareDocumentPosition(blanche.lien as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    cleanup()
+
+    const perimetre = voir(refus(bloque('target-out-of-scope', '192.0.2.10')))
+    expect(perimetre.lien).toHaveTextContent('Voir le périmètre')
+    expect(perimetre.lien).toHaveAttribute('href', '#console-audits')
+    cleanup()
+
+    for (const v of [refus(bloque('not-allowlisted')), refus(bloque('destructive', 'Remove-Item'), bloque('unc-path')), refus(bloque('forbidden'))]) {
+      const { lien, message } = voir(v)
+      expect(lien).toBeNull()
+      expect(message.querySelector('.message-action')).toBeNull()
+      expect(message).toHaveTextContent(raisonDuRefus(v))
+      cleanup()
+    }
+  })
+
+  it('le détail d’une proposition du Cerveau passe par le même refus', () => {
+    const vue = render(<VerdictDetails verdict={refus(bloque('destructive', 'Remove-Item'), bloque('unc-path'))} />)
+    expect(vue.container.querySelector('.message[data-issue="refusee"]')).not.toBeNull()
+    expect(vue.container.querySelector('a')).toBeNull()
+    cleanup()
+    render(<VerdictDetails verdict={refus(bloque('target-out-of-scope', '192.0.2.10'))} />)
+    expect(screen.getByRole('link', { name: 'Voir le périmètre' })).toHaveAttribute('href', '#console-audits')
+  })
+
+  it('une seule source : les libellés des liens de refus ne sont écrits que dans command.tsx, et sous le terminal pour sa note de politique', () => {
+    // Le libellé écrit comme texte d'un élément ou comme chaîne, pas cité dans un commentaire.
+    const ou = (mot: string): string[] =>
+      tsx()
+        .filter((f) => !f.startsWith('atelier/'))
+        .filter((f) => new RegExp(`(['"\x60]|>\\s*)${mot}`).test(lire(f)))
+        .sort()
+    expect(ou('Voir la liste blanche')).toEqual(['console/Terminal.tsx', 'console/command.tsx'])
+    expect(ou('Voir le périmètre')).toEqual(['console/command.tsx'])
+    // La note sous le terminal n'est pas un refus : elle mène à la liste blanche, par sa propre adresse.
+    expect(lire('console/Terminal.tsx')).toMatch(/href=\{href\(\{ page: 'settings', partie: 'liste-blanche' \}\)\}>\s*Voir la liste blanche\s*<\/a>/)
+  })
+})
+
+/** Une entrée de journal inventée. */
+const entree = (over: Partial<JournalEntry> & Pick<JournalEntry, 'id' | 'kind' | 'title'>): JournalEntry => ({ at: '2026-11-14T10:00:00.000Z', outcome: 'refused', ...over })
+const commandeRefusee = (id: string, codes: unknown): JournalEntry =>
+  entree({ id, kind: 'refusal', title: `Commande ${id}`, detail: `Raison de ${id}.`, data: { command: `Commande ${id}`, cwd: 'C:\\Users\\essai', origin: 'terminal', codes } })
+
+describe('le journal applique la même règle à ce qu’il garde : les codes, sans leur sujet (CD, arbitrage P4-P8 §3)', () => {
+  const ENTREES: [entry: JournalEntry, lieu: LieuQuiLeve | null][] = [
+    [commandeRefusee('destructive', ['destructive']), 'liste-blanche'],
+    [commandeRefusee('deux-destructives', ['destructive', 'destructive']), 'liste-blanche'],
+    [commandeRefusee('hors-liste', ['not-allowlisted']), null],
+    [commandeRefusee('destructive-hors-liste', ['destructive', 'not-allowlisted']), null],
+    [commandeRefusee('destructive-unc', ['destructive', 'unc-path']), null],
+    [commandeRefusee('cible', ['target-out-of-scope']), 'perimetre'],
+    [commandeRefusee('sans-code', []), null],
+    [commandeRefusee('codes-illisibles', 'destructive'), null],
+    [entree({ id: 'audit', kind: 'refusal', title: 'Audit « Ports » refusé : 192.0.2.10 hors périmètre', data: { module: 'ports', host: '192.0.2.10' } }), 'perimetre'],
+    [entree({ id: 'audit-sans-hote', kind: 'refusal', title: 'Audit refusé', data: { module: 'ports' } }), null],
+    [entree({ id: 'hote-sans-module', kind: 'refusal', title: 'Refus sans module', data: { host: '192.0.2.10' } }), null],
+    // Ce qui n'est pas un refus ne mène nulle part, même avec ce qu'un refus porterait.
+    [entree({ id: 'audit-en-echec', kind: 'audit', outcome: 'error', title: 'Audit « TLS » en échec', data: { module: 'tls', host: '127.0.0.1' } }), null],
+    [entree({ id: 'proposition-codes', kind: 'ai', title: 'Proposition : Remove-Item y', data: { command: 'Remove-Item y', codes: ['destructive'] } }), null],
+    [entree({ id: 'garde', kind: 'security', title: 'Requête rejetée par la garde : hôte inconnu', detail: 'GET /api/status', data: { code: 'host', host: 'exemple.invalid', origin: null } }), null],
+    [entree({ id: 'ecartee', kind: 'ai', title: 'Proposition refusée par l’utilisateur : Remove-Item x', data: { conversation: 'c1', command: 'Remove-Item x' } }), null],
+  ]
+
+  it('sur des entrées inventées : destructive mène à la liste blanche, un audit hors périmètre au périmètre, rien d’autre', () => {
+    expect(ENTREES.map(([e]) => [e.id, lieuDuRefusAuJournal(e)])).toEqual(ENTREES.map(([e, lieu]) => [e.id, lieu]))
+  })
+
+  it('dans la page, le détail ouvert montre la raison puis ce lien, ou aucun lien', async () => {
+    fakeApi({ 'GET /api/journal': { entries: ENTREES.map(([e]) => e), total: ENTREES.length } })
+    window.location.hash = '#console-journal'
+    render(<App />)
+    const user = userEvent.setup()
+    for (const [e, lieu] of ENTREES) {
+      if (e.kind !== 'refusal') continue
+      await user.click(await screen.findByRole('button', { name: e.title }))
+      const detail = document.getElementById(screen.getByRole('button', { name: e.title }).getAttribute('aria-controls') ?? '') as HTMLElement
+      const message = detail.querySelector('.message[data-issue="refusee"]') as HTMLElement
+      expect(message, e.id).not.toBeNull()
+      const liens = within(message).queryAllByRole('link')
+      if (lieu === null) expect(liens, e.id).toEqual([])
+      else {
+        expect(
+          liens.map((l) => [l.textContent, l.getAttribute('href')]),
+          e.id,
+        ).toEqual([[LIEN_QUI_LEVE[lieu].mot, href(LIEN_QUI_LEVE[lieu].route)]])
+        const raison = within(message).getByText(e.detail ?? e.title)
+        expect(raison.compareDocumentPosition(liens[0] as Node) & Node.DOCUMENT_POSITION_FOLLOWING, e.id).toBeTruthy()
+      }
+      await user.click(screen.getByRole('button', { name: e.title }))
+    }
   })
 })

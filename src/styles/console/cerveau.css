@@ -255,8 +255,12 @@
     }
   }
 
-  /* Le fil. */
+  /* Le fil. Chaque tour de Prométhée porte son nom en .sr, en position absolue : sans ancêtre positionné, il prend la fenêtre
+     pour bloc conteneur, et un tour défilé hors du fil allongeait la page entière (le même défaut que les exemples du terminal,
+     code.css). Le fil est son bloc conteneur : le nom reste dans la boîte qui défile. Sans z-index, il ne passe pas sur ce qui
+     colle : la barre haute et les notifications ont le leur, la barre latérale a sa propre piste. */
   .cerveau-fil {
+    position: relative;
     display: grid;
     align-content: start;
     gap: var(--esp-5);

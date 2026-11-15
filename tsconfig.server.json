@@ -2,7 +2,8 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2023"],
-    "types": ["node"]
+    "types": ["node"],
+    "paths": { "@/*": ["./src/*"], "@shared/*": ["./shared/*"] }
   },
   "include": ["server", "shared", "scripts", "tests/server", "vite.config.ts", "vitest.config.ts"],
   "exclude": ["scripts/captures.ts", "scripts/captures-demo.ts"]

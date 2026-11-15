@@ -79,8 +79,29 @@
   .audits-atteste {
     font-weight: var(--graisse-forte);
   }
+  /* La loi et la case « J'atteste » : une seule pièce, rien entre elles (C-arbitrage-P5-P1 §2, condition 1). Dans la fenêtre
+     basse, l'écart se resserre pour que la loi, la case et le pied tiennent ensemble dans le panneau (§2 bis). */
+  .audits-declaration-loi {
+    display: grid;
+    gap: var(--esp-4);
+  }
+  @media (height < 30rem) {
+    .audits-declaration-loi {
+      gap: var(--esp-2);
+    }
+  }
   /* L'avertissement de la loi n'a pas de règle ici : il porte la variante `securite` de Message, filet de tête ambre
      (C-arbitrage-P5 §2). Aucun cadre ni fond au repos (T21). */
+  /* Pied de la fenêtre basse (C-arbitrage-P5-P1 §2) : la page ne pose ce conteneur que sous 30 rem de haut. Les deux boutons y
+     passent sur une rangée, à la taille s, pour que la loi, la case et tout ce qui la suit tiennent ensemble dans la hauteur
+     visible du panneau. L'action d'abord, « Annuler » ensuite, dans l'ordre du DOM. Le conteneur porte aussi `data-pied-serre`,
+     que lit calque.css pour ramener le remplissage du pied à --esp-2 en haut et en bas (§2 bis). */
+  .audits-declaration-pied {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--esp-3);
+  }
 
   /* Liste des modules : chaque ligne est un lien entier. */
   .audits-liste {

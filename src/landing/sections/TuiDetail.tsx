@@ -3,7 +3,8 @@
  * η, « Modes » : le premier caractère choisit le mode (ModeSwitcher), puis les raccourcis du clavier.
  * θ, « Commandes » : les cinq outils de la TUI, puis la palette de ses commandes (CommandPalette).
  * Aucune couleur de mode hors du cadre de la TUI : plus de liseré ni de clé colorée sur les outils. Les listes longues se
- * replient en étroit, tout reste dans le DOM.
+ * replient en étroit (CD, C-arbitrage-P8) : deux raccourcis et un outil montrés, « Tout afficher » juste dessous. Tout reste
+ * dans le DOM.
  */
 import '@/styles/presentation/tui-detail.css'
 import { Kbd } from '@/components/Code.tsx'
@@ -44,7 +45,7 @@ export function TuiDetail() {
           <ModeSwitcher />
           <div className="modes-raccourcis">
             <h3 className="t-titre-3 modes-raccourcis-titre">Raccourcis</h3>
-            <Repli shown={3} label="raccourcis" className="modes-raccourcis-liste">
+            <Repli shown={2} label="raccourcis" className="modes-raccourcis-liste">
               {RACCOURCIS.map(([touches, texte]) => (
                 <li key={texte} className="modes-raccourci">
                   <span className="modes-raccourci-ligne">
@@ -63,7 +64,7 @@ export function TuiDetail() {
       </Section>
 
       <Section id={commandes.id} letter={commandes.lettre} name={commandes.nom} word={commandes.mot} title="Toutes les commandes de la TUI" lead={fr('Dans le terminal, taper / affiche la liste. Ici aussi : filtre-la au clavier, par nom ou par alias anglais.')}>
-        <Repli shown={2} label="outils" className="commandes-outils">
+        <Repli shown={1} label="outils" className="commandes-outils">
           {OUTILS.map(([cles, titre, texte]) => (
             <li key={titre} className="commandes-outil">
               <h3 className="t-titre-3 commandes-outil-titre">{titre}</h3>

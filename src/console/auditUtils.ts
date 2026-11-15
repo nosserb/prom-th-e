@@ -1,5 +1,5 @@
 import { SEVERITIES, type AuditCheck, type AuditSummary, type Finding, type ModuleInputKind, type Severity } from '@shared/types.ts'
-import { plural } from '@/lib/format.ts'
+import { num, plural } from '@/lib/format.ts'
 import type { IssueKind } from '@/lib/tons.ts'
 
 export function countBySeverity(findings: readonly Finding[]): Record<Severity, number> {
@@ -37,10 +37,11 @@ export const resteACorriger = (n: number): string => (n === 0 ? 'Rien à corrige
 
 /**
  * La phrase d'en-tête des Audits (modules d'abord) et des Rapports (points d'abord), avec ses formes pour zéro (C-libelles-P5
- * §3) : « Aucun module lancé sur 8. », « 3 modules lancés sur 8, rien à corriger. », « Rien à corriger, 3 modules lancés sur 8. ».
+ * §3) : « Aucun des 8 modules d’audit n’a été lancé. », « 3 modules lancés sur 8, rien à corriger. », « Rien à corriger, 3 modules
+ * lancés sur 8. ». Pour zéro, la forme du tableau de bord : « lancé sur 8 », sans nombre devant, se lisait comme une cible.
  */
 export function bilan(lances: number, total: number, aCorriger: number, ordre: 'modules' | 'points'): string {
-  if (lances === 0) return `Aucun module lancé sur ${total}.`
+  if (lances === 0) return total === 1 ? 'Le module d’audit n’a pas été lancé.' : `Aucun des ${num(total)} modules d’audit n’a été lancé.`
   const modules = `${plural(lances, 'module lancé', 'modules lancés')} sur ${total}`
   const points = aCorriger === 0 ? 'rien à corriger' : plural(aCorriger, 'point à corriger', 'points à corriger')
   if (ordre === 'modules') return `${modules}, ${points}.`
@@ -72,6 +73,44 @@ export function champsManquants(champs: readonly { key: string; label: string }[
 
 /** L'issue d'un passage : le module est allé au bout, ou non. Ce qu'il a trouvé se dit à côté, en mots. */
 export const issueDuPassage = (run: Pick<AuditSummary, 'status'>): IssueKind => (run.status === 'error' ? 'echec' : 'reussie')
+
+type Passage = Pick<AuditSummary, 'id' | 'module' | 'target' | 'status' | 'startedAt'>
+
+/**
+ * Le passage dont les rapports et le tableau de bord lisent les constats, pour un couple module + cible. C'est la règle de
+ * `latest()` (server/audits/registry.ts:145), reprise à l'identique : seuls les passages `done` comptent, et un passage ne
+ * remplace le connu que s'il a commencé strictement après. À égalité, le premier rencontré reste. Le serveur parcourt ses
+ * passages dans l'ordre où il les tient, et l'historique arrive trié par `startedAt` d'un tri stable sur ce même ordre : le
+ * premier rencontré à égalité est donc le même des deux côtés.
+ */
+function dernierReussi<T extends Passage>(runs: readonly T[], module: string, target: string): T | null {
+  let connu: T | null = null
+  for (const run of runs) {
+    if (run.status !== 'done' || run.module !== module || run.target !== target) continue
+    if (!connu || connu.startedAt < run.startedAt) connu = run
+  }
+  return connu
+}
+
+/**
+ * Ce que deviennent les rapports et le tableau de bord quand on supprime ce passage (C-arbitrage-P5-P1 §4). `historique` :
+ * tous les passages connus de la page, le passage supprimé compris (`/api/audits/history`, non paginé).
+ * - `relais` : c'était le dernier passage réussi du couple, et un passage réussi plus ancien prend sa place.
+ * - `plus-rien` : c'était le dernier passage réussi du couple, et il n'y en a pas d'autre.
+ * - `inchange` : un passage en échec, ou un passage réussi plus récent existe. Aussi quand le passage manque à l'historique :
+ *   sans lui, on ne dit rien plutôt que de dire faux.
+ */
+export type ApresSuppression<T extends Passage = AuditSummary> = { cas: 'relais'; passage: T } | { cas: 'plus-rien' } | { cas: 'inchange' }
+
+export function apresSuppression<T extends Passage>(passage: Passage, historique: readonly T[]): ApresSuppression<T> {
+  if (dernierReussi(historique, passage.module, passage.target)?.id !== passage.id) return { cas: 'inchange' }
+  const relais = dernierReussi(
+    historique.filter((run) => run.id !== passage.id),
+    passage.module,
+    passage.target,
+  )
+  return relais ? { cas: 'relais', passage: relais } : { cas: 'plus-rien' }
+}
 
 /** Constats triés de la plus forte gravité à la plus faible. */
 export const parGravite = <T>(items: readonly T[], gravite: (item: T) => Severity): T[] => SEVERITIES.flatMap((s) => items.filter((x) => gravite(x) === s))

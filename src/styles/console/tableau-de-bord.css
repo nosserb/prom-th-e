@@ -80,6 +80,17 @@
   .tdb-faits[open] > summary {
     margin-block-end: var(--esp-2);
   }
+  /*
+   * Rubriques des quatre systèmes dans le détail ouvert, en casse de phrase (décision 16) : seules celles de la bande restent en
+   * capitales (critère 6, arbitrage du CD sur P2 et P9, §2). La rubrique titre une liste dont les libellés sont en --texte-2 et
+   * --t-interface : elle prend --texte et la graisse forte pour s'en distinguer.
+   */
+  .tdb-faits-rubrique {
+    margin: 0;
+    font: var(--t-interface);
+    font-weight: var(--graisse-forte);
+    color: var(--texte);
+  }
   .tdb-faits-note {
     margin-block-start: var(--esp-3);
   }
@@ -181,13 +192,14 @@
   }
 
   /* Activité : trois nombres en ligne avec leur libellé, puis la vitesse du modèle. */
+  /*
+   * Les trois comptes de l'activité restent en ligne, alignés en colonne. La colonne des libellés prend la largeur du plus
+   * long, « Refusées par la politique » (175 px environ), au lieu du fit-content(40 %) de faits.css, qui le coupait en deux
+   * (arbitrage du CD sur P2, §6). À 320, il reste environ 65 px pour le nombre.
+   */
   .tdb-chiffres {
+    grid-template-columns: max-content minmax(0, 1fr);
     align-items: baseline;
-  }
-  .tdb-vitesse {
-    display: grid;
-    justify-items: start;
-    gap: var(--esp-2);
   }
   /* En casse de phrase, dans la forme des libellés des trois nombres au-dessus (décision 16, arbitrage du CD sur P2). */
   .tdb-vitesse-titre {
@@ -195,6 +207,12 @@
     font: var(--t-interface);
     color: var(--texte-2);
   }
+  .tdb-vitesse {
+    display: grid;
+    justify-items: start;
+    gap: var(--esp-2);
+  }
+
   .tdb-vitesse-valeur {
     display: flex;
     flex-wrap: wrap;

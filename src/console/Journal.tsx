@@ -21,12 +21,12 @@ import { Issue, Level } from '@/components/Status.tsx'
 import { Segmented } from '@/components/Tabs.tsx'
 import { PageHead } from '@/components/Text.tsx'
 import { duration, fr, num, plural } from '@/lib/format.ts'
-import { href } from '@/lib/router.ts'
 import { pxParRem, SEUIL_HAUTEUR_REM } from '@/lib/seuils.ts'
 import { issueDuJournal } from '@/lib/tons.ts'
 import { api, apiText, errorMessage, saveText } from '@/services/api.ts'
 import { useConnection, useToast } from '@/services/stores.tsx'
 import { ActionDeBarre, useActionDeBarre } from './actionDeBarre.tsx'
+import { lienQuiLeve, lieuCommun, lieuDeLaRaison, type LieuQuiLeve } from './command.tsx'
 import '@/styles/console/journal.css'
 
 type Type = JournalKind | 'all'
@@ -89,9 +89,12 @@ function parJour(entrees: readonly JournalEntry[]): { cle: string; entrees: Jour
 }
 
 /**
- * Barre collante dans le budget du Responsive (RESP 5.3, mesure 10) : rien ne colle sous 30 rem de haut, et la barre haute de
- * l'ossature (sa marge de défilement, posée par ossature.css) plus celle-ci font 20 % de la hauteur de la fenêtre au plus.
- * Rend aussi la hauteur de la barre : les lignes s'en servent comme marge de défilement, pour qu'un arrêt du clavier n'y passe pas dessous.
+ * Barre collante dans le budget du Responsive (RESP 5.3, mesure 10) : rien ne colle sous 30 rem de haut, et ce qui est déjà
+ * au-dessus (la marge de défilement de la racine : la barre haute de l'ossature, la pile des notifications et sa marge) plus
+ * celle-ci font 20 % de la hauteur de la fenêtre au plus. Relue quand la pile arrive, change de taille ou part : Toasts pose
+ * alors data-notifications-haut et --notifications-bas sur la racine (Overlay.tsx).
+ * Rend aussi la hauteur de la barre : les lignes s'en servent comme marge de défilement, pour qu'un arrêt du clavier n'y passe
+ * pas dessous.
  */
 const PART_COLLANTE = 0.2
 function useCollante(barre: RefObject<HTMLElement | null>): { collante: boolean; hauteur: number } {
@@ -109,9 +112,12 @@ function useCollante(barre: RefObject<HTMLElement | null>): { collante: boolean;
     mesurer()
     const obs = new ResizeObserver(mesurer)
     obs.observe(el)
+    const pile = new MutationObserver(mesurer)
+    pile.observe(document.documentElement, { attributes: true, attributeFilter: ['data-notifications-haut', 'style'] })
     window.addEventListener('resize', mesurer)
     return () => {
       obs.disconnect()
+      pile.disconnect()
       window.removeEventListener('resize', mesurer)
     }
   }, [barre])
@@ -197,9 +203,22 @@ function Faits({ entry }: { entry: JournalEntry }) {
 }
 
 /**
+ * Le lieu qui lève un refus écrit au journal, par la règle du terminal (lieuQuiLeve, CD C-arbitrage-P4-P8 §3) appliquée à ce que
+ * le journal garde. Un refus de commande ne garde que les codes de ses raisons bloquantes, sans leur sujet : `not-allowlisted` n'y
+ * a donc jamais de lieu, `destructive` mène à la liste blanche. Un audit refusé hors périmètre (sans commande, avec son module et
+ * son hôte) mène au périmètre. La garde, qui écrit aussi un hôte, n'a pas de lieu.
+ */
+export function lieuDuRefusAuJournal(entry: JournalEntry): LieuQuiLeve | null {
+  if (entry.kind !== 'refusal') return null
+  const d = entry.data ?? {}
+  if (texte(d.command)) return lieuCommun(Array.isArray(d.codes) ? d.codes.map((c) => (typeof c === 'string' ? lieuDeLaRaison(c, false) : null)) : [])
+  return texte(d.module) && texte(d.host) ? 'perimetre' : null
+}
+
+/**
  * Le détail d'une entrée. Un refus de la politique ou de la garde s'ouvre sur le message du refus : bouclier rouge, « Refusée. »,
- * la raison en texte principal, et pour une commande le lien vers la liste blanche, comme au terminal (critère 15). La raison est
- * la phrase du serveur ; sans phrase (garde, audit hors périmètre), c'est le titre de l'entrée, qui la porte.
+ * la raison en texte principal, puis le lien vers le lieu qui le lève s'il y en a un, comme au terminal (critère 15). La raison
+ * est la phrase du serveur ; sans phrase (garde, audit hors périmètre), c'est le titre de l'entrée, qui la porte.
  */
 function Detail({ entry, id }: { entry: JournalEntry; id: string }) {
   const d = entry.data ?? {}
@@ -214,13 +233,7 @@ function Detail({ entry, id }: { entry: JournalEntry; id: string }) {
           issue="refusee"
           word="Refusée"
           className="journal-refus"
-          action={
-            entry.kind === 'refusal' && commande ? (
-              <a className="journal-lien" href={href({ page: 'settings' })}>
-                Voir la liste blanche
-              </a>
-            ) : undefined
-          }
+          action={lienQuiLeve(lieuDuRefusAuJournal(entry), 'journal-lien')}
         >
           {phrase ?? entry.title}
         </Message>

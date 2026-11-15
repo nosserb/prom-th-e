@@ -92,6 +92,13 @@
 .ps-lu {
   user-select: none;
 }
+/* .sr est en position absolue : sans ancêtre positionné, le texte lu prend la fenêtre pour bloc conteneur, et une boîte qui
+   défile ne le rogne plus. Une commande défilée hors de sa boîte allongeait alors la page entière (exemples du terminal,
+   114 px à 1440 × 900 sous la pile). Le code qui le porte est son bloc conteneur : il reste dans la boîte qui défile. */
+.code,
+.bloc-code {
+  position: relative;
+}
 .bloc-code > code {
   padding: 0;
   border: 0;

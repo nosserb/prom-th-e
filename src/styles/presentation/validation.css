@@ -1,14 +1,16 @@
 /*
  * Présentation, β : tu valides chaque commande (P8 ; MVP 2 β ; UX 4.9 ; RESP 6). Importée par Validation.tsx et
  * PermissionDemo.tsx, avec tui.css.
- * La démonstration : le type de commande en segments, le cadre de la TUI, puis l'aide ou les deux actions. Le cadre réserve
- * la hauteur de la plus grande invite, mesurée à 431 px à 390 et 378 px à 1440 : l'arrivée du verdict ne pousse pas la
- * page. À 320, seule l'invite « Commande qui écrit » dépasse la réserve, de 36 px, et seulement après un geste. Les options
- * de l'invite sont des cibles de --ligne-min (44 px en étroit et au doigt).
+ * La démonstration : ce que fait la commande en segments sur un rang (« Lit », « Écrit », « Supprime »), le cadre de la TUI,
+ * puis l'aide ou les deux actions. Le cadre réserve 24 rem à toute largeur (CD, C-arbitrage-P8). Pendant le contrôle,
+ * l'invite de la lecture est déjà posée, invisible et inerte (data-reserve) : l'arrivée du verdict ne pousse pas la page,
+ * même quand l'invite dépasse 24 rem (431 px à 320 avant la reprise, à remesurer). Après un geste, une autre invite peut
+ * agrandir le cadre, par le bas, et rien au-dessus ne bouge. Les options de l'invite sont des cibles de --ligne-min (44 px
+ * en étroit et au doigt).
  * Les neuf règles en filets. Celle que la démonstration joue porte un filet or à sa marge (aria-current), les autres gardent
  * leur texte entier. Sur deux colonnes de 44 à 56 rem de conteneur, sous la démonstration. À partir de 56 rem, la
  * démonstration et les règles côte à côte.
- * Écrite de l'étroit vers le large. Attributs lus : aria-current.
+ * Écrite de l'étroit vers le large. Attributs lus : aria-current, data-reserve.
  */
 @layer pages {
   .validation-grille {
@@ -25,11 +27,15 @@
     display: grid;
     align-content: start;
     gap: var(--esp-3);
-    min-block-size: 27rem;
+    min-block-size: 24rem;
     padding: var(--esp-3);
   }
   .validation-invite {
     cursor: default;
+  }
+  /* L'invite qui va venir tient sa place pendant le contrôle. Elle est aussi aria-hidden et inert dans le composant. */
+  .validation-invite[data-reserve] {
+    visibility: hidden;
   }
   /* Une option est une cible : --ligne-min, 36 px au pointeur fin, 44 px en étroit et au doigt (RESP 7, mesure 3). */
   .validation-option {
@@ -80,9 +86,6 @@
 
   /* De 44 à 56 rem, la démonstration prend toute la largeur : les règles passent sur deux colonnes sous elle. */
   @container page (width >= 44rem) {
-    .validation-cadre {
-      min-block-size: 24rem;
-    }
     .validation-regles {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));

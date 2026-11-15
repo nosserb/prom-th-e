@@ -37,6 +37,7 @@ export type MotDIssue =
   | 'Écartée par toi'
   | 'Expirée'
   | 'Délai dépassé'
+  | typeof EXPOSEE.mot
   | `Échec, code ${number}`
   | `code ${number}`
 
@@ -63,6 +64,13 @@ const ISSUE_DE_L_ENTREE: Record<Exclude<JournalOutcome, 'info'>, IssueEtMot> = {
   refused: { kind: 'refusee', mot: 'Refusée' },
   cancelled: { kind: 'neutre', mot: 'Annulée' },
 }
+
+/**
+ * Le serveur écoute au-delà de cette machine : il n'a pas été lancé comme livré (CD, C-arbitrage-P2-P9 §3). C'est la ligne qui
+ * le signale dans les choses à traiter du tableau de bord. Le mot n'est écrit qu'ici : `MotDIssue` le lit, le changer ici le
+ * change partout.
+ */
+export const EXPOSEE = { kind: 'a-toi', mot: 'Exposée' } as const satisfies { kind: IssueKind; mot: string }
 
 /** Ton refus d'une proposition du modèle : ta décision, rien n'a tourné. La famille d'« Annulée », jamais le rouge (CD, décision 5). */
 export const ECARTEE_PAR_TOI: IssueEtMot = { kind: 'neutre', mot: 'Écartée par toi' }

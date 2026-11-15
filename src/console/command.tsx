@@ -10,7 +10,7 @@ import { Message } from '@/components/Message.tsx'
 import { DataList, Fact } from '@/components/Register.tsx'
 import { Level } from '@/components/Status.tsx'
 import { niveauDuRisque } from '@/lib/tons.ts'
-import { href } from '@/lib/router.ts'
+import { href, type Route } from '@/lib/router.ts'
 import '@/styles/console/commande.css'
 
 /** La raison d'un refus : les raisons bloquantes de la politique, dans l'ordre, en une phrase chacune. */
@@ -19,24 +19,61 @@ export function raisonDuRefus(verdict: Verdict): string {
   return blocages.length > 0 ? blocages.join(' ') : 'La politique de sécurité la refuse.'
 }
 
+/** Le lieu qui peut lever une raison de blocage : la liste blanche ou le périmètre des audits. */
+export type LieuQuiLeve = 'liste-blanche' | 'perimetre'
+
+/** Le lien vers chaque lieu, son adresse et son libellé. */
+export const LIEN_QUI_LEVE: Readonly<Record<LieuQuiLeve, { route: Route; mot: string }>> = {
+  'liste-blanche': { route: { page: 'settings', partie: 'liste-blanche' }, mot: 'Voir la liste blanche' },
+  perimetre: { route: { page: 'audits' }, mot: 'Voir le périmètre' },
+}
+
+/**
+ * Le lieu qui lève une raison de blocage, d'après son code. `destructive` se débloque dans la liste blanche. `not-allowlisted`
+ * s'y ajoute s'il nomme ce qu'il faut ajouter (`subject`) : sans sujet, c'est un type de commande non pris en charge, que rien ne
+ * lève. `target-out-of-scope` se lève en déclarant la cible au périmètre. Tout autre code n'a pas de lieu.
+ */
+export function lieuDeLaRaison(code: string, nommeSonSujet: boolean): LieuQuiLeve | null {
+  if (code === 'destructive' || (code === 'not-allowlisted' && nommeSonSujet)) return 'liste-blanche'
+  if (code === 'target-out-of-scope') return 'perimetre'
+  return null
+}
+
+/** Le lieu commun à toutes les raisons, ou null s'il n'y en a aucune, si l'une n'a pas de lieu ou si deux lieux diffèrent. */
+export function lieuCommun(lieux: readonly (LieuQuiLeve | null)[]): LieuQuiLeve | null {
+  const premier = lieux[0] ?? null
+  return premier !== null && lieux.every((l) => l === premier) ? premier : null
+}
+
+/**
+ * La règle des liens sous un refus (CD, C-arbitrage-P4-P8 §3) : un refus ne montre un lien que vers le lieu qui peut lever chacune
+ * de ses raisons de blocage. Une seule raison sans lieu suffit à ne rien montrer, comme deux raisons qui renvoient à deux lieux.
+ * Seule source de la règle pour le terminal, le Cerveau et le détail d'une proposition. Le journal l'applique à ses codes.
+ */
+export function lieuQuiLeve(verdict: Verdict): LieuQuiLeve | null {
+  return lieuCommun(verdict.reasons.filter((r) => r.severity === 'block').map((r) => lieuDeLaRaison(r.code, Boolean(r.subject))))
+}
+
+/** Le lien vers le lieu qui lève un refus, ou rien. `className` : la classe de lien de la page qui l'accueille. */
+export function lienQuiLeve(lieu: LieuQuiLeve | null, className: string) {
+  if (!lieu) return undefined
+  const lien = LIEN_QUI_LEVE[lieu]
+  return (
+    <a className={className} href={href(lien.route)}>
+      {lien.mot}
+    </a>
+  )
+}
+
 /**
  * Le refus de la politique (ARB 3.3 point 5, T18, MVT 16) : le message « Refusée. » et son bouclier rouge, la raison en texte
- * principal, le lien vers la liste blanche. Aucun dialogue. Le même message qu'au journal et dans une conversation (critère 15). `frais` : arrivée qui vient de se produire, `retombe` une fois.
+ * principal, puis le lien vers le lieu qui la lève s'il y en a un (lieuQuiLeve). Aucun dialogue. Le même message qu'au journal et
+ * dans une conversation (critère 15). `frais` : arrivée qui vient de se produire, `retombe` une fois.
  * La raison est écrite une seule fois dans la page : rien ne la répète (ni région vivante, ni légende).
  */
 export function Refus({ verdict, frais = false, className }: { verdict: Verdict; frais?: boolean; className?: string }) {
   return (
-    <Message
-      issue="refusee"
-      word="Refusée"
-      fresh={frais}
-      className={className}
-      action={
-        <a className="commande-lien" href={href({ page: 'settings' })}>
-          Voir la liste blanche
-        </a>
-      }
-    >
+    <Message issue="refusee" word="Refusée" fresh={frais} className={className} action={lienQuiLeve(lieuQuiLeve(verdict), 'commande-lien')}>
       {raisonDuRefus(verdict)}
     </Message>
   )

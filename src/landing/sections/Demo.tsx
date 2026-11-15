@@ -1,6 +1,6 @@
 /**
- * γ, la TUI en démo (P8 ; MVP 2 γ). Le chapeau dit, au-dessus du cadre, que la démo est reconstituée et que ses sorties sont
- * des exemples : rien ne s'exécute dans la page.
+ * γ, la TUI en démo (P8 ; MVP 2 γ). Le chapeau dit, au-dessus du cadre, que la démo est reconstituée, que rien ne s'exécute
+ * et que ses sorties sont des exemples (texte de l'UX, C-libelles-P8 §2). La phrase sur l'exercice Rust est sous son onglet.
  */
 import { Section } from '@/components/Section.tsx'
 import { fr } from '@/lib/format.ts'
@@ -16,7 +16,7 @@ export function Demo() {
       name={s.nom}
       word={s.mot}
       title="La TUI, telle qu’elle s’affiche"
-      lead={fr('Démo reconstituée du terminal : l’interface, les commandes proposées et les messages sont ceux de Prométhée, les sorties sont des exemples. La deuxième reprend un vrai exercice Rust fait avec lui.')}
+      lead={fr('Démo reconstituée : rien ne s’exécute, les sorties sont des exemples.')}
     >
       <DemoTerminal />
     </Section>

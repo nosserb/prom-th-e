@@ -113,4 +113,13 @@ describe('jetons de couleur, lus dans les feuilles', () => {
     expect(ecart(jeton('--code-commentaire'), jeton('--texte-3'))).toBeGreaterThan(0.05)
     expect(ecart(jeton('--code-commentaire'), jeton('--code-operateur'))).toBeGreaterThan(0.05)
   })
+
+  it('les séries des graphiques font 3:1 au moins sur les cinq fonds (WCAG 1.4.11), et la première est neutre (CD, arbitrage P2-P9 §1)', () => {
+    const echecs = ['--serie-1', '--serie-2'].flatMap((s) => FONDS.filter((f) => contraste(jeton(s), jeton(f)) < 3).map((f) => `${s} sur ${f} : ${r2(contraste(jeton(s), jeton(f)))}`))
+    expect(echecs).toEqual([])
+    // La donnée est en cendre, pas en or : l'or est réservé à la sélection et à l'élément courant.
+    expect(jeton('--serie-1')).toEqual(jeton('--texte-3'))
+    expect(r2(contraste(jeton('--serie-1'), jeton('--fond')))).toBe(5.96)
+    expect(r2(contraste(jeton('--serie-1'), jeton('--surface-1')))).toBe(5.68)
+  })
 })

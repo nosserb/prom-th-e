@@ -6,9 +6,10 @@
  * Chaque ligne est focalisable, de --ligne-min de haut : son nom accessible dit la note de l'image et le détail. L'infobulle le
  * montre sans transition : au survol (souris, stylet), au focus, et au toucher (un appui ouvre, un appui ailleurs ferme).
  * Échap la ferme. Elle part du début de la ligne en étroit, de la piste au large, et ne sort jamais de la ligne.
- * L'invite au détail suit le pointeur (CSS, hover) : « Survole une barre » là où l'on peut survoler, le texte de l'UX au doigt.
- * Tant que ce texte n'est pas donné (AIDE.toucher vide), aucune invite au doigt plutôt qu'une fausse.
- * Aucune couleur hors jetons : une seule série (--serie-1). Le modèle choisi porte le mot « Prométhée ».
+ * L'invite au détail suit le pointeur (CSS, hover) : « Survole une barre » là où l'on peut survoler, « Touche une barre » au
+ * doigt (textes de l'UX). Si AIDE.toucher était vide, aucune invite au doigt plutôt qu'une fausse.
+ * Aucune couleur hors jetons : une seule série (--serie-1, neutre). Le modèle choisi porte le mot « Prométhée » et sa barre
+ * est en --or, la couleur de la sélection (modele.css, C-arbitrage-P2-P9 §1).
  */
 import { useEffect, useState, type CSSProperties, type PointerEvent } from 'react'
 import { fr } from '@/lib/format.ts'
@@ -42,8 +43,8 @@ export const TITRES: Record<ImageBanc, { titre: string; phrase: string; aide: bo
   s7: { titre: 'Note sur 3, seed 7', phrase: 'La même passe avec la seed 7. qwen3.5:9b et deephat n’ont tourné qu’avec la seed 42.', aide: false },
   moyenne: { titre: 'Note moyenne sur 3', phrase: 'Moyenne des seeds 42 et 7 quand le modèle a tourné deux fois.', aide: true },
 }
-/** L'invite au détail, selon le pointeur. « toucher » : le texte de l'UX, à poser ici. Vide, rien ne s'affiche au doigt. */
-const AIDE = { survol: 'Survole une barre pour le détail.', toucher: '' }
+/** L'invite au détail, selon le pointeur (C-libelles-P8 §6). Vide, rien ne s'affiche au doigt. */
+const AIDE = { survol: 'Survole une barre pour le détail.', toucher: 'Touche une barre pour le détail.' }
 /** Le doigt ne survole pas : il ouvre l'infobulle par un appui. La souris et le stylet l'ouvrent au survol. */
 const auDoigt = (e: PointerEvent): boolean => e.pointerType === 'touch'
 const ORDRE: readonly ImageBanc[] = ['s42', 's7', 'moyenne']

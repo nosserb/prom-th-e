@@ -6,8 +6,9 @@
  * Fond uni, aucune frise (T26), aucun intitulé de groupe (T35), texte à 14 px. Lien courant : filet or de 2 px à gauche, texte
  * principal, fond --surface-2 (T15, comme le menu « Sections » de la présentation). Les liens et le retour touchent le bord de
  * la zone qui défile : leur anneau rentre (CD, décision 18).
- * Variables posées. Sur .ossature : --ossature-barre, la hauteur de l'habillage collant au-dessus d'une page (0 en large,
- * --barre-h en étroit), pour les pages « application » du terminal et du cerveau (RESP 5.2). Sur :root : --calque-colonne, le
+ * Variables posées. Sur .ossature : --ossature-habillage, la barre collante au-dessus d'une page (0 en large, --barre-h en
+ * étroit) ; --ossature-pile, la réserve de la pile des notifications ; --ossature-barre, les deux ensemble, lue par ce qui colle et
+ * par les pages « application » du terminal et du cerveau (RESP 5.2). Sur :root : --calque-colonne, le
  * bord gauche de la colonne de contenu (calque.css), et --notifications-haut, sous la barre haute (notification.css).
  * Attributs lus : data-forme, data-tiroir, data-ecart, aria-current.
  */
@@ -26,7 +27,8 @@
   }
 
   .ossature {
-    --ossature-barre: 0px;
+    --ossature-habillage: 0px;
+    --ossature-barre: var(--ossature-habillage);
     min-block-size: 100dvh;
     background: var(--fond);
     color: var(--texte);
@@ -38,18 +40,19 @@
     align-items: start;
   }
   .ossature[data-forme='etroite'] {
-    --ossature-barre: var(--barre-h);
+    --ossature-habillage: var(--barre-h);
   }
-  /* La pile des notifications en haut (sous 37,5 rem, data-notifications-haut et --notifications-bas posés par Toasts) : le
-     contenu ne commence jamais sous elle, puisqu'en haut de la page aucune marge de défilement ne peut l'en sortir (recette de
-     P1, §3.1). Sa hauteur et ses deux marges, --ossature-pile, s'ajoutent à l'habillage collant : le contenu commence sous la
-     pile, ce qui colle sous la barre (filtres du journal, réglages) s'arrête sous elle, et une page « application » (terminal,
-     cerveau) la retire de sa hauteur. Repliée sous un calque, la pile garde sa réserve : la page ne bouge pas dessous. */
-  :root[data-notifications-haut] .ossature[data-forme='etroite'] {
-    --ossature-pile: max(0px, var(--notifications-bas) + var(--esp-2) - var(--barre-h));
-    --ossature-barre: calc(var(--barre-h) + var(--ossature-pile));
+  /* La pile des notifications, en haut à toutes les largeurs (data-notifications-haut et --notifications-bas posés par Toasts ;
+     CD, arbitrage P5-P1 §1) : le contenu ne commence jamais sous elle, puisqu'en haut de la page aucune marge de défilement ne
+     peut l'en sortir (recette de P1, §3.1). Ce qui dépasse de l'habillage, pile et marge comprises, est --ossature-pile : le
+     contenu commence sous la pile, ce qui colle (filtres du journal, réglages) s'arrête sous elle, et une page « application »
+     (terminal, cerveau) la retire de sa hauteur. En large, la colonne de contenu seule descend : la barre latérale ne bouge pas.
+     Repliée sous un calque, la pile garde sa réserve : la page ne bouge pas dessous. */
+  :root[data-notifications-haut] .ossature {
+    --ossature-pile: max(0px, var(--notifications-bas) + var(--esp-2) - var(--ossature-habillage));
+    --ossature-barre: calc(var(--ossature-habillage) + var(--ossature-pile));
   }
-  :root[data-notifications-haut] .ossature[data-forme='etroite'] > .ossature-contenu {
+  :root[data-notifications-haut] .ossature > .ossature-contenu {
     padding-block-start: var(--ossature-pile);
   }
 
@@ -163,21 +166,28 @@
     min-block-size: var(--cible-min);
   }
 
-  /* Pied : l'état des systèmes, puis le retour, en bas de la barre ou du tiroir. */
+  /* Pied : l'état des systèmes, puis le retour, en bas de la barre ou du tiroir.
+     Ses grilles ont une colonne qui ne dépasse pas la barre (minmax(0, 1fr)). Leur colonne implicite, auto, prenait la largeur
+     minimale de son contenu : un squelette de 23 signes (187 px) forçait le pied à 258 px dans une barre de 231, et les
+     squelettes d'Ollama et du moteur, alignés à droite, étaient coupés au bord (Visual, P2). Dans une colonne bornée, le
+     squelette se borne à sa ligne (max-inline-size: 100 %, etats.css). */
   .ossature-pied {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--esp-2);
     margin-block-start: auto;
   }
   /* La marque d'un système se centre sous les icônes des liens, son nom s'aligne sur leur texte. */
   .ossature-etat {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--esp-2);
     padding: var(--esp-3) var(--esp-4) 0 calc(var(--esp-4) - (var(--esp-5) - var(--ico-s)) / 2);
     border-block-start: 1px solid var(--trait);
   }
   .ossature-systemes {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--esp-1);
     margin: 0;
   }
@@ -204,11 +214,37 @@
     font: var(--t-note);
     color: var(--texte-2);
   }
-  .ossature-version {
+  /* La version, puis l'écoute du serveur, chacune sa ligne (UX, B-decisions §34), serrées l'une sous l'autre : l'écart de
+     l'état ne passe qu'entre les systèmes et elles. */
+  .ossature-instance {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ossature-version,
+  .ossature-ecoute {
     margin: 0;
     padding-inline-start: calc(var(--esp-5) + var(--esp-2));
     font: var(--t-note);
     color: var(--texte-2);
+  }
+  /* Exposée (Visual) : la marque « à toi » tient la place du retrait, le mot s'aligne sur « Ollama » et « Moteur », en texte
+     principal. La couleur de la marque est celle de .marge-etat[data-issue='a-toi']. */
+  .ossature-ecoute[data-exposee] {
+    display: flex;
+    align-items: center;
+    gap: var(--esp-2);
+    padding-inline-start: 0;
+    font-weight: var(--graisse-moyenne);
+    color: var(--texte);
+  }
+  /* L'adresse entière : une IPv6 dépasse la largeur de la barre, elle passe à la ligne plutôt que de finir en points de
+     suspension. */
+  .ossature-ecoute-adresse {
+    margin: 0;
+    padding-inline-start: calc(var(--esp-5) + var(--esp-2));
+    font: var(--t-donnee);
+    color: var(--texte-2);
+    overflow-wrap: anywhere;
   }
   .ossature-retour {
     display: flex;

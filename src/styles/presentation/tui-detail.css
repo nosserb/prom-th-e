@@ -5,7 +5,9 @@
  * couleurs du mode, dans le cadre), le texte du mode (les cinq dans la même case : la plus haute fixe la hauteur), puis les
  * raccourcis. Deux colonnes à partir de 56 rem de conteneur.
  * θ : les cinq outils en filets, sans liseré ni clé colorée (deux colonnes à partir de 44 rem), puis la palette : « Essaie »
- * et ses trois alias, le champ (16 px en étroit et au doigt, 44 px de haut), la liste qui défile dans sa hauteur.
+ * et ses trois alias, le champ (16 px en étroit et au doigt, 44 px de haut), la liste qui défile dans sa hauteur : 10 rem
+ * sous 28 rem de conteneur (CD, C-arbitrage-P8), 15 rem jusqu'à 44 rem, 24 rem au-delà. L'option active reste visible quand on
+ * tape ou qu'on parcourt (CommandPalette).
  * Aucune animation. Écrite de l'étroit vers le large. Attributs lus : data-etat (texte du mode : montre), aria-selected.
  */
 @layer pages {
@@ -135,7 +137,7 @@
     font: var(--t-saisie);
   }
   .palette-liste {
-    max-block-size: 15rem;
+    max-block-size: 10rem;
     margin: 0;
     padding: 0;
     overflow-y: auto;
@@ -165,6 +167,9 @@
   }
 
   @container page (width >= 28rem) {
+    .palette-liste {
+      max-block-size: 15rem;
+    }
     .palette-option {
       grid-template-columns: 12ch minmax(0, 1fr);
     }

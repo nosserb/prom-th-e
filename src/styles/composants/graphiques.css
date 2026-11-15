@@ -120,11 +120,13 @@
   background: var(--serie-2);
 }
 
-/* Table des valeurs, repliée sous le graphique : elle porte ce que les barres ne disent pas au clavier. */
+/*
+ * Table des valeurs, repliée sous le graphique : elle porte ce que les barres ne disent pas au clavier. Le résumé garde son
+ * marqueur, qui dit que la ligne s'ouvre (comme « Détail des systèmes ») : pas de display flex, qui le retirait. La hauteur de
+ * contrôle vient du rembourrage.
+ */
 .graphique-valeurs > summary {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: var(--ctl-m);
+  padding-block: calc((var(--ctl-m) - 1lh) / 2);
   font: var(--t-note);
   font-weight: var(--graisse-moyenne);
   color: var(--texte-2);

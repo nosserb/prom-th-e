@@ -9,7 +9,7 @@
  *
  * Le détail défile de côté sous 44 rem de conteneur (RESP 5.4 : comparaison ligne à ligne, première colonne collante, zone
  * focalisable et nommée, fondu à droite tant qu'il reste à voir). En étroit (fenêtre sous 37,5 rem, le seuil de Repli), il se
- * replie sous sa légende, et la fiche sous son titre. Rien n'est retiré du DOM.
+ * replie sous sa légende avec la phrase des thèmes, et la fiche sous son titre. Rien n'est retiré du DOM.
  */
 import '@/styles/presentation/modele.css'
 import { useEffect, useId, useRef, useState, type UIEvent } from 'react'
@@ -33,6 +33,8 @@ const SEGMENTS = [
   { value: 'moyenne', label: 'Moyenne' },
 ] as const
 const COLONNES = ['Modèle', 'Note s42', 'Note s7', 'Halluc. /17', 'Tokens/s', 'Sur GPU', 'Mots moy.'] as const
+/** Les 13 thèmes des 17 questions, en tête du détail (texte de l'UX, C-libelles-P8 §5), vérifiés contre questions.json. */
+const THEMES = 'Les 13 thèmes : reconnaissance réseau, web, revue de code, analyse de logs, élévation de privilèges sous Linux, examen d’un poste Windows, crypto, CTF, Active Directory, programmation en Python, pièges à hallucination, concision et conversation à plusieurs tours.'
 /** La colonne du détail que la barre représente, selon l'image. La moyenne n'est pas une colonne. */
 const COLONNE_LUE: Record<ImageBanc, number | null> = { s42: 1, s7: 2, moyenne: null }
 
@@ -96,6 +98,9 @@ function Detail({ lue }: { lue: number | null }) {
           {ouvert ? 'Replier le détail' : `Afficher le détail (${BENCH_TABLE.length} modèles)`}
         </button>
       )}
+      <p id={`${id}-themes`} className="modele-detail-themes" data-plie={plie ? '' : undefined}>
+        {fr(THEMES)}
+      </p>
       <div
         ref={zone}
         id={`${id}-zone`}
@@ -180,7 +185,7 @@ export function Modele() {
       name={s.nom}
       word={s.mot}
       title="Le modèle, choisi sur un banc d’essai"
-      lead={fr('Les mêmes 17 questions en français pour chaque modèle, notées à la main de 0 à 3 : reconnaissance, web, revue de code, logs, élévation de privilèges sous Linux, Windows, crypto, CTF, Active Directory, Python, pièges à hallucination, concision et conversation à plusieurs tours.')}
+      lead={<span className="modele-chapeau">{fr('Les mêmes 17 questions en français pour chaque modèle, notées à la main de 0 à 3.')}</span>}
     >
       <Banc />
       <div className="modele-suite">

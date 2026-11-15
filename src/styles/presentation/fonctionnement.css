@@ -129,9 +129,10 @@
   }
 
   @container page (width >= 44rem) {
+    /* La légende se lit sur la ligne des segments : alignées par leur ligne de base, la réserve de deux lignes pend dessous. */
     .trajet-tete {
       grid-template-columns: auto minmax(0, 1fr);
-      align-items: center;
+      align-items: baseline;
       column-gap: var(--esp-5);
     }
   }

@@ -9,12 +9,14 @@
  * - ta réponse part : l'appui 2 pas, « Exécution… » 6 pas, la sortie d'un bloc. « Non » : l'appui, puis « Refusée » ;
  * - « ne plus demander » se voit : « Rejouer la commande », offert après la réponse 2, part sans question (6 pas).
  * Un geste rend le verdict tout de suite. Sous `reduce` ou sans IntersectionObserver, chaque état arrive sans délai.
+ * Pendant le contrôle, l'invite est déjà posée, invisible et inerte (data-reserve) : le verdict ne pousse rien en arrivant.
  */
 import '@/styles/presentation/validation.css'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Button } from '@/components/Button.tsx'
 import { Kbd } from '@/components/Code.tsx'
 import { Segmented } from '@/components/Tabs.tsx'
+import { fr } from '@/lib/format.ts'
 import { PAS_FEU, useReducedMotion } from '@/lib/mouvement.ts'
 import { useEntree } from '@/lib/useEntree.ts'
 import { useSequence } from '@/lib/useSequence.ts'
@@ -41,10 +43,14 @@ const REFUSAL_ADVICE = '/permissions autoriser remove-item'
 export type PermKind = keyof typeof PERMS
 type Choice = 'yes' | 'always' | 'no'
 
+/**
+ * Ce que fait la commande, par un verbe (C-arbitrage-P4-P8 §2). Le segment nomme l'action, le cadre dit le verdict : un segment
+ * au nom d'un niveau laisserait croire qu'on choisit le verdict, alors que la démo montre que la politique le donne.
+ */
 const TYPES: readonly { value: PermKind; label: string }[] = [
-  { value: 'safe', label: 'Commande en lecture' },
-  { value: 'write', label: 'Commande qui écrit' },
-  { value: 'refused', label: 'Commande qui supprime' },
+  { value: 'safe', label: 'Lit' },
+  { value: 'write', label: 'Écrit' },
+  { value: 'refused', label: 'Supprime' },
 ]
 
 /** Le verdict tombe : 4 pas de contrôle, puis l'invite. */
@@ -184,27 +190,33 @@ export function PermissionDemo({ onKind }: { onKind?: (kind: PermKind) => void }
                 : { etat: 'ok', texte: '(aucune sortie)', ton: 'dim' }),
   }
   const enInvite = etape === 'attente' || etape === 'appui'
+  // Pendant le contrôle, l'invite qui va venir est déjà posée, invisible, inerte et hors de l'arbre d'accessibilité : elle tient
+  // sa place, et son arrivée ne pousse la page à aucune largeur. Après un geste, le cadre peut grandir, par le bas.
+  const reserve = etape === 'controle'
   const repondu = choice !== null && !refused
 
   return (
     <div className="validation-demo">
-      <Segmented label="Type de commande" value={kind} onChange={(v) => reset(v as PermKind)} options={TYPES} className="validation-types" />
+      <Segmented label="Ce que fait la commande" value={kind} onChange={(v) => reset(v as PermKind)} options={TYPES} className="validation-types" />
       <div className="tui-cadre validation-cadre" data-cadre="tui" ref={cadre}>
         <LigneAppel appel={appel} frais={frais && refused} onFraisFini={() => setFrais(false)} live={geste} />
         {refused ? (
           <p className="validation-tui-note" data-ton="dim">
-            Elle ne t’est pas proposée et rien ne s’exécute. Prométhée reçoit la raison du refus, et te dit quoi taper si tu veux la permettre.
+            Elle ne t’est pas proposée et rien ne s’exécute. Prométhée reçoit la raison du refus, et te dit quoi taper pour l’autoriser.
           </p>
-        ) : enInvite ? (
+        ) : enInvite || reserve ? (
           <div
-            ref={invite}
+            ref={reserve ? undefined : invite}
             className="tui-demande validation-invite"
             data-variante={danger ? 'danger' : undefined}
-            tabIndex={0}
-            role="listbox"
-            aria-label="Veux-tu exécuter cette commande ?"
-            aria-activedescendant={`${base}-option-${selected}`}
-            onKeyDown={onKeyDown}
+            data-reserve={reserve ? '' : undefined}
+            aria-hidden={reserve ? true : undefined}
+            inert={reserve}
+            tabIndex={reserve ? undefined : 0}
+            role={reserve ? undefined : 'listbox'}
+            aria-label={reserve ? undefined : 'Veux-tu exécuter cette commande ?'}
+            aria-activedescendant={reserve ? undefined : `${base}-option-${selected}`}
+            onKeyDown={reserve ? undefined : onKeyDown}
           >
             <b data-ton={danger ? 'danger' : 'accent'}>Exécuter une commande</b>
             {'\n\n  '}
@@ -227,16 +239,20 @@ export function PermissionDemo({ onKind }: { onKind?: (kind: PermKind) => void }
             {options.map(([value, label], i) => (
               <div
                 key={value}
-                id={`${base}-option-${i}`}
-                role="option"
-                aria-selected={i === selected}
+                id={reserve ? undefined : `${base}-option-${i}`}
+                role={reserve ? undefined : 'option'}
+                aria-selected={reserve ? undefined : i === selected}
                 className="tui-option validation-option"
                 data-choisi={i === selected ? '' : undefined}
                 data-appui={etape === 'appui' && i === selected ? '' : undefined}
-                onClick={() => choisir(value, false)}
-                onMouseEnter={() => {
-                  if (!choice) setSelected(i)
-                }}
+                onClick={reserve ? undefined : () => choisir(value, false)}
+                onMouseEnter={
+                  reserve
+                    ? undefined
+                    : () => {
+                        if (!choice) setSelected(i)
+                      }
+                }
               >
                 {i === selected ? '❯' : ' '} {i + 1}. {label}
               </div>
@@ -253,7 +269,7 @@ export function PermissionDemo({ onKind }: { onKind?: (kind: PermKind) => void }
         ) : null}
       </div>
       {refused ? (
-        <p className="validation-aide">Rien à valider ici{' '}: choisis une autre commande au-dessus pour essayer les réponses.</p>
+        <p className="validation-aide">{fr('Rien à valider ici : choisis « Lit » ou « Écrit » au-dessus pour essayer les réponses.')}</p>
       ) : repondu ? (
         <div className="validation-actions">
           <Button
@@ -275,13 +291,14 @@ export function PermissionDemo({ onKind }: { onKind?: (kind: PermKind) => void }
         </div>
       ) : (
         <p className="validation-aide">
-          Essaie{' '}: clique une option, ou mets le focus sur l’encadré et tape <Kbd>1</Kbd>, <Kbd>2</Kbd>
+          {fr('Essaie : choisis une réponse dans l’encadré. Au clavier : ')}
+          <Kbd>1</Kbd>, <Kbd>2</Kbd>
           {options.length === 3 ? (
             <>
               , <Kbd>3</Kbd>
             </>
-          ) : null}{' '}
-          ou <Kbd>↑</Kbd> <Kbd>↓</Kbd> puis <Kbd>Entrée</Kbd>.
+          ) : null}
+          , ou <Kbd>↑</Kbd> <Kbd>↓</Kbd> puis <Kbd>Entrée</Kbd>.
         </p>
       )}
     </div>

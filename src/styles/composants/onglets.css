@@ -93,10 +93,14 @@
   outline: 1px solid var(--trait-fort);
   outline-offset: -1px;
 }
+/* Jamais plus étroit que haut (CD, arbitrage P2-P9 §4) : 44 px au doigt, 32 à la souris, quel que soit son mot (« Lit » faisait
+   39 px de large). Un mot court reste au milieu. */
 .segment {
   display: inline-flex;
+  justify-content: center;
   align-items: center;
   gap: var(--esp-2);
+  min-inline-size: var(--ctl-m);
   min-block-size: var(--ctl-m);
   padding: 0 var(--esp-3);
   border: 0;

@@ -1,8 +1,12 @@
 /*
  * Présentation, γ : la TUI en démo (P8 ; MVP 2 γ ; MVT 5 ; RESP 6). Importée par DemoTerminal.tsx, avec tui.css.
- * Les quatre scénarios en onglets, deux par ligne en étroit (44 px au doigt), puis « Pause » et « Rejouer ». Le cadre de la
- * TUI à hauteur fixe, min(34rem, 70dvh) pour l'écran : la session défile dedans, la page ne bouge pas. Sous le cadre, le fil
- * des phases : un carré par phase, plein sur la phase en cours (aria-current), et « non atteinte » écrit en toutes lettres.
+ * Les quatre scénarios en onglets, deux par ligne sous 44 rem de conteneur (44 px au doigt). « Pause » et « Rejouer » (CD,
+ * C-arbitrage-P4-P8 §4) viennent avant ce qui bouge, à toutes les largeurs : sous 28 rem, une rangée sous les onglets,
+ * au-dessus du cadre. À partir de 28 rem, sur la ligne des onglets, l'un sous l'autre, puis côte à côte à partir de 44 rem.
+ * L'ordre visuel suit le DOM (onglets, commandes, panneau, fil) : Tab ne remonte jamais. Le cadre de la TUI à hauteur
+ * fixe, min(28rem, 60dvh) sous 44 rem et min(34rem, 70dvh) au-delà : la session défile dedans, la page ne bouge pas.
+ * Sous l'onglet « Corriger du code », une phrase dit d'où vient l'exercice. Sous le cadre, le fil des phases : un carré par
+ * phase, plein sur la phase en cours (aria-current), et « non atteinte » en toutes lettres.
  * Aucune animation : chaque changement est immédiat. Écrite de l'étroit vers le large.
  * Attributs lus : aria-current, data-etat (phase : non-atteinte ; bascule : reprendre).
  */
@@ -38,8 +42,13 @@
   .demo-panneau {
     margin-block-start: var(--esp-3);
   }
+  .demo-description {
+    margin: 0 0 var(--esp-2);
+    color: var(--texte-2);
+    font: var(--t-note);
+  }
   .demo-vue {
-    block-size: min(34rem, 70dvh);
+    block-size: min(28rem, 60dvh);
   }
 
   .demo-fil {
@@ -75,15 +84,28 @@
     border-style: dashed;
   }
 
+  /* À partir de 28 rem, les onglets à gauche, les commandes à droite, sur leur ligne. */
+  @container page (width >= 28rem) {
+    .demo-tete {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+    }
+    .demo-commandes {
+      flex-direction: column;
+    }
+  }
   @container page (width >= 44rem) {
     .demo-tete {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      justify-content: space-between;
+      align-items: end;
     }
     .demo-scenarios {
       display: flex;
+    }
+    .demo-commandes {
+      flex-direction: row;
+    }
+    .demo-vue {
+      block-size: min(34rem, 70dvh);
     }
   }
 }

@@ -2,6 +2,9 @@
  * Jetons, couche 2 : les sémantiques. Les noms d'ARB 2.1, tels quels. C'est ce que les composants lisent.
  * La couche « jetons » est placée après « heritage » : les noms communs aux deux (--trait, --trait-2, --texte-3, --danger, --sev-*)
  * prennent ici leur valeur d'ARB partout, pages héritées comprises. Les autres noms communs gardent la même valeur.
+ * Jeton gelé changé sur décision du CD (C-arbitrage-P2-P9 §1, 15/11) : --serie-1 lit --p-pierre-7 au lieu de l'or #c98500. Des
+ * barres de données en or dépassaient la part de saturé permise (critère 2) dès qu'un graphique se remplissait, et l'or est réservé
+ * à la sélection et à l'élément courant. Les données sont en neutre, les refus en rouge (--serie-2), la sélection en or.
  */
 :root {
   /* Fonds, du plus creux au plus haut. */
@@ -61,7 +64,9 @@
   --sev-high: var(--p-gravite-4);
   --sev-critical: var(--p-gravite-5);
 
-  --serie-1: var(--p-serie-1);
+  /* Séries des graphiques : 3:1 au moins sur les cinq fonds (WCAG 1.4.11). La première est neutre, la cendre (5,96:1 sur le fond) ;
+     la seconde, celle des refus, reste rouge. */
+  --serie-1: var(--p-pierre-7);
   --serie-2: var(--p-serie-2);
 
   /* Coloration PowerShell. */

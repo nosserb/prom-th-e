@@ -22,7 +22,7 @@ import { href } from '@/lib/router.ts'
 import { SEUILS_FENETRE_REM, useAuMoins } from '@/lib/seuils.ts'
 import { api, ApiError, apiStream, errorMessage } from '@/services/api.ts'
 import { commencerActivite, useConnection, useLoad, useStatus, useToast } from '@/services/stores.tsx'
-import { actionable, champsManquants, countBySeverity, nomDuModule, resteACorriger, TYPE_DE_CIBLE, VISE_LE_RESEAU } from './auditUtils.ts'
+import { actionable, apresSuppression, champsManquants, countBySeverity, nomDuModule, resteACorriger, TYPE_DE_CIBLE, VISE_LE_RESEAU } from './auditUtils.ts'
 import { Cible, Historique, ResultatDAudit, SupprimerUnPassage } from './auditViews.tsx'
 import '@/styles/console/audits.css'
 
@@ -358,6 +358,7 @@ export default function AuditModulePage({ module }: { module: ModuleId }) {
           <SupprimerUnPassage
             run={suppression}
             titre={info.title}
+            apres={apresSuppression(suppression, runs)}
             onClose={() => setSuppression(null)}
             onSupprime={(id) => {
               setSuppression(null)

@@ -809,6 +809,17 @@ describe('onglets et segments', () => {
     expect(onChange).toHaveBeenCalledWith('refus')
   })
 
+  it('un segment n’est jamais plus étroit que haut : 44 px au doigt, 32 à la souris (CD, arbitrage P2-P9 §4)', () => {
+    const css = lire('composants/onglets.css').replace(/\/\*[\s\S]*?\*\//g, '')
+    const segment = /(?:^|\})\s*\.segment \{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(segment).toMatch(/min-inline-size: var\(--ctl-m\);/)
+    expect(segment).toMatch(/min-block-size: var\(--ctl-m\);/)
+    // --ctl-m : 2 rem à la souris, 2,75 rem en étroit ou au doigt, par la seule règle de remappage.
+    const echelles = lire('jetons/echelles.css').replace(/\/\*[\s\S]*?\*\//g, '')
+    expect(echelles).toMatch(/:root \{[^}]*--ctl-m: 2rem;/)
+    expect(echelles).toMatch(/@media \(width < 37\.5rem\), \(pointer: coarse\) \{\s*:root \{[^}]*--ctl-m: 2\.75rem;/)
+  })
+
   it('un panneau n’est un arrêt de tabulation que s’il n’a rien de focalisable (UX C15)', () => {
     const { container, rerender } = render(
       <TabPanel tabs="journal" id="texte" active>
@@ -1239,6 +1250,122 @@ describe('notifications', () => {
     expect(within(screen.getByRole('alert')).getAllByText(/^Ollama/)).toHaveLength(2)
   })
 
+  /** La fenêtre basse simulée : jsdom ne mesure rien, `matchMedia` répond vrai à la seule requête de hauteur des feuilles. */
+  const fenetreBasse = (): void => {
+    const vraie = window.matchMedia
+    vi.spyOn(window, 'matchMedia').mockImplementation((q: string) => ({ ...vraie(q), matches: q === '(height < 30rem)' }))
+  }
+  /** Les lignes de compte du document, et où chacune est : dans la pile, ou en tête du panneau d'une fenêtre (son titre). */
+  const lignesDeCompte = (): string[] =>
+    [...document.querySelectorAll('.notifications-compte')].map((l) => {
+      const panneau = l.parentElement?.classList.contains('calque') ? l.parentElement : null
+      const ou = panneau ? `panneau « ${panneau.querySelector('h2')?.textContent ?? ''} »${panneau.firstElementChild === l ? ', en tête' : ''}` : l.parentElement?.hasAttribute('data-notifications') ? 'pile' : 'ailleurs'
+      return `${ou} : ${l.textContent ?? ''}`
+    })
+
+  it('en fenêtre basse, la ligne de compte entre en tête du panneau de la fenêtre du haut, la pile n’en a plus, ses régions vivantes ne changent pas (CD, arbitrage P5-P1 §2 ter)', async () => {
+    fenetreBasse()
+    const user = userEvent.setup()
+    const items: [tone: 'ok' | 'erreur', title: string][] = [
+      ['erreur', 'Export impossible'],
+      ['erreur', 'Export impossible'],
+      ['erreur', 'Export impossible'],
+    ]
+    function Banc() {
+      const [declarer, setDeclarer] = useState(false)
+      const [confirmer, setConfirmer] = useState(false)
+      return (
+        <ToastProvider>
+          <Pousse items={items} />
+          <Toasts />
+          <button type="button" onClick={() => setDeclarer(true)}>
+            Ouvrir
+          </button>
+          <Modal title="Déclarer une cible" open={declarer} onClose={() => setDeclarer(false)}>
+            <button type="button" onClick={() => setConfirmer(true)}>
+              Confirmer par-dessus
+            </button>
+          </Modal>
+          <ConfirmDialog title="Exécuter cette commande ?" confirmLabel="Exécuter" open={confirmer} onConfirm={rien} onCancel={() => setConfirmer(false)}>
+            <Ps as="commande" code="Get-Date" />
+          </ConfirmDialog>
+        </ToastProvider>
+      )
+    }
+    render(<Banc />)
+    const pile = document.querySelector('.notifications') as HTMLElement
+    expect(lignesDeCompte()).toEqual([])
+
+    await user.click(screen.getByRole('button', { name: 'Ouvrir' }))
+    expect(pile).toHaveAttribute('data-replie')
+    // Une seule ligne, en tête du panneau : la pile repliée n'en a pas, elle ne réserve donc rien (notification.css).
+    expect(lignesDeCompte()).toEqual(['panneau « Déclarer une cible », en tête : 3 erreurs en attente'])
+    expect(pile.querySelector(':scope > .notifications-compte')).toBeNull()
+    // Les deux régions vivantes sont toujours dans la pile, avec les erreurs.
+    expect(pile.querySelector('[role="status"]')).not.toBeNull()
+    expect(within(pile.querySelector('[role="alert"]') as HTMLElement).getAllByText('Export impossible')).toHaveLength(3)
+
+    // Une fenêtre par-dessus prend la ligne. Fermée, elle la rend à celle de dessous.
+    await user.click(screen.getByRole('button', { name: 'Confirmer par-dessus' }))
+    expect(lignesDeCompte()).toEqual(['panneau « Exécuter cette commande ? », en tête : 3 erreurs en attente'])
+    await user.keyboard('{Escape}')
+    expect(lignesDeCompte()).toEqual(['panneau « Déclarer une cible », en tête : 3 erreurs en attente'])
+
+    // Fermée, tout revient comme avant : la pile dépliée, les trois erreurs à la vue, aucune ligne de compte.
+    await user.keyboard('{Escape}')
+    expect(pile).not.toHaveAttribute('data-replie')
+    expect(lignesDeCompte()).toEqual([])
+    expect(within(screen.getByRole('alert')).getAllByText('Export impossible')).toHaveLength(3)
+  })
+
+  it('hors fenêtre basse, la fenêtre modale et le volet gardent la ligne de compte dans la pile ; en fenêtre basse, le volet aussi', async () => {
+    const user = userEvent.setup()
+    function BancDeLaFenetre() {
+      const [open, setOpen] = useState(false)
+      return (
+        <ToastProvider>
+          <Pousse items={TROIS_ERREURS} />
+          <Toasts />
+          <button type="button" onClick={() => setOpen(true)}>
+            Ouvrir
+          </button>
+          <ConfirmDialog title="Exécuter cette commande ?" confirmLabel="Exécuter" open={open} onConfirm={rien} onCancel={() => setOpen(false)}>
+            <Ps as="commande" code="Get-Date" />
+          </ConfirmDialog>
+        </ToastProvider>
+      )
+    }
+    const fenetre = render(<BancDeLaFenetre />)
+    await user.click(screen.getByRole('button', { name: 'Ouvrir' }))
+    expect(lignesDeCompte()).toEqual(['pile : 3 erreurs en attente'])
+    await user.keyboard('{Escape}')
+    fenetre.unmount()
+
+    const vue = render(<BancDuTiroir />)
+    await user.click(screen.getByRole('button', { name: 'Ouvrir le menu' }))
+    expect(lignesDeCompte()).toEqual(['pile : 3 erreurs en attente'])
+    await user.keyboard('{Escape}')
+    vue.unmount()
+
+    fenetreBasse()
+    render(<BancDuTiroir />)
+    await user.click(screen.getByRole('button', { name: 'Ouvrir le menu' }))
+    expect(lignesDeCompte()).toEqual(['pile : 3 erreurs en attente'])
+  })
+
+  it('la réserve suit la ligne de compte de la pile, et la ligne en tête du panneau a son filet et ne se serre pas (CD, arbitrage P5-P1 §2 ter)', () => {
+    const notification = lire('composants/notification.css').replace(/\/\*[\s\S]*?\*\//g, '')
+    expect(notification).toMatch(/:root:has\(\.notifications\[data-replie\] > \.notifications-compte\) \{\s*--reserve-notifications: calc\(var\(--rangee\) \+ 2px \+ var\(--esp-2\) \* 2\);/)
+    // Aucune autre règle ne pose la réserve.
+    expect(notification.match(/--reserve-notifications:/g)).toHaveLength(1)
+    expect(notification).toMatch(/\.notifications\[data-replie\]:not\(:has\(> \.notifications-compte\)\) \{\s*border: 0;\s*background: none;\s*box-shadow: none;/)
+    const enTete = notification.slice(notification.indexOf('@media (height < 30rem)'))
+    expect(enTete).toMatch(/^@media \(height < 30rem\) \{\s*\.calque > \.notifications-compte \{\s*flex: none;\s*box-sizing: content-box;\s*border-block-end: 1px solid var\(--trait\);/)
+    const calque = lire('composants/calque.css').replace(/\/\*[\s\S]*?\*\//g, '')
+    const basse = calque.slice(calque.indexOf('@media (height < 30rem)'))
+    expect(basse).toMatch(/\.calque \{\s*max-block-size: calc\(100dvh - var\(--reserve-notifications, 0px\)\);\s*overflow-y: auto;/)
+  })
+
   /** Trois erreurs et un volet, comme le tiroir de la console en étroit (recette de P1, §2). */
   const TROIS_ERREURS: [tone: 'erreur', title: string][] = [
     ['erreur', 'Export impossible'],
@@ -1309,22 +1436,52 @@ describe('notifications', () => {
     expect(racine.style.getPropertyValue('--notifications-bas')).toBe('164px')
   })
 
-  it('les volets laissent sa place à la ligne de compte, et le contenu de la console commence sous la pile (recette de P1, §2 et §3.1)', () => {
+  it('les volets laissent sa place à la ligne de compte, et le contenu de la console commence sous la pile, à toutes les largeurs (recette de P1, §2 et §3.1 ; CD, arbitrage P5-P1 §1)', () => {
     const volet = lire('composants/volet.css')
     for (const cote of ['gauche', 'droite'])
       expect(volet).toMatch(new RegExp(`\\.volet\\[data-cote='${cote}'\\] \\{\\s*inset-block: var\\(--reserve-notifications, 0px\\) 0;`))
     expect(volet).toMatch(/\.volet\[data-cote='bas'\] \{[^}]*max-block-size: calc\(100dvh - max\(var\(--esp-7\), var\(--reserve-notifications, 0px\)\)\);/)
     const ossature = lire('console/ossature.css')
-    expect(ossature).toContain(":root[data-notifications-haut] .ossature[data-forme='etroite'] {")
-    expect(ossature).toMatch(/--ossature-pile: max\(0px, var\(--notifications-bas\) \+ var\(--esp-2\) - var\(--barre-h\)\);\s*--ossature-barre: calc\(var\(--barre-h\) \+ var\(--ossature-pile\)\);/)
-    expect(ossature).toMatch(/:root\[data-notifications-haut\] \.ossature\[data-forme='etroite'\] > \.ossature-contenu \{\s*padding-block-start: var\(--ossature-pile\);/)
+    // L'habillage collant dépend de la forme (rien en large, la barre haute en étroit). La réserve de la pile, elle, vaut pour
+    // les deux formes : aucune règle de la pile ne nomme une forme.
+    expect(ossature).toMatch(/\.ossature \{\s*--ossature-habillage: 0px;\s*--ossature-barre: var\(--ossature-habillage\);/)
+    expect(ossature).toMatch(/\.ossature\[data-forme='etroite'\] \{\s*--ossature-habillage: var\(--barre-h\);\s*\}/)
+    expect(ossature).toMatch(
+      /:root\[data-notifications-haut\] \.ossature \{\s*--ossature-pile: max\(0px, var\(--notifications-bas\) \+ var\(--esp-2\) - var\(--ossature-habillage\)\);\s*--ossature-barre: calc\(var\(--ossature-habillage\) \+ var\(--ossature-pile\)\);/,
+    )
+    expect(ossature).toMatch(/:root\[data-notifications-haut\] \.ossature > \.ossature-contenu \{\s*padding-block-start: var\(--ossature-pile\);/)
+    expect(ossature).not.toMatch(/\[data-notifications-haut\][^{]*data-forme/)
     // Les pages « application » et ce qui colle sous la barre lisent --ossature-barre : la pile y est comptée.
     for (const [feuille, regle] of [
       ['console/terminal.css', 'block-size: calc(100dvh - var(--ossature-barre, 0px));'],
       ['console/cerveau.css', 'block-size: calc(100dvh - var(--ossature-barre, 0px));'],
       ['console/journal.css', 'inset-block-start: var(--ossature-barre);'],
+      ['console/reglages.css', 'inset-block-start: var(--ossature-barre);'],
     ] as const)
       expect(lire(feuille), feuille).toContain(regle)
+  })
+
+  it('la pile est en haut à droite à toutes les largeurs : aucune requête de largeur ne la déplace (CD, arbitrage P5-P1 §1)', () => {
+    const css = lire('composants/notification.css').replace(/\/\*[\s\S]*?\*\//g, '')
+    expect(css).not.toMatch(/@media[^{]*width/)
+    const piece = /(?:^|\})\s*\.notifications \{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(piece).toMatch(/inset-inline-end: var\(--esp-4\);/)
+    expect(piece).toMatch(/inset-block: var\(--notifications-haut, var\(--esp-4\)\) auto;/)
+    expect(piece).toMatch(/flex-direction: column;/)
+    expect(piece).not.toMatch(/inset-block-end/)
+    // Le filet entre les deux piles est au-dessus de celle des autres notifications, qui suit les erreurs dans l'axe.
+    expect(css).toMatch(/\.notifications-pile\[role='status'\]:not\(:empty\):has\(\+ \.notifications-pile:not\(:empty\)\) \{\s*border-block-start: 1px solid var\(--trait\);\s*\}/)
+  })
+
+  it('dans la fenêtre basse, le corps d’un dialogue perd sa marge basse : le pied ferme le panneau (CD, arbitrage P5-P1 §2 bis)', () => {
+    const css = lire('composants/calque.css').replace(/\/\*[\s\S]*?\*\//g, '')
+    const basse = css.slice(css.indexOf('@media (height < 30rem)'))
+    expect(basse).toMatch(/^@media \(height < 30rem\) \{[\s\S]*?\.calque-corps \{\s*overflow: visible;\s*padding-block-end: 0;\s*\}/)
+    // Le pied se serre seulement si son contenu le demande (« Déclarer une cible », voie B du Responsive).
+    expect(basse).toMatch(/^@media \(height < 30rem\) \{[\s\S]*?\.calque-pied:has\(> \[data-pied-serre\]\) \{\s*padding-block: var\(--esp-2\) max\(var\(--esp-2\), env\(safe-area-inset-bottom\)\);\s*\}/)
+    expect(css.slice(0, css.indexOf('@media (height < 30rem)'))).not.toContain('data-pied-serre')
+    // Ailleurs, la marge basse reste : la règle de base garde ses trois valeurs.
+    expect(css).toMatch(/\n\.calque-corps \{[^}]*padding: var\(--esp-2\) var\(--esp-5\) var\(--esp-5\);/)
   })
 
   it('fermer une notification au clavier : le focus passe à la suivante, puis revient d’où il venait (UX C12)', async () => {

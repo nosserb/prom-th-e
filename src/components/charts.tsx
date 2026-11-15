@@ -128,7 +128,7 @@ export function ActivityChart({ days }: { days: readonly DayStat[] }) {
         </li>
       </ul>
       <details className="graphique-valeurs">
-        <summary>Valeurs par jour</summary>
+        <summary>Le tableau, jour par jour</summary>
         <Table caption="Commandes par jour sur 14 jours" columns={COLONNES_DES_JOURS} rows={days} rowKey={(d) => d.date} stack="28" />
       </details>
     </figure>

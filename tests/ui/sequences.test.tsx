@@ -1,17 +1,21 @@
 /**
- * Les séquences de la présentation (P8, note du Motion C-P8 §7.2) : un test par séquence. Minuterie simulée, faux
- * IntersectionObserver qui déclare le cadre visible à 60 %, mouvement réduit faux. Puis, sous `reduce`, l'état final au premier
- * rendu pour les quatre démos.
+ * Les séquences de la présentation (P8 et P9, notes du Motion C-P8 §7.2 et C-P9 §7.2) : un test par séquence. Minuterie
+ * simulée, faux IntersectionObserver qui déclare le cadre visible à 60 %, mouvement réduit faux. Puis, sous `reduce`, l'état
+ * final au premier rendu pour chaque démo, et les replis de δ, ε et ζ (dans jsdom, aucune requête de largeur ne répond vrai :
+ * la fenêtre est étroite).
  * Chaque test lit ce que montre la démo à chaque pas de feu et compare la suite entière à celle attendue : un pas déplacé,
  * retiré ou ajouté, un état sauté ou un ordre changé la casse.
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DemoTerminal } from '@/landing/DemoTerminal.tsx'
+import { Controles } from '@/landing/sections/Controles.tsx'
+import { Fonctionnement } from '@/landing/sections/Fonctionnement.tsx'
+import { Modele } from '@/landing/sections/Modele.tsx'
 import { CommandPalette } from '@/landing/widgets/CommandPalette.tsx'
 import { ModeSwitcher } from '@/landing/widgets/ModeSwitcher.tsx'
 import { PermissionDemo } from '@/landing/widgets/PermissionDemo.tsx'
-import { PAS_FEU } from '@/lib/mouvement.ts'
+import { PAS_FEU, TENUE } from '@/lib/mouvement.ts'
 import { oublierLesEntrees } from '@/lib/useEntree.ts'
 import { avecObservateur, mouvementReduit, voir } from './fauxObservateur.ts'
 
@@ -64,7 +68,7 @@ const fois = (n: number, etat: string): string[] => Array.from({ length: n }, ()
 
 // ------------------------------------------------------------------ β, la validation d'une commande
 
-/** β : la ligne d'appel (son texte, ou le nombre de lignes de la sortie), l'invite, l'option enfoncée. */
+/** β : la ligne d'appel (son texte, ou le nombre de lignes de la sortie), l'invite, l'option enfoncée. L'invite réservée pendant le contrôle n'a pas de rôle : elle ne compte pas. */
 function beta(c: HTMLElement): string {
   const appel = c.querySelector<HTMLElement>('.validation-cadre .tui-appel')
   const bloc = appel?.querySelector('.tui-appel-sortie .tui-bloc')?.textContent ?? ''
@@ -88,6 +92,15 @@ describe('β, la validation d’une commande', () => {
   it('le verdict : « Contrôle de la politique… » au rendu, tenu 4 pas après l’entrée, puis l’invite, et plus aucune minuterie', () => {
     const { container } = render(<PermissionDemo />)
     expect(beta(container)).toBe(CONTROLE)
+    // Pendant le contrôle, l'invite tient déjà sa place : présente, cachée aux lecteurs d'écran, inerte, sans rôle ni option.
+    const reservee = container.querySelector('.validation-cadre .validation-invite[data-reserve]')
+    expect(reservee).toHaveAttribute('aria-hidden', 'true')
+    expect(reservee).toHaveAttribute('inert')
+    expect(reservee).not.toHaveAttribute('role')
+    expect(reservee?.querySelectorAll('[role="option"]')).toHaveLength(0)
+    // Les segments nomment ce que fait la commande, pas son niveau (C-arbitrage-P4-P8 §2).
+    const types = screen.getByRole('group', { name: 'Ce que fait la commande' })
+    expect(within(types).getAllByRole('button').map((b) => b.textContent)).toEqual(['Lit', 'Écrit', 'Supprime'])
     // Sans entrée, rien ne joue : le contrôle attend, aucune minuterie ne tourne.
     avancer(10 * PAS_FEU)
     expect(beta(container)).toBe(CONTROLE)
@@ -95,6 +108,9 @@ describe('β, la validation d’une commande', () => {
     voir(0.6)
     expect(parPas(() => beta(container))).toEqual([...fois(4, CONTROLE), ATTENTE])
     expect(vi.getTimerCount()).toBe(0)
+    // Le verdict tombé, la réserve a laissé la place à l'invite elle-même, une seule.
+    expect(container.querySelector('.validation-invite[data-reserve]')).toBeNull()
+    expect(container.querySelectorAll('.validation-invite')).toHaveLength(1)
   })
 
   it('« Oui » : l’option enfoncée 2 pas, « Exécution… » 6 pas, puis la sortie d’un bloc', () => {
@@ -226,11 +242,215 @@ describe('θ, la palette des commandes', () => {
     expect(champ(container)).toBe('/')
     expect(vi.getTimerCount()).toBe(0)
     fireEvent.click(screen.getByRole('button', { name: 'scope' }))
-    // Le premier caractère part avec le clic, puis un par pas : /scope à 480 ms (la note du Motion dit 600 ms, écart signalé).
+    // Le premier caractère part avec le clic, puis un par pas : /scope à 480 ms (C-P8 corrigée, elle disait 600 ms).
     expect(parPas(() => champ(container))).toEqual(['/s', '/sc', '/sco', '/scop', '/scope'])
     const options = within(screen.getByRole('listbox', { name: 'Commandes de la TUI' })).getAllByRole('option')
     expect(options.map((o) => o.querySelector('.palette-nom')?.textContent)).toEqual(['/perimetre'])
     expect(container.querySelector('.palette-bloc > p.sr')).toHaveTextContent('1 commande')
+  })
+})
+
+// ------------------------------------------------------------------ δ, le trajet d'une commande
+
+/** δ : le numéro de l'étape en cours, ou la légende quand aucune ne l'est, puis les étapes refusées. */
+function delta(c: HTMLElement): string {
+  const courante = c.querySelector('.trajet-etape[aria-current="step"] .trajet-numero')?.textContent
+  const refusees = [...c.querySelectorAll('.trajet-etape[data-etat="refusee"] .trajet-numero')].map((n) => n.textContent)
+  const vu = courante ?? c.querySelector('.trajet-legende')?.textContent ?? ''
+  return refusees.length > 0 ? `${vu} (${refusees.join(', ')} refusée)` : vu
+}
+
+const LECTURE = 'Lecture : les 8 étapes.'
+const REFUS = 'Refusée à l’étape 5 : ni validation ni exécution.'
+/** 01 à 04, deux pas chacune, puis 05 « Politique » tenue quatre pas : le début commun aux deux trajets. */
+const JUSQUA_LA_POLITIQUE = [...fois(2, '01'), ...fois(2, '02'), ...fois(2, '03'), ...fois(2, '04'), ...fois(4, '05')]
+
+describe('δ, le trajet d’une commande', () => {
+  it('lecture : l’étape 1 et aucune minuterie avant l’entrée, puis chaque étape à son pas, les deux barrières tenues, puis la légende de fin', () => {
+    const { container } = render(<Fonctionnement />)
+    expect(container.querySelector('.trajet-legende')?.textContent).toBe('Étape 1 sur 8 : Interpréteur.')
+    avancer(10 * PAS_FEU)
+    expect(vi.getTimerCount()).toBe(0)
+    voir(0.6)
+    expect(parPas(() => delta(container))).toEqual([...JUSQUA_LA_POLITIQUE, ...fois(6, '06'), ...fois(2, '07'), ...fois(2, '08'), LECTURE])
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('« Refusée » : 01 à 05, puis le refus tombe sur 05 avec 08 en cours deux pas, puis 06 et 07 non atteintes, 08 passée, la légende lue', () => {
+    const { container } = render(<Fonctionnement />)
+    voir(0.6)
+    fireEvent.click(within(screen.getByRole('group', { name: 'Trajet d’une commande' })).getByRole('button', { name: 'Refusée' }))
+    expect(parPas(() => delta(container))).toEqual([...JUSQUA_LA_POLITIQUE, ...fois(2, '08 (05 refusée)'), `${REFUS} (05 refusée)`])
+    const etapes = [...container.querySelectorAll<HTMLElement>('.trajet-etape')]
+    expect(etapes.map((e) => e.dataset.etat)).toEqual(['passee', 'passee', 'passee', 'passee', 'refusee', 'non-atteinte', 'non-atteinte', 'passee'])
+    expect(etapes.map((e) => e.querySelector('.trajet-mot')?.textContent ?? '')).toEqual(['', '', '', '', 'Refusée', 'non atteinte', 'non atteinte', ''])
+    const legende = container.querySelector('.trajet-legende')
+    expect(legende?.textContent).toBe(REFUS)
+    // Après un geste, la légende est lue.
+    expect(legende).toHaveAttribute('aria-live', 'polite')
+  })
+})
+
+// ------------------------------------------------------------------ ε, le banc d'essai
+
+/** ε : le titre de l'image montrée, le segment enfoncé, la colonne du détail marquée comme lue. */
+function epsilon(c: HTMLElement): string {
+  const titre = c.querySelector('.graphe-banc-image[data-etat="montre"] .graphe-banc-titre')?.textContent
+  const segment = c.querySelector('.modele-images [aria-pressed="true"]')?.textContent
+  const lue = [...c.querySelectorAll('.modele-tableau thead th[data-lue]')].map((th) => th.textContent).join(', ') || 'aucune'
+  return `${titre} | ${segment} | ${lue}`
+}
+
+const S42 = 'Note sur 3, seed 42 | Seed 42 | Note s42'
+const S7 = 'Note sur 3, seed 7 | Seed 7 | Note s7'
+const MOYENNE = 'Note moyenne sur 3 | Moyenne | aucune'
+
+/** La ligne d'un modèle dans le graphique. */
+function ligne(c: HTMLElement, nom: string): HTMLElement {
+  const l = [...c.querySelectorAll<HTMLElement>('.graphe-banc-ligne')].find((x) => x.querySelector('.graphe-banc-nom')?.firstChild?.textContent === nom)
+  if (!l) throw new Error(`pas de ligne ${nom}`)
+  return l
+}
+const valeur = (l: HTMLElement): string => l.querySelector('.graphe-banc-valeur')?.textContent ?? ''
+const segmentBanc = (nom: string): HTMLElement => within(screen.getByRole('group', { name: 'Image du banc d’essai' })).getByRole('button', { name: nom })
+
+describe('ε, le banc d’essai', () => {
+  it('à l’entrée : la seed 42 tenue 14 pas, la seed 7 14 pas, puis la moyenne. Le segment et la colonne lue suivent l’image', () => {
+    const { container } = render(<Modele />)
+    expect(epsilon(container)).toBe(S42)
+    avancer(10 * PAS_FEU)
+    expect(vi.getTimerCount()).toBe(0)
+    voir(0.6)
+    expect(TENUE).toBe(14 * PAS_FEU)
+    expect(parPas(() => epsilon(container))).toEqual([...fois(14, S42), ...fois(14, S7), MOYENNE])
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('les trois images : sans mesure en seed 7, ni barre ni note mais « une seule seed » ; WhiteRabbitNeo à « ≈ 1,0 » partout ; la barre de la moyenne mesure la valeur affichée', () => {
+    const { container } = render(<Modele />)
+    for (const [image, attendue] of [
+      ['Seed 42', S42],
+      ['Seed 7', S7],
+      ['Moyenne', MOYENNE],
+    ] as const) {
+      fireEvent.click(segmentBanc(image))
+      expect(epsilon(container)).toBe(attendue)
+      expect(valeur(ligne(container, 'WhiteRabbitNeo')), image).toBe('≈ 1,0')
+      const sansMesure = image === 'Seed 7'
+      for (const nom of ['qwen3.5:9b', 'deephat']) {
+        const l = ligne(container, nom)
+        expect(l.querySelector('.graphe-banc-barre') === null, `${nom}, ${image}`).toBe(sansMesure)
+        expect(valeur(l) === 'une seule seed', `${nom}, ${image}`).toBe(sansMesure)
+        expect(l.querySelector('.graphe-banc-piste')?.getAttribute('data-mesure') === 'aucune', `${nom}, ${image}`).toBe(sansMesure)
+      }
+    }
+    // Moyenne : foundation-sec affiche 1,74 (1,735 dans data.ts), sa barre fait 1,74.
+    const fs = ligne(container, 'foundation-sec')
+    expect(valeur(fs)).toBe('1,74')
+    expect(fs.querySelector<HTMLElement>('.graphe-banc-piste')?.style.getPropertyValue('--valeur')).toBe('1.74')
+  })
+
+  it('un clic sur « Seed 7 » pendant la lecture prend la main : plus aucune minuterie, et l’image choisie est lue', () => {
+    const { container } = render(<Modele />)
+    voir(0.6)
+    avancer(3 * PAS_FEU)
+    expect(epsilon(container)).toBe(S42)
+    fireEvent.click(segmentBanc('Seed 7'))
+    expect(vi.getTimerCount()).toBe(0)
+    expect(epsilon(container)).toBe(S7)
+    const lue = container.querySelector('.modele-banc > p.sr')
+    expect(lue).toHaveAttribute('aria-live', 'polite')
+    expect(lue?.textContent).toBe('Note sur 3, seed 7.')
+    avancer(40 * PAS_FEU)
+    expect(epsilon(container)).toBe(S7)
+  })
+
+  it('l’infobulle : un appui du doigt l’ouvre, le doigt qui sort ne la ferme pas, un appui ailleurs la ferme ; Échap la ferme après un focus', () => {
+    const { container } = render(<Modele />)
+    const redsage = ligne(container, 'RedSage-Qwen3-8B')
+    fireEvent.pointerDown(redsage, { pointerType: 'touch' })
+    expect(within(redsage).getByRole('tooltip')).toBeInTheDocument()
+    // React tire onPointerLeave d'un pointerout vers un élément hors de la ligne.
+    fireEvent.pointerOut(redsage, { pointerType: 'touch', relatedTarget: document.body })
+    expect(within(redsage).getByRole('tooltip')).toBeInTheDocument()
+    fireEvent.pointerDown(document.body, { pointerType: 'touch' })
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    act(() => redsage.focus())
+    expect(within(redsage).getByRole('tooltip')).toBeInTheDocument()
+    fireEvent.keyDown(redsage, { key: 'Escape' })
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+})
+
+// ------------------------------------------------------------------ M10, ζ
+
+describe('une entrée par chargement (M10), et ζ immobile', () => {
+  it('un second passage dans la vue ne rejoue ni δ ni ε', () => {
+    const { container } = render(
+      <>
+        <Fonctionnement />
+        <Modele />
+      </>,
+    )
+    voir(0.6)
+    parPas(() => `${delta(container)} · ${epsilon(container)}`)
+    expect(delta(container)).toBe(LECTURE)
+    expect(epsilon(container)).toBe(MOYENNE)
+    voir(0)
+    voir(0.6)
+    expect(vi.getTimerCount()).toBe(0)
+    avancer(40 * PAS_FEU)
+    expect(delta(container)).toBe(LECTURE)
+    expect(epsilon(container)).toBe(MOYENNE)
+  })
+
+  it('ζ : aucune minuterie, ni au rendu ni à l’entrée', () => {
+    render(<Controles />)
+    expect(vi.getTimerCount()).toBe(0)
+    voir(0.6)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+// ------------------------------------------------------------------ Replis en étroit
+
+describe('en étroit, δ, ε et ζ se replient sans rien retirer du DOM', () => {
+  /** Un repli : la zone porte data-plie, le bouton dit ce qu'il ouvre ; un clic ôte data-plie et le bouton dit ce qu'il replie. */
+  function deplier(zone: Element | null, ouvrir: string, replier: string): void {
+    expect(zone).toHaveAttribute('data-plie')
+    const bouton = screen.getByRole('button', { name: ouvrir })
+    expect(bouton).toHaveAttribute('aria-expanded', 'false')
+    expect(bouton).toHaveAttribute('aria-controls', zone?.id)
+    fireEvent.click(bouton)
+    expect(zone).not.toHaveAttribute('data-plie')
+    expect(bouton).toHaveAccessibleName(replier)
+    expect(bouton).toHaveAttribute('aria-expanded', 'true')
+  }
+
+  it('ζ : les 10 contrôles dans le DOM, « Tout afficher (10 contrôles) » puis « Replier la liste »', () => {
+    const { container } = render(<Controles />)
+    const releve = container.querySelector('.controles-releve')
+    expect(releve?.querySelectorAll('tbody tr')).toHaveLength(10)
+    deplier(releve, 'Tout afficher (10 contrôles)', 'Replier la liste')
+    expect(releve?.querySelectorAll('tbody tr')).toHaveLength(10)
+  })
+
+  it('ε : le détail et la fiche, chacun sous son bouton, leur contenu dans le DOM', () => {
+    const { container } = render(<Modele />)
+    const zone = container.querySelector('.modele-tableau-zone')
+    expect(zone?.querySelectorAll('tbody tr')).toHaveLength(5)
+    deplier(zone, 'Afficher le détail (5 modèles)', 'Replier le détail')
+    const fiche = container.querySelector('.modele-fiche-corps')
+    expect(fiche?.querySelectorAll('dt')).toHaveLength(5)
+    deplier(fiche, 'Afficher la fiche et l’extrait du prompt', 'Replier la fiche')
+  })
+
+  it('δ : le texte des 8 étapes dans le DOM, numéros et titres toujours là', () => {
+    const { container } = render(<Fonctionnement />)
+    const etapes = container.querySelector('.trajet-etapes')
+    for (const partie of ['.trajet-texte', '.trajet-numero', '.trajet-titre']) expect(etapes?.querySelectorAll(partie), partie).toHaveLength(8)
+    deplier(etapes, 'Afficher le détail des 8 étapes', 'Masquer le détail des étapes')
+    expect(etapes?.querySelectorAll('.trajet-texte')).toHaveLength(8)
   })
 })
 
@@ -266,6 +486,22 @@ describe('sous mouvement réduit, chaque démo montre son état final au premier
     fireEvent.click(screen.getByRole('button', { name: 'Commande directe' }))
     expect(eta(container)).toBe(direct('ipconfig /all'))
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('δ : la lecture finie, toutes les étapes passées ; ε : la moyenne, « Moyenne » enfoncé', () => {
+    const { container } = render(
+      <>
+        <Fonctionnement />
+        <Modele />
+      </>,
+    )
+    expect(delta(container)).toBe(LECTURE)
+    expect([...container.querySelectorAll<HTMLElement>('.trajet-etape')].every((e) => e.dataset.etat === 'passee')).toBe(true)
+    expect(epsilon(container)).toBe(MOYENNE)
+    voir(1)
+    expect(vi.getTimerCount()).toBe(0)
+    expect(delta(container)).toBe(LECTURE)
+    expect(epsilon(container)).toBe(MOYENNE)
   })
 
   it('θ : le champ vide, et l’alias posé d’un coup', () => {

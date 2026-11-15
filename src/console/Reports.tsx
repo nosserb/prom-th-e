@@ -17,7 +17,7 @@ import { ago, dateTime, fr, plural, SEVERITY_LABEL } from '@/lib/format.ts'
 import { href } from '@/lib/router.ts'
 import { api, errorMessage } from '@/services/api.ts'
 import { useLoad, useStatus, useToast } from '@/services/stores.tsx'
-import { actionable, bilan, cibleEnPhrase, countBySeverity, nomDuModule, parGravite } from './auditUtils.ts'
+import { actionable, apresSuppression, bilan, cibleEnPhrase, countBySeverity, nomDuModule, parGravite } from './auditUtils.ts'
 import { Cible, Constat, Historique, ResultatCourt, ResultatDAudit, SupprimerUnPassage } from './auditViews.tsx'
 import '@/styles/console/rapports.css'
 
@@ -172,6 +172,7 @@ export default function ReportsPage() {
           <SupprimerUnPassage
             run={suppression}
             titre={titreDe(suppression.module)}
+            apres={apresSuppression(suppression, passages)}
             onClose={() => setSuppression(null)}
             onSupprime={(id) => {
               setSuppression(null)

@@ -1,6 +1,6 @@
 /**
- * Réglages (P6 : ARB 3.4 et 1.1 ligne 11, U1, critère 16, UX 4.8, DEC 6, RESP 5.3 et 5.4 ligne 3, MVT 5). Cerveau, moteur
- * d'exécution, dossiers autorisés, liste blanche, serveur local.
+ * Réglages (P6 : ARB 3.4 et 1.1 ligne 11, U1, critère 16, UX 4.8, DEC 6, RESP 5.3 et 5.4 ligne 3, MVT 5, C-arbitrage-P6).
+ * Moteur d'exécution, cerveau, dossiers autorisés, liste blanche, serveur local.
  *
  * Frictions alignées sur le risque (DEC 6, UX 4.8) : désactiver le mode contraint ou la confirmation des lectures, retirer un
  * dossier autorisé, débloquer une commande ouvrent une confirmation, qui dit ce qu'on perd. Débloquer garde la saisie du nom.
@@ -26,9 +26,12 @@ import { Level } from '@/components/Status.tsx'
 import { Segmented } from '@/components/Tabs.tsx'
 import { PageHead } from '@/components/Text.tsx'
 import { fr, num, plural } from '@/lib/format.ts'
+import { gesteVu } from '@/lib/geste.ts'
+import { enLocal } from '@/lib/reseau.ts'
+import type { PartieDesReglages } from '@/lib/router.ts'
 import { pxParRem, SEUIL_HAUTEUR_REM } from '@/lib/seuils.ts'
 import { api, errorMessage } from '@/services/api.ts'
-import { useLoad, useStatus, useToast } from '@/services/stores.tsx'
+import { useLoad, useStatus, useToast, type ToastTone } from '@/services/stores.tsx'
 import '@/styles/console/reglages.css'
 
 type Bascule = 'constrainedLanguage' | 'confirmRead'
@@ -36,8 +39,8 @@ type FiltreNiveau = CatalogLevel | 'all'
 type Partie = 'cerveau' | 'moteur' | 'dossiers' | 'blanche' | 'serveur'
 
 const PARTIES: readonly { id: Partie; label: string }[] = [
-  { id: 'cerveau', label: 'Cerveau' },
   { id: 'moteur', label: 'Moteur' },
+  { id: 'cerveau', label: 'Cerveau' },
   { id: 'dossiers', label: 'Dossiers' },
   { id: 'blanche', label: 'Liste blanche' },
   { id: 'serveur', label: 'Serveur' },
@@ -64,6 +67,18 @@ const DESACTIVER: Record<Bascule, { titre: string; perte: string; fait: string }
   },
 }
 const ACTIVER: Record<Bascule, string> = { constrainedLanguage: 'Mode contraint activé', confirmRead: 'Confirmation des lectures activée' }
+
+interface Enregistrement {
+  toutDeSuite?: boolean
+  ton?: Extract<ToastTone, 'ok' | 'info'>
+}
+const TOUT_DE_SUITE: Enregistrement = { toutDeSuite: true }
+/**
+ * Un changement qui élargit ce que Prométhée peut exécuter ou écrire : sa notification prend le ton neutre, pas le vert d'une
+ * réussite (C-arbitrage-P6 §3). Désactiver le mode contraint ou la confirmation des lectures, débloquer une commande, ajouter
+ * un dossier autorisé, ajouter une commande à ta liste. Le reste, protections rendues comprises, garde le vert.
+ */
+const RELACHE: Enregistrement = { ton: 'info' }
 /** La catégorie des commandes que tu ajoutes (server/status.ts) : son groupe vient en premier, ouvert. */
 const TA_LISTE = 'liste personnelle'
 /** La phrase d'en-tête, la même pendant la lecture, en cas d'erreur et une fois les réglages lus. */
@@ -192,7 +207,8 @@ function Titre({ partie, children }: { partie: Partie; children: string }) {
   )
 }
 
-export default function SettingsPage() {
+/** `partie` : la partie de l'adresse (`#console-reglages-liste-blanche`), posée par Shell.tsx depuis la route. */
+export default function SettingsPage({ partie }: { partie?: PartieDesReglages }) {
   const settings = useLoad<Settings>('/api/settings')
   const policy = useLoad<{ items: CatalogItem[] }>('/api/policy')
   const { status, refresh } = useStatus()
@@ -224,12 +240,29 @@ export default function SettingsPage() {
   const [entete, setEntete] = useState<HTMLTableSectionElement | null>(null)
   const { collante, hauteur } = useCollante(barre, entete)
 
+  // Arrivée par l'adresse d'une partie : le lien d'un refus vers la liste blanche (C-arbitrage-P6 §1), celui du tableau de bord
+  // vers le serveur. Une fois les réglages lus, le titre de la partie en haut de la vue, et le focus sur lui après un geste, comme
+  // le titre d'une page (lib/geste.ts). Une image plus tard : App.tsx remet la page en haut à chaque changement d'adresse, après
+  // les effets de la page. Le titre de la liste blanche s'appelle `reglages-blanche`, les autres `reglages-<partie>`.
+  const lus = s !== undefined && s !== null
+  useEffect(() => {
+    if (!partie || !lus) return
+    const image = requestAnimationFrame(() => {
+      const titre = document.getElementById(partie === 'liste-blanche' ? 'reglages-blanche' : `reglages-${partie}`)
+      if (!titre) return
+      if (gesteVu()) titre.focus({ preventScroll: true })
+      titre.scrollIntoView({ block: 'start' })
+    })
+    return () => cancelAnimationFrame(image)
+  }, [partie, lus])
+
   /**
    * Enregistre un changement. La réponse du serveur fait foi ; seule la dernière requête partie l'écrit, pour qu'une réponse
    * lente n'efface pas une plus récente. `toutDeSuite` : l'écran prend la valeur avant la réponse (modèle, adresse, délais), et
-   * revient en arrière sur un refus. Jamais pour une protection.
+   * revient en arrière sur un refus. Jamais pour une protection. `ton` : celui du toast de réussite, `info` quand le changement
+   * relâche une protection (`RELACHE`), le vert sinon.
    */
-  const save = async (patch: SettingsPatch, fait: string, toutDeSuite = false): Promise<boolean> => {
+  const save = async (patch: SettingsPatch, fait: string, { toutDeSuite = false, ton = 'ok' }: Enregistrement = {}): Promise<boolean> => {
     const n = ++sequence.current
     if (toutDeSuite) {
       setLocal((avant) => {
@@ -240,7 +273,7 @@ export default function SettingsPage() {
     try {
       const apres = await api<Settings>('PUT', '/api/settings', patch)
       if (n === sequence.current) setLocal(apres)
-      toast('ok', fait)
+      toast(ton, fait)
       if (patch.allowlist) policy.reload()
       if (patch.model !== undefined) models.reload()
       refresh()
@@ -320,7 +353,7 @@ export default function SettingsPage() {
     const root = dossier.trim()
     if (!root) return
     setAjout('dossier')
-    void save({ engine: { roots: [...s.engine.roots, root] } }, 'Dossier autorisé ajouté').then((ok) => {
+    void save({ engine: { roots: [...s.engine.roots, root] } }, 'Dossier autorisé ajouté', RELACHE).then((ok) => {
       setAjout(null)
       if (ok) setDossier('')
     })
@@ -330,7 +363,7 @@ export default function SettingsPage() {
     const name = commande.trim()
     if (!name) return
     setAjout('commande')
-    void save({ allowlist: { custom: [...s.allowlist.custom.filter((c) => c.name.toLowerCase() !== name.toLowerCase()), { name, level: niveauAjoute }] } }, `${name} ajoutée à ta liste`).then((ok) => {
+    void save({ allowlist: { custom: [...s.allowlist.custom.filter((c) => c.name.toLowerCase() !== name.toLowerCase()), { name, level: niveauAjoute }] } }, `${name} ajoutée à ta liste`, RELACHE).then((ok) => {
       setAjout(null)
       if (ok) setCommande('')
     })
@@ -364,10 +397,29 @@ export default function SettingsPage() {
           ))}
         </nav>
 
+        {/* Moteur d'abord (C-arbitrage-P6 §1) : la première vue montre les deux protections qui décident de ce qui s'exécute. En
+            deux colonnes, l'ordre du DOM est celui de la lecture : le Moteur en entier, puis le Cerveau (§2). Ni `order` ni
+            `tabindex` positif. */}
         <div className="reglages-colonnes">
+          <Band labelledBy="reglages-moteur" className="reglages-partie" head={<Titre partie="moteur">Moteur d’exécution</Titre>}>
+            <Switch
+              label="Mode de langage contraint"
+              description="PowerShell bloque lui-même les appels .NET pendant l’exécution, en plus de la liste blanche."
+              checked={s.engine.constrainedLanguage}
+              onChange={(v) => basculer('constrainedLanguage', v)}
+            />
+            <Switch
+              label="Confirmer aussi les commandes de lecture"
+              description="Sans cette option, une lecture tapée dans le terminal part directement. Les commandes proposées par le modèle demandent toujours ton accord."
+              checked={s.engine.confirmRead}
+              onChange={(v) => basculer('confirmRead', v)}
+            />
+            <Delai label="Délai maximal d’une commande" help="De 10 à 300 s." value={s.engine.timeoutSec} min={10} max={300} step={10} onCommit={(v) => save({ engine: { timeoutSec: v } }, 'Délai enregistré', TOUT_DE_SUITE)} />
+          </Band>
+
           <Band labelledBy="reglages-cerveau" className="reglages-partie" head={<Titre partie="cerveau">Cerveau</Titre>}>
             <Field label="Modèle utilisé" help="Seuls les modèles qui gèrent les outils peuvent proposer des commandes.">
-              <Select value={s.model ?? models.data?.selected ?? ''} disabled={modeles.length === 0} onChange={(e) => void save({ model: e.target.value }, 'Modèle changé', true)}>
+              <Select value={s.model ?? models.data?.selected ?? ''} disabled={modeles.length === 0} onChange={(e) => void save({ model: e.target.value }, 'Modèle changé', TOUT_DE_SUITE)}>
                 {modeles.length === 0 ? <option value="">{status?.ollama.available ? 'Chargement des modèles' : 'Ollama injoignable'}</option> : null}
                 {modeles.map((m) => (
                   <option key={m.name} value={m.name}>
@@ -380,7 +432,7 @@ export default function SettingsPage() {
               className="reglages-rangee"
               onSubmit={(e) => {
                 e.preventDefault()
-                if (url !== null) void save({ ollama: { baseUrl: url.trim() } }, 'Adresse d’Ollama enregistrée', true).then((ok) => ok && setUrl(null))
+                if (url !== null) void save({ ollama: { baseUrl: url.trim() } }, 'Adresse d’Ollama enregistrée', TOUT_DE_SUITE).then((ok) => ok && setUrl(null))
               }}
             >
               <Field label="Adresse d’Ollama" help="Par défaut, la variable OLLAMA_HOST, sinon 127.0.0.1:11434." className="reglages-champ">
@@ -399,24 +451,8 @@ export default function SettingsPage() {
               min={30}
               max={600}
               step={30}
-              onCommit={(v) => save({ ollama: { replyTimeoutSec: v } }, 'Délai enregistré', true)}
+              onCommit={(v) => save({ ollama: { replyTimeoutSec: v } }, 'Délai enregistré', TOUT_DE_SUITE)}
             />
-          </Band>
-
-          <Band labelledBy="reglages-moteur" className="reglages-partie" head={<Titre partie="moteur">Moteur d’exécution</Titre>}>
-            <Switch
-              label="Mode de langage contraint"
-              description="PowerShell bloque lui-même les appels .NET pendant l’exécution, en plus de la liste blanche."
-              checked={s.engine.constrainedLanguage}
-              onChange={(v) => basculer('constrainedLanguage', v)}
-            />
-            <Switch
-              label="Confirmer aussi les commandes de lecture"
-              description="Sans cette option, une lecture tapée dans le terminal part directement. Les commandes proposées par le modèle demandent toujours ton accord."
-              checked={s.engine.confirmRead}
-              onChange={(v) => basculer('confirmRead', v)}
-            />
-            <Delai label="Délai maximal d’une commande" help="De 10 à 300 s." value={s.engine.timeoutSec} min={10} max={300} step={10} onCommit={(v) => save({ engine: { timeoutSec: v } }, 'Délai enregistré', true)} />
           </Band>
         </div>
 
@@ -551,7 +587,14 @@ export default function SettingsPage() {
               {status?.server.version ?? '…'}
             </Fact>
             <Fact label="Écoute">
-              <span className="t-donnee">{status?.server.listen ?? '…'}</span>, inaccessible depuis le réseau
+              {/* Le même test que le tableau de bord (lib/reseau.ts) : « inaccessible » seulement pour la boucle locale. */}
+              {status ? (
+                <>
+                  <span className="t-donnee">{status.server.listen}</span>, {enLocal(status.server.listen) ? 'inaccessible' : 'accessible'} depuis le réseau
+                </>
+              ) : (
+                <span className="t-donnee">…</span>
+              )}
             </Fact>
             <Fact label="Données" literal>
               {status?.server.dataDir ?? '…'}
@@ -569,7 +612,7 @@ export default function SettingsPage() {
             onConfirm={() => {
               const quoi = aDesactiver
               setADesactiver(null)
-              void save({ engine: { [quoi]: false } }, DESACTIVER[quoi].fait)
+              void save({ engine: { [quoi]: false } }, DESACTIVER[quoi].fait, RELACHE)
             }}
           >
             <p>{DESACTIVER[aDesactiver].perte}</p>
@@ -606,7 +649,7 @@ export default function SettingsPage() {
             onConfirm={() => {
               const item = aDebloquer
               setADebloquer(null)
-              void save({ allowlist: { unlocked: [...s.allowlist.unlocked, cle(item.name)] } }, `${item.name} débloquée`)
+              void save({ allowlist: { unlocked: [...s.allowlist.unlocked, cle(item.name)] } }, `${item.name} débloquée`, RELACHE)
             }}
           >
             <Message level={aDebloquer.level}>{aDebloquer.note ? capitale(aDebloquer.note) : EFFET[aDebloquer.level]}</Message>

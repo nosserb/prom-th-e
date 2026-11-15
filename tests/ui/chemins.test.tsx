@@ -7,9 +7,9 @@
  * jsdom ne mesure rien : pour replier la liste, ResizeObserver est simulé et la liste des chemins déclare plus de contenu que de
  * place (reprise de .equipe/ux-p3-chemins-replies.test.tsx).
  */
-import { isInaccessible, render, screen } from '@testing-library/react'
+import { isInaccessible, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CommandConfirm, PHRASE_DU_NIVEAU, type PreviewAConfirmer } from '@/components/CommandConfirm.tsx'
+import { CASE_SENSIBLE, CommandConfirm, PHRASE_DU_NIVEAU, type PreviewAConfirmer } from '@/components/CommandConfirm.tsx'
 
 const echappe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const DOCS = String.raw`C:\Users\toi\Documents`
@@ -140,5 +140,46 @@ describe('confirmation qui écrit six chemins : la description les lit tous, une
     // Ce que la page montre : chaque chemin une fois, dans la région.
     const region = screen.getByRole('region', { name: REGION })
     for (const chemin of CHEMINS) expect(fois(region.textContent ?? '', chemin)).toBe(1)
+  })
+})
+
+/**
+ * Les bornes, que les six chemins ne touchent pas (reprise du banc de description de l’UX, qui ne faisait qu’imprimer).
+ * Un seul chemin se lit sans nombre (primitives.test.tsx, CommandConfirm). Le nombre paraît dès deux, lu et vu. Une commande
+ * qui contacte le réseau sans rien écrire fait lire « Contacte » et ses hôtes, sans « Écrit dans », et le montre avant la case.
+ */
+describe('confirmation : le nombre de chemins dès deux, « Contacte » sans chemin', () => {
+  it('deux chemins : « Écrit dans 2 chemins », dans la description et au-dessus de la liste, chaque chemin une fois', () => {
+    const deux = CHEMINS.slice(0, 2)
+    const commande = deux.map((c) => `Get-Date | Out-File ${c}`).join('; ')
+    const apercu: PreviewAConfirmer = { ...ECRIT, command: commande, verdict: { ...ECRIT.verdict, writes: deux, commands: ECRIT.verdict.commands.slice(0, 4) } }
+    render(<CommandConfirm preview={apercu} origine="modele" onConfirm={rien} onCancel={rien} />)
+    const fenetre = screen.getByRole('alertdialog', { name: 'Exécuter cette commande ?' })
+    expect(fenetre).toHaveAccessibleDescription(
+      new RegExp(`^${echappe(commande)}\\s*Sensible\\s*${echappe(PHRASE_DU_NIVEAU.sensitive)}\\s*Écrit dans 2 chemins\\s*${deux.map(echappe).join('\\s*')}$`),
+    )
+    expect(within(fenetre).getByText((_, el) => el?.tagName === 'DT' && el.textContent === 'Écrit dans 2 chemins')).toBeInTheDocument()
+    // La commande cite déjà les chemins : on compte après le titre.
+    const lue = descriptionCommeChrome(fenetre)
+    const apresTitre = lue.slice(lue.indexOf('Écrit dans'))
+    for (const chemin of deux) expect(fois(apresTitre, chemin), chemin).toBe(1)
+  })
+
+  it('le réseau seul : « Contacte » et les hôtes après le niveau, sans « Écrit dans », et « Contacte » avant la case', () => {
+    const hotes = ['example.org:443', 'example.net:22']
+    const apercu: PreviewAConfirmer = {
+      ...ECRIT,
+      command: CONTACTE,
+      verdict: { ...ECRIT.verdict, writes: [], network: hotes, commands: [{ ...C, name: 'Test-NetConnection', level: 'sensitive' }] },
+    }
+    render(<CommandConfirm preview={apercu} origine="toi" onConfirm={rien} onCancel={rien} />)
+    const fenetre = screen.getByRole('alertdialog', { name: 'Exécuter cette commande ?' })
+    expect(fenetre).toHaveAccessibleDescription(
+      new RegExp(`^${echappe(CONTACTE)}\\s*Sensible\\s*${echappe(PHRASE_DU_NIVEAU.sensitive)}\\s*Contacte\\s*${echappe(hotes.join(', '))}$`),
+    )
+    expect(within(fenetre).queryByText(/Écrit dans/)).toBeNull()
+    const contacte = within(fenetre).getByText('Contacte')
+    const accord = within(fenetre).getByRole('checkbox', { name: CASE_SENSIBLE })
+    expect(contacte.compareDocumentPosition(accord) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })

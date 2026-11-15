@@ -46,3 +46,19 @@ export function useAuMoins(rem: number): boolean {
   )
   return useSyncExternalStore(suivre, () => requete(rem)?.matches ?? false, () => false)
 }
+
+/** La requête de la fenêtre basse, celle des feuilles (echelles.css). */
+export const REQUETE_FENETRE_BASSE = `(height < ${SEUIL_HAUTEUR_REM}rem)`
+
+const fenetreBasse = (): MediaQueryList | null =>
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(REQUETE_FENETRE_BASSE) : null
+const suivreFenetreBasse = (rappel: () => void): (() => void) => {
+  const m = fenetreBasse()
+  m?.addEventListener?.('change', rappel)
+  return () => m?.removeEventListener?.('change', rappel)
+}
+
+/** Vrai tant que la fenêtre fait moins de 30 rem de haut (zoom à 400 %, téléphone couché), suivi. Faux sans `matchMedia`. */
+export function useFenetreBasse(): boolean {
+  return useSyncExternalStore(suivreFenetreBasse, () => fenetreBasse()?.matches ?? false, () => false)
+}

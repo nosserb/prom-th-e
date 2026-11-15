@@ -4,16 +4,26 @@
  * Le graphique : les trois images (seed 42, seed 7, moyenne) ont leur titre et leur phrase empilés dans la même case, la plus
  * haute fixe la hauteur. Une ligne par modèle, de --ligne-min : le nom, puis la piste. La barre fait sa valeur sur 3 de la
  * piste (--valeur, posée par le composant) et saute d'une valeur à l'autre, sans transition. La valeur suit le bout de la
- * barre. Sans mesure (data-mesure="aucune") : ni barre, ni zéro, « une seule seed ». Une seule série (--serie-1).
+ * barre. Sans mesure (data-mesure="aucune") : ni barre, ni zéro, « une seule seed ». Une seule série (--serie-1, neutre). La
+ * barre du modèle choisi (data-choisi, « Prométhée ») est en --or, la couleur de la sélection, comme le filet de sa ligne
+ * dans le détail : une marque de sélection, pas une deuxième série (C-arbitrage-P2-P9 §1).
  * Le détail : défile de côté sous 44 rem de conteneur, première colonne collante, fondu à droite tant qu'il reste à voir
  * (data-fin l'ôte, le focus aussi). Colonne lue (data-lue) sur --surface-2 et filet or sous son en-tête, la ligne de
- * Prométhée (data-choisie) au filet or. Replié en étroit (data-plie).
+ * Prométhée (data-choisie) au filet or. Replié en étroit (data-plie), avec la phrase des thèmes qui le précède.
  * La fiche et les deux faits, côte à côte à partir de 56 rem. En étroit, le corps de la fiche se replie sous son titre
  * (data-plie).
+ * Fins de ligne (recette de P9, §10) : le chapeau, la phrase du graphique et les deux faits, des blocs de 2 ou 3 lignes,
+ * sont équilibrés (balance). pretty laissait « 0 à 3. », « le détail. » et « seed 7. » seuls sur leur ligne, puisqu'il ne
+ * corrige qu'un mot seul. La phrase des thèmes, plus longue, garde pretty.
  * Écrite de l'étroit vers le large.
  * Attributs lus : data-etat (montre), data-choisi, data-mesure, data-plie, data-fin, data-lue, data-choisie, data-pointeur.
  */
 @layer pages {
+  /* Le chapeau est celui de Section : son texte passe dans un bloc à soi pour être équilibré, sans toucher à .partie-chapeau. */
+  .modele-chapeau {
+    display: block;
+    text-wrap: balance;
+  }
   .modele-banc {
     display: grid;
     gap: var(--esp-4);
@@ -48,6 +58,7 @@
     margin: var(--esp-1) 0 0;
     color: var(--texte-2);
     font: var(--t-note);
+    text-wrap: balance;
   }
   .graphe-banc-lignes {
     display: grid;
@@ -92,6 +103,9 @@
     block-size: 0.75rem;
     border-radius: 0 var(--r-controle) var(--r-controle) 0;
     background: var(--serie-1);
+  }
+  .graphe-banc-ligne[data-choisi] .graphe-banc-barre {
+    background: var(--or);
   }
   .graphe-banc-valeur {
     position: absolute;
@@ -174,6 +188,17 @@
     color: var(--texte);
     font: var(--t-interface);
     font-weight: var(--graisse-moyenne);
+  }
+  /* La phrase des thèmes, en tête du détail : repliée avec lui en étroit. */
+  .modele-detail-themes {
+    max-inline-size: 60ch;
+    margin: 0;
+    color: var(--texte-2);
+    font: var(--t-note);
+    text-wrap: pretty;
+  }
+  .modele-detail-themes[data-plie] {
+    display: none;
   }
   .modele-plier {
     display: inline-flex;
@@ -289,6 +314,7 @@
     border-block-end: 1px solid var(--trait);
     color: var(--texte-2);
     font: var(--t-interface);
+    text-wrap: balance;
   }
   .modele-constat > strong {
     color: var(--texte);

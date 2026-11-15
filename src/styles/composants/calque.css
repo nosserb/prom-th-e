@@ -8,6 +8,8 @@
  * Marges du voile : --voile-haut et --voile-bas. En haut, le voile laisse au moins --reserve-notifications, la hauteur de la ligne
  * de compte des notifications repliées (notification.css, N1) : le panneau ne passe jamais sous elle, et sa hauteur maximale en
  * tient compte. Hors voile (panneau posé de l'atelier), les valeurs de repli redonnent les marges du voile par défaut.
+ * En fenêtre basse, la ligne de compte entre dans le panneau, en tête (notification.css, CD arbitrage P5-P1 §2 ter) : la
+ * réserve tombe à 0 et la ligne défile avec le reste.
  */
 .calque-voile {
   --voile-haut: var(--esp-4);
@@ -180,7 +182,9 @@
 }
 
 /* Fenêtre basse (RESP R6, B-decisions 13) : à 320 × 256, un pied rogné laisserait « Annuler » hors de portée. Le voile perd sa
-   marge, le panneau prend toute la hauteur et défile en entier (le corps ne défile plus seul), le linteau s'efface. */
+   marge, le panneau prend toute la hauteur et défile en entier (le corps ne défile plus seul), le linteau s'efface. Le corps
+   perd sa marge basse : le pied ferme le panneau, et ce qui suit la dernière ligne du corps (la case d'une attestation) reste
+   à l'écran avec ce qui la précède (CD, arbitrage P5-P1 §2 bis). */
 @media (height < 30rem) {
   .calque-voile,
   .calque-voile[data-placement='bas'],
@@ -196,6 +200,12 @@
   }
   .calque-corps {
     overflow: visible;
+    padding-block-end: 0;
+  }
+  /* Un pied qui se serre, à la demande de son contenu (data-pied-serre, posé par le dialogue « Déclarer une cible ») : la loi, la
+     case et les boutons tiennent ensemble dans 255 px (CD, arbitrage P5-P1 §2 bis). */
+  .calque-pied:has(> [data-pied-serre]) {
+    padding-block: var(--esp-2) max(var(--esp-2), env(safe-area-inset-bottom));
   }
   .calque-linteau {
     display: none;

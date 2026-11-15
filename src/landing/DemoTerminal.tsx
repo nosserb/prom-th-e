@@ -1,12 +1,14 @@
 /**
  * γ, la TUI en démo (P8 ; MVP 2 γ ; MVT 5 ; RESP 6 ; UX 4.9). Démo reconstituée de la TUI « prmt » : l'interface, les
- * commandes et les messages sont ceux de la TUI, les sorties sont des exemples, et c'est écrit au-dessus de la démo (Demo.tsx).
- * Rien ne s'exécute ici. Les verdicts montrés sont ceux que rend la politique pour ces commandes (data.ts).
+ * commandes et les messages sont ceux de la TUI, les sorties sont des exemples. Le chapeau, au-dessus de la démo (Demo.tsx),
+ * dit que rien ne s'exécute et que les sorties sont des exemples. Les verdicts montrés sont ceux que rend la politique pour ces
+ * commandes (data.ts). Sous l'onglet « Corriger du code », une phrase dit d'où vient l'exercice (DESCRIPTIONS).
  *
  * La session est une suite d'écrans de TUI calculée d'avance, chacun tenu un multiple de PAS_FEU, et jouée par useSequence :
  * une fois, quand 60 % du cadre est visible, puis sur un geste (un scénario, « Rejouer »). « Pause » l'arrête où elle en est.
  * Avant de jouer : l'écran d'accueil. Un geste dans le cadre pendant la lecture, la fin, `reduce` ou l'absence
  * d'IntersectionObserver : la session entière. Le fil des phases, sous le cadre, dit en mots où en est la commande.
+ * La session suit sa sortie jusqu'au bout, la réponse comprise, sauf si tu l'as remontée toi-même.
  * Aucune minuterie hors écran ni onglet caché (useSequence), aucune animation dans le cadre : le curseur est plein et fixe.
  */
 import '@/styles/presentation/tui.css'
@@ -16,6 +18,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { Flame } from '@/components/brand.tsx'
 import { Button } from '@/components/Button.tsx'
 import { TabPanel, Tabs } from '@/components/Tabs.tsx'
+import { fr } from '@/lib/format.ts'
 import { Markdown } from '@/lib/markdown.tsx'
 import type { ModeTui } from '@/lib/modesTui.ts'
 import { PAS_FEU, useReducedMotion } from '@/lib/mouvement.ts'
@@ -68,6 +71,64 @@ export function Ecart({ diff }: { diff: readonly DiffLine[] }) {
   )
 }
 
+/**
+ * Le nom d'une sortie qui défile de côté (texte de l'UX, C-libelles-P8 §9) : « Sortie de » et le premier mot de la commande tel
+ * qu'il est tapé, casse et « .exe » gardés, le premier mot aussi dans un tube. Élidé devant une voyelle : « Sortie d’ipconfig ».
+ */
+export function nomDeSortie(cmd: string): string {
+  const programme = cmd.trim().split(/\s+/)[0] ?? ''
+  return /^[aeiouàâéèêëîïôöùûü]/i.test(programme) ? `Sortie d’${programme}` : `Sortie de ${programme}`
+}
+
+/**
+ * Une sortie en colonnes (C-arbitrage-P8-2 §1) : son texte exact, sans retour à la ligne. Plus large que son cadre, elle défile
+ * de côté et le dit : un fondu à droite tant qu'il reste à voir (tui.css), ôté en bout de défilement (data-fin) et au focus.
+ * Elle devient alors une région nommée qu'on atteint au clavier. Qui tient dans son cadre n'est ni région ni arrêt.
+ * La détection suit celle du détail de ε : à l'insertion, puis au ResizeObserver, au chargement des polices et au défilement.
+ * Le rôle et le nom sont posés après la détection, pas à l'insertion : dans β, la sortie arrive dans une zone aria-live, et
+ * c'est son texte qui doit être annoncé.
+ */
+function SortieEnColonnes({ cmd, lignes }: { cmd: string; lignes: readonly string[] }) {
+  const ref = useRef<HTMLPreElement>(null)
+  const [mesure, setMesure] = useState({ deborde: false, fin: true })
+  const suivre = useCallback((el: HTMLElement): void => {
+    const deborde = el.scrollWidth > el.clientWidth + 1
+    const fin = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1
+    setMesure((m) => (m.deborde === deborde && m.fin === fin ? m : { deborde, fin }))
+  }, [])
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    suivre(el)
+    let vivant = true
+    void document.fonts?.ready.then(() => {
+      if (vivant) suivre(el)
+    })
+    if (typeof ResizeObserver === 'undefined') return () => void (vivant = false)
+    const obs = new ResizeObserver(() => suivre(el))
+    obs.observe(el)
+    return () => {
+      vivant = false
+      obs.disconnect()
+    }
+  }, [suivre])
+  const { deborde, fin } = mesure
+  return (
+    <pre
+      ref={ref}
+      className="tui-bloc"
+      data-deborde={deborde ? '' : undefined}
+      data-fin={deborde && fin ? '' : undefined}
+      tabIndex={deborde ? 0 : undefined}
+      role={deborde ? 'region' : undefined}
+      aria-label={deborde ? nomDeSortie(cmd) : undefined}
+      onScroll={deborde ? (e) => suivre(e.currentTarget) : undefined}
+    >
+      {lignes.join('\n')}
+    </pre>
+  )
+}
+
 /** Un appel d'outil : la puce (sa couleur dit l'état), le nom, la commande, puis la sortie sous ⎿. */
 export function LigneAppel({ appel, frais = false, onFraisFini, live = false }: { appel: VueAppel; frais?: boolean; onFraisFini?: () => void; live?: boolean }) {
   return (
@@ -94,7 +155,7 @@ export function LigneAppel({ appel, frais = false, onFraisFini, live = false }: 
             {appel.conseil ? <span data-ton="dim">Pour la permettre : {appel.conseil}</span> : null}
           </pre>
         ) : appel.lignes ? (
-          <pre className="tui-bloc">{appel.lignes.join('\n')}</pre>
+          <SortieEnColonnes cmd={appel.cmd} lignes={appel.lignes} />
         ) : (
           <pre className="tui-bloc" data-pli="" data-ton={appel.ton ?? (appel.etat === 'ok' ? undefined : 'dim')}>
             {appel.texte}
@@ -237,7 +298,9 @@ function session(ops: readonly DemoOp[]): { ecrans: Ecran[]; pas: number[] } {
         break
       case 'answer': {
         maj({ phase: 'reponse' })
-        const lignes = op.md.split('\n')
+        // Espaces insécables du français : « machine : » ne laisse plus ses deux-points seuls à la ligne. Aucun code n'est touché.
+        const texte = fr(op.md)
+        const lignes = texte.split('\n')
         const place = e.elements.length
         for (let n = 1; n < lignes.length; n++) {
           if ((lignes[n - 1] ?? '').trim() === '') continue
@@ -245,7 +308,7 @@ function session(ops: readonly DemoOp[]): { ecrans: Ecran[]; pas: number[] } {
           maj({ elements: [...e.elements.slice(0, place), { k: 'reponse', md }] })
           tenir(2 * PAS_FEU)
         }
-        maj({ elements: [...e.elements.slice(0, place), { k: 'reponse', md: op.md }] })
+        maj({ elements: [...e.elements.slice(0, place), { k: 'reponse', md: texte }] })
         break
       }
     }
@@ -404,6 +467,8 @@ function EcranTui({ ecran, fluxRef }: { ecran: Ecran; fluxRef: RefObject<HTMLDiv
 
 const IDS = Object.keys(SCENARIOS) as ScenarioId[]
 const ONGLETS = IDS.map((id) => ({ id, label: SCENARIOS[id].label }))
+/** La description d'un onglet, quand il en a une (texte de l'UX, C-libelles-P8 §2). SCENARIOS (data.ts) n'en porte pas. */
+const DESCRIPTIONS: Partial<Record<ScenarioId, string>> = { code: 'Reprend un vrai exercice Rust fait avec Prométhée.' }
 
 export function DemoTerminal() {
   const [scenario, setScenario] = useState<ScenarioId>('ports')
@@ -427,17 +492,37 @@ export function DemoTerminal() {
   const montre = !anime ? dernier : etat === 'avant' ? 0 : etat === 'joue' ? Math.min(index, dernier) : dernier
   const ecran = ecrans[montre] ?? ecrans[dernier]
 
-  // Le fil défile avec la session, seulement si tu étais en bas : remonter lire n'est pas contrarié.
-  const hauteur = useRef(0)
-  useLayoutEffect(() => {
+  // Le fil suit la session jusqu'au bout, sauf si tu l'as remonté toi-même (recette de P8 §2). La remontée se lit à la position :
+  // plus haut que là où le suivi l'avait laissé, une fois compté ce que le contenu a perdu. Le pied qui grandit dans le même
+  // rendu (attente, tâches, invite) réduit la hauteur visible sans rien remonter : il ne coupe plus le suivi, comme le faisait
+  // l'ancien test « tu étais en bas » (mesuré : chaque perte venait de là). Revenir en bas le reprend, un scénario ou « Rejouer »
+  // le remet.
+  const suivi = useRef({ actif: true, laisse: 0 })
+  const suivre = useCallback((): void => {
     const el = flux.current
     if (!el) return
-    if (el.scrollTop + el.clientHeight >= hauteur.current - 8) el.scrollTop = el.scrollHeight
-    hauteur.current = el.scrollHeight
-  }, [ecran])
+    const s = suivi.current
+    const max = el.scrollHeight - el.clientHeight
+    if (el.scrollTop < Math.min(s.laisse, max) - 1) s.actif = false
+    else if (el.scrollTop >= max - 8) s.actif = true
+    if (s.actif) el.scrollTop = el.scrollHeight
+    s.laisse = el.scrollTop
+  }, [])
+  useLayoutEffect(() => suivre(), [ecran, suivre])
+  // La session change aussi de hauteur sans nouvel écran : polices chargées après le premier rendu (mesuré en mouvement réduit,
+  // 1 à 19 px laissés sous le bas), largeur de la fenêtre. Ce n'est pas un défilement : seules les tailles sont suivies.
+  useEffect(() => {
+    const el = flux.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const obs = new ResizeObserver(() => suivre())
+    obs.observe(el)
+    for (const enfant of el.children) obs.observe(enfant)
+    return () => obs.disconnect()
+  }, [ecran, suivre])
 
   const choisir = useCallback(
     (id: string) => {
+      suivi.current = { actif: true, laisse: 0 }
       setParGeste(true)
       setScenario(id as ScenarioId)
       if (anime) jouer()
@@ -445,6 +530,7 @@ export function DemoTerminal() {
     [anime, jouer],
   )
   const rejouer = (): void => {
+    suivi.current = { actif: true, laisse: 0 }
     setParGeste(true)
     jouer()
   }
@@ -478,6 +564,7 @@ export function DemoTerminal() {
         ) : null}
       </div>
       <TabPanel tabs="demo-scenarios" id={scenario} active className="demo-panneau">
+        {DESCRIPTIONS[scenario] ? <p className="demo-description">{DESCRIPTIONS[scenario]}</p> : null}
         <div className="tui-cadre demo-cadre" data-cadre="tui" ref={cadre}>
           <div className="tui-chrome" aria-hidden="true">
             <div className="tui-chrome-onglet">

@@ -22,6 +22,7 @@ import { Loading, Skeleton } from '@/components/Message.tsx'
 import { Volet } from '@/components/Overlay.tsx'
 import { MarqueIssue } from '@/components/Status.tsx'
 import { gesteVu } from '@/lib/geste.ts'
+import { ECOUTE_EXPOSEE, ECOUTE_LOCALE, enLocal } from '@/lib/reseau.ts'
 import { href, type Route } from '@/lib/router.ts'
 import { SEUIL_TIROIR_REM, useAuMoins } from '@/lib/seuils.ts'
 import type { IssueKind } from '@/lib/tons.ts'
@@ -95,6 +96,32 @@ function Systeme({ issue, nom, children }: { issue: IssueKind; nom: string; chil
 }
 
 /**
+ * L'écoute du serveur, sous la version (B-decisions §34). Lue dans l'état, jamais supposée : tant qu'il n'est pas lu, un
+ * squelette et aucun mot, comme pour Ollama et le moteur. Le squelette a la longueur du mot attendu : 18 signes, environ 146 px
+ * pour les 150 de « Cette machine seulement » (Visual). Locale : « Cette machine seulement », sans marque. Exposée : le
+ * demi-carré « à toi » et les mots en texte principal, puis l'adresse. Pas de rouge, pas de lien : « Voir le serveur » est
+ * dans « À traiter » (Visual, UX). La marque est aria-hidden, les mots suffisent.
+ */
+function Ecoute({ listen }: { listen: string | null }) {
+  if (listen === null)
+    return (
+      <p className="ossature-ecoute">
+        <Skeleton signs={18} />
+      </p>
+    )
+  if (enLocal(listen)) return <p className="ossature-ecoute">{ECOUTE_LOCALE}</p>
+  return (
+    <>
+      <p className="ossature-ecoute" data-exposee="">
+        <MarqueIssue kind="a-toi" />
+        {ECOUTE_EXPOSEE}
+      </p>
+      <p className="ossature-ecoute-adresse">{listen}</p>
+    </>
+  )
+}
+
+/**
  * L'état permanent (UX 4.0) : Ollama et le moteur, sur deux lignes, relus toutes les 5 s. Sous mouvement réduit, la flamme ne
  * vacille pas, l'état est écrit ici (MVT 18). Un seul état à la fois (recette du QA, P1) : une exécution lancée d'ici passe le
  * moteur « en cours » tout de suite, sans attendre le relevé suivant, et la troisième ligne, « Activité », ne dit que ce que
@@ -135,7 +162,10 @@ function Etat() {
           </Systeme>
         ) : null}
       </dl>
-      <p className="ossature-version">Prométhée{version ? ` ${version}` : ''} · 127.0.0.1 uniquement</p>
+      <div className="ossature-instance">
+        <p className="ossature-version">Prométhée{version ? ` ${version}` : ''}</p>
+        <Ecoute listen={status?.server.listen ?? null} />
+      </div>
     </div>
   )
 }
@@ -225,7 +255,7 @@ function Page({ route }: { route: ConsoleRoute }) {
     case 'journal':
       return <JournalPage />
     case 'settings':
-      return <SettingsPage />
+      return <SettingsPage partie={route.partie} />
   }
 }
 

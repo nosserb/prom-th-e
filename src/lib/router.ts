@@ -11,7 +11,14 @@ export type Route =
   | { page: 'audit'; module: ModuleId }
   | { page: 'reports' }
   | { page: 'journal' }
-  | { page: 'settings' }
+  | { page: 'settings'; partie?: PartieDesReglages }
+
+/**
+ * Une partie des Réglages qui a sa propre adresse. « Voir la liste blanche », depuis un refus, ouvre les Réglages sur la liste
+ * blanche, son titre en haut de la vue et focalisé (C-arbitrage-P6 §1). « Voir le serveur », depuis la ligne du serveur exposé
+ * dans le tableau de bord, les ouvre sur le serveur (C-arbitrage-P2-P9 §3). Le menu, lui, mène en haut des Réglages.
+ */
+export type PartieDesReglages = 'liste-blanche' | 'serveur'
 
 const MODULES: readonly ModuleId[] = ['surface', 'ports', 'headers', 'tls', 'web', 'exposure', 'config', 'files']
 
@@ -32,6 +39,10 @@ export function parseRoute(hash: string): Route {
       return { page: 'journal' }
     case 'console-reglages':
       return { page: 'settings' }
+    case 'console-reglages-liste-blanche':
+      return { page: 'settings', partie: 'liste-blanche' }
+    case 'console-reglages-serveur':
+      return { page: 'settings', partie: 'serveur' }
     default: {
       const m = /^console-audit-([a-z]+)$/.exec(name)
       const found = MODULES.find((id) => id === m?.[1])
@@ -60,7 +71,7 @@ export function href(route: Route): string {
     case 'journal':
       return '#console-journal'
     case 'settings':
-      return '#console-reglages'
+      return route.partie ? `#console-reglages-${route.partie}` : '#console-reglages'
   }
 }
 

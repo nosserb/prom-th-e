@@ -35,8 +35,8 @@
   --p-gravite-4: #f18546;
   --p-gravite-5: #ff9c5a;
 
-  /* Séries des graphiques, inchangées. */
-  --p-serie-1: #c98500;
+  /* Série des refus dans les graphiques. La première série lit --p-pierre-7 (semantiques.css, CD C-arbitrage-P2-P9 §1) : son
+     ancienne primitive or, #c98500, n'était plus lue et a été retirée. */
   --p-serie-2: #d03b3b;
 
   /* Coloration PowerShell, reprise de l'héritage (base.css, .ps .k-*), sauf le commentaire. */

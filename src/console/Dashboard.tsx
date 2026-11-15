@@ -5,8 +5,8 @@
  *
  * 1. En-tête : `h1`, une phrase, l'heure du dernier relevé.
  * 2. Bande d'état : quatre cellules (rubrique, mot d'état, une valeur), chacune un groupe nommé par son système. Carré d'issue
- *    seulement en cas d'anomalie. Les faits de chaque système sont dans un `details` sous la bande.
- * 3. « À traiter » (2/3) : constats ouverts, puis systèmes en panne, puis refus, chacun sur une ligne avec son lien. Vide, la
+ *    seulement en cas d'anomalie : carré d'échec pour une panne, demi-carré « à toi » pour une console ouverte au réseau. Les faits de chaque système sont dans un `details` sous la bande.
+ * 3. « À traiter » (2/3) : une console ouverte au réseau en tête, constats ouverts, puis systèmes en panne, puis refus, chacun sur une ligne avec son lien. Vide, la
  *    page le dit et donne les trois points de départ (U8). Dessous, les cinq gravités et leur nombre, zéros compris (la légende
  *    de la barre, seule : la barre pleine largeur passait seule le plafond de pixels chauds, critère 2), puis la couverture des
  *    audits. « Activité sur 14 jours » (1/3) : trois nombres et la vitesse du modèle.
@@ -25,8 +25,9 @@ import { Issue, MarqueIssue, SeverityGauge } from '@/components/Status.tsx'
 import { Table, type Colonne } from '@/components/Table.tsx'
 import { PageHead } from '@/components/Text.tsx'
 import { ago, bytes, fr, num, plural } from '@/lib/format.ts'
+import { ECOUTE_EXPOSEE, ECOUTE_LOCALE, enLocal } from '@/lib/reseau.ts'
 import { href } from '@/lib/router.ts'
-import { issueDuJournal } from '@/lib/tons.ts'
+import { EXPOSEE, issueDuJournal, type IssueKind } from '@/lib/tons.ts'
 import { useStatus } from '@/services/stores.tsx'
 import '@/styles/console/tableau-de-bord.css'
 
@@ -38,13 +39,11 @@ const NOMS = ['Cerveau', 'Moteur d’exécution', 'Politique', 'Connexions'] as 
 interface Systeme {
   nom: (typeof NOMS)[number]
   etat: string
-  anomalie: boolean
+  /** La marque devant le mot d'état, seulement en cas d'anomalie. */
+  marque?: IssueKind | undefined
   /** La valeur unique de la cellule. Un littéral (nom de modèle, version, adresse) est en mono, une phrase non (critère 19). */
   valeur?: { texte: string; litteral: boolean }
 }
-
-/** Le serveur n'écoute que sur la boucle locale : c'est écrit dans sa configuration, et relu ici dans l'adresse qu'il donne. */
-const enLocal = (listen: string): boolean => /^(127\.|localhost\b|\[::1\])/.test(listen)
 
 function systemes(s: PlatformStatus): Systeme[] {
   const modele = s.models.installed.find((m) => m.name === s.models.selected)
@@ -53,13 +52,13 @@ function systemes(s: PlatformStatus): Systeme[] {
     {
       nom: 'Cerveau',
       etat: !s.ollama.available ? 'Ollama injoignable' : s.models.installed.length === 0 ? 'Aucun modèle installé' : modele ? 'Prêt' : 'Aucun modèle choisi',
-      anomalie: !s.ollama.available || !modele,
+      marque: !s.ollama.available || !modele ? 'echec' : undefined,
       ...(modele ? { valeur: { texte: modele.name, litteral: true } } : !s.ollama.available ? { valeur: { texte: s.ollama.baseUrl, litteral: true } } : {}),
     },
     {
       nom: 'Moteur d’exécution',
       etat: !s.engine.available ? 'PowerShell indisponible' : s.engine.running > 0 ? plural(s.engine.running, 'commande en cours', 'commandes en cours') : 'Prêt',
-      anomalie: !s.engine.available,
+      marque: !s.engine.available ? 'echec' : undefined,
       ...(s.engine.available && version ? { valeur: { texte: `PowerShell ${version}`, litteral: true } } : {}),
     },
     {
@@ -67,13 +66,13 @@ function systemes(s: PlatformStatus): Systeme[] {
       // Le mode que la console applique toujours : « stricte », par opposition au mode « souple » de la TUI (shared/types.ts,
       // PolicyMode). Le serveur ne le transmet pas, parce qu'il ne change pas : il est écrit ici (arbitrage du CD sur P2).
       etat: 'Stricte',
-      anomalie: false,
       valeur: { texte: `${num(s.policy.read + s.policy.sensitive)} commandes autorisées`, litteral: false },
     },
     {
       nom: 'Connexions',
-      etat: enLocal(s.server.listen) ? 'Locale seulement' : 'Ouverte au réseau',
-      anomalie: !enLocal(s.server.listen),
+      etat: enLocal(s.server.listen) ? ECOUTE_LOCALE : 'Ouverte au réseau',
+      // Le serveur marche, il est joignable : ce n'est pas un échec, c'est à toi d'agir (arbitrage du CD sur P2 et P9, §3).
+      marque: enLocal(s.server.listen) ? undefined : 'a-toi',
       valeur: { texte: s.server.listen, litteral: true },
     },
   ]
@@ -88,7 +87,7 @@ function CelluleSysteme({ systeme }: { systeme: Systeme }) {
     <Cell label={<span aria-hidden="true">{systeme.nom}</span>} className="tdb-systeme">
       <div role="group" aria-label={systeme.nom} className="tdb-systeme-corps">
         <p className="tdb-systeme-etat t-titre-3">
-          {systeme.anomalie ? <MarqueIssue kind="echec" /> : null}
+          {systeme.marque ? <MarqueIssue kind={systeme.marque} /> : null}
           <span>{systeme.etat}</span>
         </p>
         {systeme.valeur ? (
@@ -101,7 +100,10 @@ function CelluleSysteme({ systeme }: { systeme: Systeme }) {
   )
 }
 
-/** Les faits de chaque système, ceux d'avant la refonte, tous. Repliés sous la bande (ARB 3.2). */
+/**
+ * Les faits de chaque système, ceux d'avant la refonte, tous. Repliés sous la bande (ARB 3.2). En pile à toutes les largeurs,
+ * le libellé au-dessus de la valeur : une cellule de 254 px coupait les libellés en deux (arbitrage du CD sur P2, §6).
+ */
 function Faits({ s, latence }: { s: PlatformStatus; latence: number | null }) {
   const modele = s.models.installed.find((m) => m.name === s.models.selected)
   const charge = s.models.loaded.find((m) => m.name === s.models.selected)
@@ -110,8 +112,9 @@ function Faits({ s, latence }: { s: PlatformStatus; latence: number | null }) {
     <details className="tdb-faits">
       <summary>Détail des systèmes</summary>
       <Register columns={4}>
-        <Cell label="Cerveau">
-          <DataList>
+        <Cell>
+          <h3 className="tdb-faits-rubrique">Cerveau</h3>
+          <DataList layout="pile">
             {s.ollama.available ? (
               <>
                 <Fact label="Ollama" literal>
@@ -130,8 +133,9 @@ function Faits({ s, latence }: { s: PlatformStatus; latence: number | null }) {
             )}
           </DataList>
         </Cell>
-        <Cell label="Moteur d’exécution">
-          <DataList>
+        <Cell>
+          <h3 className="tdb-faits-rubrique">Moteur d’exécution</h3>
+          <DataList layout="pile">
             {s.engine.available ? (
               <>
                 <Fact label="PowerShell" literal>
@@ -150,8 +154,12 @@ function Faits({ s, latence }: { s: PlatformStatus; latence: number | null }) {
             )}
           </DataList>
         </Cell>
-        <Cell label="Politique">
-          <DataList>
+        <Cell>
+          <h3 className="tdb-faits-rubrique">Politique</h3>
+          {/* Le mot d'état de la bande, expliqué (UX, C-libelles-P2 §12). Vrai pour la console : le moteur juge la commande sans
+              regarder qui l'a tapée, et un refus ne donne aucun ticket. */}
+          <p className="phrase-note">{fr('Stricte : une commande hors de la liste blanche est refusée, même tapée par toi.')}</p>
+          <DataList layout="pile">
             <Fact label="En lecture">{num(s.policy.read)}</Fact>
             <Fact label="Sensibles">{num(s.policy.sensitive)}</Fact>
             <Fact label="Destructrices verrouillées">{num(s.policy.destructive)}</Fact>
@@ -159,8 +167,9 @@ function Faits({ s, latence }: { s: PlatformStatus; latence: number | null }) {
             <Fact label="Périmètre réseau">{s.policy.targets === 0 ? 'aucune cible' : plural(s.policy.targets, 'cible', 'cibles')}</Fact>
           </DataList>
         </Cell>
-        <Cell label="Connexions">
-          <DataList>
+        <Cell>
+          <h3 className="tdb-faits-rubrique">Connexions</h3>
+          <DataList layout="pile">
             <Fact label="Interface ↔ serveur" literal={latence !== null}>
               {latence === null ? 'mesure en cours' : `${latence} ms`}
             </Fact>
@@ -196,8 +205,9 @@ interface Ligne {
   cle: string
   marque: ReactNode
   objet: ReactNode
-  detail?: string | undefined
-  action?: { libelle: string; href: string }
+  detail?: ReactNode
+  /** `nom` : nom lu du lien, quand le texte vu ne dit pas où il mène. Il commence par ce texte (WCAG 2.5.3). */
+  action?: { libelle: string; href: string; nom?: string }
 }
 
 const RAPPORTS = { libelle: 'Rapports', href: href({ page: 'reports' }) }
@@ -215,6 +225,21 @@ function aTraiter(s: PlatformStatus): Ligne[] {
   const lignes: Ligne[] = []
   const modele = s.models.installed.find((m) => m.name === s.models.selected)
 
+  // La console elle-même, en tête : ouverte au réseau, alors qu'elle est livrée sur 127.0.0.1 (server/config.ts). Le cas n'arrive
+  // que si le serveur a été changé. Aucune action ne prétend refermer l'accès, aucun réglage ne le fait : le lien mène à la
+  // partie Serveur des Réglages, qui montre l'écoute (CD, P2 et P9, §3). Mots de l'UX (C-libelles-P2 §13), le mot de la marque
+  // pris dans tons.ts.
+  if (!enLocal(s.server.listen)) {
+    lignes.push({
+      cle: 'exposee',
+      marque: <Issue {...EXPOSEE} />,
+      objet: ECOUTE_EXPOSEE,
+      detail: fr(`Écoute : ${s.server.listen}. Telle qu’elle est livrée, la console n’écoute que sur 127.0.0.1.`),
+      action: { libelle: 'Voir le serveur', nom: 'Voir le serveur dans les réglages', href: href({ page: 'settings', partie: 'serveur' }) },
+    })
+  }
+
+
   for (const a of s.alerts) {
     if (a.source === 'audit') lignes.push({ cle: a.id, marque: <SeverityGauge severity={a.severity} />, objet: a.title, detail: a.detail, action: RAPPORTS })
   }
@@ -223,7 +248,8 @@ function aTraiter(s: PlatformStatus): Ligne[] {
     if (n > 0) lignes.push({ cle: `constats-${g}`, marque: <SeverityGauge severity={g} />, objet: plural(n, 'constat ouvert', 'constats ouverts'), action: RAPPORTS })
   }
 
-  const panne = <MarqueIssue kind="echec" />
+  // Le carré et son mot, comme sur les autres lignes et dans les dernières opérations (B-arbitrage §2.1, recette de P2).
+  const panne = <Issue kind="echec" />
   if (!s.ollama.available) lignes.push({ cle: 'ollama', marque: panne, objet: 'Ollama injoignable', detail: s.ollama.error ?? undefined, action: REGLAGES })
   else if (s.models.installed.length === 0) lignes.push({ cle: 'modele', marque: panne, objet: 'Aucun modèle installé', action: REGLAGES })
   else if (!modele) lignes.push({ cle: 'modele', marque: panne, objet: 'Aucun modèle choisi', action: REGLAGES })
@@ -231,7 +257,7 @@ function aTraiter(s: PlatformStatus): Ligne[] {
     if (a.source === 'system') lignes.push({ cle: a.id, marque: panne, objet: a.title, detail: a.detail })
   }
   for (const m of s.audits) {
-    if (m.last?.status === 'error') lignes.push({ cle: `audit-${m.module}`, marque: panne, objet: fr(`${m.title} : dernier passage en échec`), action: { libelle: 'Module', href: href({ page: 'audit', module: m.module }) } })
+    if (m.last?.status === 'error') lignes.push({ cle: `audit-${m.module}`, marque: panne, objet: fr(`${m.title} : dernier passage en échec`), action: { libelle: 'Ouvrir le module', nom: `Ouvrir le module ${m.title}`, href: href({ page: 'audit', module: m.module }) } })
   }
 
   for (const a of s.alerts) {
@@ -239,7 +265,7 @@ function aTraiter(s: PlatformStatus): Ligne[] {
   }
   const refus = s.alerts.filter((a) => a.source === 'policy').length
   if (refus > 0) {
-    const objet = refus >= REFUS_GARDES ? `Au moins ${num(REFUS_GARDES)} commandes bloquées par la politique sur 7 jours` : `${plural(refus, 'commande bloquée', 'commandes bloquées')} par la politique sur 7 jours`
+    const objet = refus >= REFUS_GARDES ? `Au moins ${num(REFUS_GARDES)} commandes refusées par la politique sur 7 jours` : `${plural(refus, 'commande refusée', 'commandes refusées')} par la politique sur 7 jours`
     lignes.push({ cle: 'refus', marque: <Issue kind="refusee" />, objet, action: JOURNAL })
   }
   return lignes
@@ -249,7 +275,9 @@ function Couverture({ s }: { s: PlatformStatus }) {
   const lances = s.audits.filter((a) => a.last)
   const dernier = lances.map((a) => a.last?.startedAt ?? '').sort().at(-1)
   const total = s.audits.length
-  const compte = lances.length === 0 ? `Aucun module d’audit lancé sur ${num(total)}` : `${plural(lances.length, 'module d’audit lancé', 'modules d’audit lancés')} sur ${num(total)}`
+  // « Aucun des 8 modules d’audit n’a été lancé » : « lancé sur 8 », sans nombre devant, se lisait comme une cible (UX, C-libelles-P2 §2).
+  const aucun = total === 1 ? 'Le module d’audit n’a pas été lancé' : `Aucun des ${num(total)} modules d’audit n’a été lancé`
+  const compte = lances.length === 0 ? aucun : `${plural(lances.length, 'module d’audit lancé', 'modules d’audit lancés')} sur ${num(total)}`
   return (
     <p className="phrase-note tdb-couverture">
       {compte}
@@ -287,7 +315,7 @@ function ATraiter({ s }: { s: PlatformStatus }) {
                 {l.detail ? <span className="tdb-ligne-detail">{l.detail}</span> : null}
               </span>
               {l.action ? (
-                <ButtonLink variant="nu" size="s" href={l.action.href} iconEnd={<ArrowRight aria-hidden="true" />} className="tdb-ligne-action">
+                <ButtonLink variant="nu" size="s" href={l.action.href} aria-label={l.action.nom} iconEnd={<ArrowRight aria-hidden="true" />} className="tdb-ligne-action">
                   {l.action.libelle}
                 </ButtonLink>
               ) : null}

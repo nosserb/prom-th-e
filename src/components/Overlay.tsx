@@ -21,6 +21,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { useToastList, type Toast, type ToastTone } from '@/services/stores.tsx'
+import { useFenetreBasse } from '@/lib/seuils.ts'
 import type { IssueKind } from '@/lib/tons.ts'
 import { Meander } from './brand.tsx'
 import { Button, IconButton } from './Button.tsx'
@@ -80,6 +81,19 @@ const calqueOuvert = (): boolean => pile.length > 0
 /** Vrai tant qu'un calque est ouvert, quel qu'il soit. */
 export function useCalqueOuvert(): boolean {
   return useSyncExternalStore(abonner, calqueOuvert, () => false)
+}
+
+/** Le calque du haut est une fenêtre modale (son voile), pas un volet ni une modale héritée. */
+const modaleEnHaut = (): boolean => pile.at(-1)?.classList.contains('calque-voile') ?? false
+
+/**
+ * En fenêtre basse, la ligne de compte des notifications entre dans le panneau de la fenêtre modale du haut, en tête, et défile
+ * avec lui (CD, arbitrage P5-P1 §2 ter) : la pile ne réserve plus rien, le panneau prend toute la hauteur. Un volet garde la
+ * ligne dans la pile, comme toute fenêtre plus haute.
+ */
+function useCompteAuPanneau(): boolean {
+  const modale = useSyncExternalStore(abonner, modaleEnHaut, () => false)
+  return useFenetreBasse() && modale
 }
 
 function appliquer(): void {
@@ -321,6 +335,19 @@ function ModalOuverte({ title, subtitle, onClose, children, footer, placement, s
   const voile = useRef<HTMLDivElement>(null)
   const panneau = useRef<HTMLDivElement>(null)
   useCalque({ racine: voile, panneau, actif, onEchap: onClose, focus: () => initialFocus?.current })
+  // Une fenêtre ouverte par-dessus prend la ligne de compte. Avant d'entrer dans la pile, la fenêtre la porte déjà : elle est
+  // là dès la première image, le focus d'ouverture ne la voit pas arriver et rien ne glisse sous lui. Elle la garde pendant sa
+  // sortie, pour que son contenu ne saute pas. Limite acceptée (coordinateur, §2 ter) : deux fenêtres empilées, celle du haut qui
+  // sort porte encore sa ligne quand celle de dessous reprend la sienne, deux lignes pendant les 160 ms de la sortie.
+  const recouverte = useSyncExternalStore(
+    abonner,
+    () => {
+      const i = voile.current ? pile.indexOf(voile.current) : -1
+      return i >= 0 && i < pile.length - 1
+    },
+    () => false,
+  )
+  const compte = useFenetreBasse() && !recouverte
   return createPortal(
     <div
       ref={voile}
@@ -331,7 +358,7 @@ function ModalOuverte({ title, subtitle, onClose, children, footer, placement, s
       onAnimationEnd={onAnimationEnd}
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
-      <PanneauCalque ref={panneau} modal {...{ title, subtitle, onClose, footer, size, lintel, describedBy, question, alerte }}>
+      <PanneauCalque ref={panneau} modal compte={compte} {...{ title, subtitle, onClose, footer, size, lintel, describedBy, question, alerte }}>
         {children}
       </PanneauCalque>
     </div>,
@@ -343,10 +370,12 @@ interface PanneauCalqueProps extends Pick<ModalProps, 'title' | 'subtitle' | 'on
   ref?: Ref<HTMLDivElement>
   /** Dans un calque ouvert : `role="dialog"` (`alertdialog` pour une confirmation) et `aria-modal`. Sans lui, le panneau est une illustration dans la page (atelier). */
   modal?: boolean
+  /** Porte en tête la ligne de compte des notifications en attente, s'il y en a (fenêtre basse, useCompteAuPanneau). */
+  compte?: boolean
 }
 
 /** Le panneau d'une fenêtre : linteau, tête, corps, pied. Modal l'enveloppe du voile et du portail. L'atelier le montre seul. */
-export function PanneauCalque({ ref, title, subtitle, onClose, children, footer, size = 'm', lintel = false, describedBy, question = false, alerte = false, modal = false }: PanneauCalqueProps) {
+export function PanneauCalque({ ref, title, subtitle, onClose, children, footer, size = 'm', lintel = false, describedBy, question = false, alerte = false, modal = false, compte = false }: PanneauCalqueProps) {
   const titleId = useId()
   const subtitleId = useId()
   const decrit = [subtitle ? subtitleId : null, describedBy].filter(Boolean).join(' ') || undefined
@@ -361,6 +390,7 @@ export function PanneauCalque({ ref, title, subtitle, onClose, children, footer,
       aria-describedby={decrit}
       tabIndex={modal ? -1 : undefined}
     >
+      {compte ? <CompteEnAttente /> : null}
       {lintel ? <Meander className="calque-linteau" opacity={1} /> : null}
       <div className="calque-tete">
         <div className="calque-titres">
@@ -556,21 +586,25 @@ export const DUREE_NOTIFICATION_MS = 5000
 const ISSUE_NOTIFICATION: Record<ToastTone, IssueKind> = { ok: 'reussie', erreur: 'echec', info: 'neutre' }
 
 /**
- * Notifications (CD, décision 14) : une seule pièce flottante, ancrée en bas, qui empile des lignes de journal, la plus ancienne
- * en haut. Deux régions vivantes toujours présentes : le reste en `role="status"`, puis les erreurs en `role="alert"`, contre
- * le bord. Elles vivent dans `#calques` : un dialogue ouvert ne les rend pas inertes. En étroit, la pièce passe en haut.
+ * Notifications (CD, décision 14) : une seule pièce flottante, ancrée en haut à droite à toutes les largeurs (arbitrage P5-P1
+ * §1), qui empile des lignes de journal, la plus ancienne loin du bord. Deux régions vivantes toujours présentes : le reste en
+ * `role="status"`, puis les erreurs en `role="alert"`, contre le bord. Elles vivent dans `#calques` : un dialogue ouvert ne les
+ * rend pas inertes.
  * Fermer une notification au clavier rend le focus à la suivante, sinon à l'élément qui l'avait avant d'entrer dans la pile
  * (UX C12).
  * Tant qu'un calque est ouvert, fenêtre modale ou volet (N1, B-decisions 14, recette de P1 §2), la pile se replie en une ligne
  * de compte en haut de la fenêtre, et le calque lui laisse sa place : rien ne recouvre la commande à confirmer, son niveau ni
- * ses boutons, ni la navigation du tiroir, quel que soit le nombre d'erreurs. Les notifications restent dans le DOM hors de la vue (une erreur qui arrive est annoncée) et reviennent
- * toutes à la fermeture, puisqu'une erreur n'est jamais évincée.
+ * ses boutons, ni la navigation du tiroir, quel que soit le nombre d'erreurs. Les notifications restent dans le DOM hors de la
+ * vue (une erreur qui arrive est annoncée) et reviennent toutes à la fermeture, puisqu'une erreur n'est jamais évincée.
+ * En fenêtre basse, une fenêtre modale porte elle-même la ligne de compte, en tête de son panneau (CD, arbitrage P5-P1 §2 ter) :
+ * la pile repliée ne montre plus rien et ne réserve plus rien. Ses deux régions vivantes ne changent pas.
  */
 /**
- * Tant que la pile est en haut de la fenêtre (sous 37,5 rem, ou repliée) et porte une ligne, elle réserve sa hauteur au
- * défilement : un élément qui prend le focus en défilant s'arrête sous elle, jamais dessous (WCAG 2.4.11, recette du QA). Pose
- * sur la racine data-notifications-haut et --notifications-bas (le bas de la pile, en px), que lit utilitaires.css, au-dessus
- * des marges des ossatures. Mesure de mise en page (top calculé et offsetHeight) : ni le défilement ni le glissement d'entrée
+ * Tant que la pile est en haut de la fenêtre et porte une ligne, elle réserve sa hauteur au défilement : un élément qui prend le
+ * focus en défilant s'arrête sous elle, jamais dessous (WCAG 2.4.11, recette du QA). Elle y est à toutes les largeurs depuis
+ * l'arbitrage P5-P1 §1. La mesure le vérifie quand même : une pièce posée ailleurs ne réserverait rien. Pose sur la racine
+ * data-notifications-haut et --notifications-bas (le bas de la pile, en px), que lit utilitaires.css, au-dessus des marges des
+ * ossatures. Mesure de mise en page (top calculé et offsetHeight) : ni le défilement ni le glissement d'entrée
  * ne la faussent. Relue quand la pile change de taille, quand la fenêtre change, quand le nombre de lignes change, et quand
  * elle se replie ou se déplie.
  * La console lit la même réserve pour faire commencer son contenu sous la pile (ossature.css). Repliée, la pile ne la change
@@ -608,7 +642,7 @@ function useReserveDeDefilement(pile: RefObject<HTMLElement | null>, lignes: num
 export function Toasts() {
   const { toasts, dismiss } = useToastList()
   const replie = useCalqueOuvert() && toasts.length > 0
-  const erreurs = toasts.filter((t) => t.tone === 'erreur').length
+  const auPanneau = useCompteAuPanneau()
   const [pause, setPause] = useState(false)
   const [partantes, setPartantes] = useState<Toast[]>([])
   const [vues, setVues] = useState(toasts)
@@ -656,7 +690,7 @@ export function Toasts() {
         if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setPause(false)
       }}
     >
-      {replie ? <CompteDesNotifications erreurs={erreurs} autres={toasts.length - erreurs} /> : null}
+      {replie && !auPanneau ? <CompteEnAttente /> : null}
       {/* Les succès au-dessus, les erreurs contre le bord : un succès qui part ne fait pas sauter une erreur (MVT 9). */}
       <div className="notifications-pile" role="status">
         {rendre(false)}
@@ -678,6 +712,13 @@ export function texteDuCompte(erreurs: number, autres: number): string {
   if (erreurs > 0 && autres > 0) return `${erreurs} erreur${s(erreurs)} et ${autres} notification${s(autres)} en attente`
   if (erreurs > 0) return `${erreurs} erreur${s(erreurs)} en attente`
   return `${autres} notification${s(autres)} en attente`
+}
+
+/** La ligne de compte des notifications en attente, lue dans la liste : dans la pile repliée, ou en tête d'un panneau. Rien sans notification. */
+function CompteEnAttente() {
+  const { toasts } = useToastList()
+  const erreurs = toasts.filter((t) => t.tone === 'erreur').length
+  return toasts.length > 0 ? <CompteDesNotifications erreurs={erreurs} autres={toasts.length - erreurs} /> : null
 }
 
 /** La ligne de compte qui tient la place de la pile pendant qu'un calque est ouvert. Exportée pour l'atelier. */
