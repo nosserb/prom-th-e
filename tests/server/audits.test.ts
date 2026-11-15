@@ -5,11 +5,12 @@ import type { AddressInfo } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { CONFIG_CHECKS, entropy, filesModule, inspectFile, parseRows, scanSecrets } from '../../server/audits/modules/local.ts'
+import { CONFIG_CHECKS, configModule, entropy, filesModule, inspectFile, parseRows, scanSecrets } from '../../server/audits/modules/local.ts'
 import { analyzeCertificate, classifyPorts, parsePorts, portsModule } from '../../server/audits/modules/network.ts'
 import { PROBES, analyzeHeaders, analyzeHtml, exposureModule, headersModule, webModule } from '../../server/audits/modules/web.ts'
 import type { TlsInfo } from '../../server/audits/net.ts'
-import { parseHost, parseUrl, type AuditContext } from '../../server/audits/types.ts'
+import { ouLeTestAPorte } from '../../server/audits/registry.ts'
+import { parseHost, parseUrl, resteACorriger, type AuditContext } from '../../server/audits/types.ts'
 import type { Engine } from '../../server/engine/engine.ts'
 import { isLoopback } from '../../server/engine/paths.ts'
 
@@ -41,7 +42,7 @@ describe('en-têtes HTTP', () => {
   it('ne relève rien sur un site bien configuré', () => {
     const out = analyzeHeaders(good, ['session=abc; Path=/; Secure; HttpOnly; SameSite=Lax'], true)
     expect(out.findings).toEqual([])
-    expect(out.summary).toContain('en place')
+    expect(out.summary).toBe(`Rien à corriger sur ${out.checks.length} vérifications.`)
   })
 
   it('relève chaque en-tête manquant avec sa gravité', () => {
@@ -95,6 +96,31 @@ describe('ports', () => {
     const out = classifyPorts([{ port: 443, state: 'open' }, { port: 445, state: 'open' }, { port: 9, state: 'filtered' }], [])
     expect(severities(out)).toEqual(['medium:SMB exposé (port 445)'])
   })
+
+  it('sur cette machine, un service à risque est dit « ouvert », jamais « exposé » ni « joignable depuis l’extérieur » (relecture D)', () => {
+    const out = classifyPorts([{ port: 445, state: 'open' }, { port: 11434, state: 'open' }, { port: 443, state: 'open' }], [], true)
+    expect(severities(out)).toEqual(['medium:SMB ouvert (port 445)', 'medium:Ollama ouvert (port 11434)'])
+    for (const f of out.findings) {
+      expect(`${f.title} ${f.detail}`).not.toMatch(/exposé|extérieur/)
+      expect(f.detail).toContain('ne dit pas s’il l’est')
+      expect(f.recommendation).toContain('Get-NetTCPConnection')
+    }
+  })
+})
+
+describe('mots des résumés et du rapport', () => {
+  it('un seul nom pour un constat, « rien à corriger » à zéro (D2)', () => {
+    expect([0, 1, 3].map(resteACorriger)).toEqual(['rien à corriger', '1 constat à corriger', '3 constats à corriger'])
+  })
+
+  it('le rapport exporté ne dit « cible déclarée » que pour une cible qui l’a été', () => {
+    const avec = (input: 'target' | 'url' | 'path' | 'none') => ({ info: { input } }) as Parameters<typeof ouLeTestAPorte>[1]
+    expect(ouLeTestAPorte('exemple.fr', avec('target'))).toBe('sur une cible déclarée dans le périmètre autorisé')
+    expect(ouLeTestAPorte('https://exemple.fr', avec('url'))).toBe('sur une cible déclarée dans le périmètre autorisé')
+    for (const local of ['127.0.0.1', 'localhost:8443', 'http://127.0.0.1:4317']) expect(ouLeTestAPorte(local, avec(local.startsWith('http') ? 'url' : 'target')), local).toBe('sur cette machine')
+    expect(ouLeTestAPorte('Cette machine', avec('none'))).toBe('sur cette machine')
+    expect(ouLeTestAPorte(String.raw`C:\Users\toi\Documents`, avec('path'))).toBe('sur des fichiers des dossiers autorisés de cette machine')
+  })
 })
 
 describe('certificat TLS', () => {
@@ -134,9 +160,47 @@ describe('configuration de la machine', () => {
     expect(parseRows('pas de json')).toEqual([])
   })
 
+  it('une sortie vide, [] ou sans JSON n’est jamais « conforme » et ne crée aucun constat : « non vérifié », avec ce qui manque (relecture D, groupe A)', () => {
+    const manque: Record<string, string> = {
+      'Pare-feu Windows': 'aucun profil lu dans la sortie',
+      'Antivirus Defender': 'état de la protection en temps réel non lu dans la sortie',
+      'Contrôle de compte (UAC)': 'EnableLUA non lu dans la sortie',
+      'Bureau à distance (RDP)': 'fDenyTSConnections non lu dans la sortie',
+      'Partage SMB': 'état de SMBv1 non lu dans la sortie',
+      'Comptes locaux': 'aucun compte lu dans la sortie',
+      'Services en écoute': 'aucun port en écoute lu dans la sortie',
+      'Dernière mise à jour': 'date du dernier correctif illisible',
+      'Politique d’exécution PowerShell': 'politique non lue dans la sortie',
+    }
+    // Chaque vérification de η a sa ligne : une vérification ajoutée sans elle fait échouer ce test.
+    expect(Object.keys(manque).sort()).toEqual(CONFIG_CHECKS.map((c) => c.label).sort())
+    for (const [label, valeur] of Object.entries(manque)) {
+      for (const sortie of ['', '[]', 'pas de json']) {
+        const juge = judge(label, sortie)
+        expect(juge.check, `${label} ← « ${sortie} »`).toEqual({ status: 'skip', value: valeur })
+        expect(juge.findings, `${label} ← « ${sortie} »`).toEqual([])
+      }
+    }
+    // Un objet sans le champ qui décide : rien lu non plus. Defender n’affirme pas « temps réel désactivé ».
+    expect(judge('Antivirus Defender', '{"AntivirusSignatureAge":3}')).toEqual({ check: { status: 'skip', value: 'état de la protection en temps réel non lu dans la sortie' }, findings: [] })
+    expect(judge('Comptes locaux', '[{"Name":"moi"}]').check.status).toBe('skip')
+    // Un champ secondaire absent est dit non lu, sans constat.
+    const sansAge = judge('Antivirus Defender', '{"RealTimeProtectionEnabled":true,"IsTamperProtected":true}')
+    expect(sansAge).toEqual({ check: { status: 'pass', value: 'temps réel actif · âge des signatures non lu' }, findings: [] })
+  })
+
+  it('dans le résumé, une vérification sautée est « non vérifiée », sans en donner une cause qu’on n’a pas lue', async () => {
+    const engine = { runRead: async () => ({ exitCode: 0, output: '' }) } as unknown as Engine
+    const out = await configModule.run({}, { progress: () => undefined, engine, roots: [], home: '', now: new Date('2026-11-12T12:00:00Z'), inScope: () => false })
+    expect(out.findings).toEqual([])
+    expect(out.checks.every((c) => c.status === 'skip')).toBe(true)
+    expect(out.summary).toMatch(new RegExp(`^Rien à corriger .*, ${CONFIG_CHECKS.length} non vérifiés\\.$`))
+    expect(out.summary).not.toMatch(/administrateur/)
+  })
+
   it('juge le pare-feu, Defender, l’UAC, RDP, SMB et les comptes', () => {
     expect(judge('Pare-feu Windows', '[{"Name":"Domain","Enabled":1},{"Name":"Public","Enabled":0}]').findings.map((f) => f.severity)).toEqual(['high'])
-    expect(judge('Pare-feu Windows', '[{"Name":"Domain","Enabled":true}]').check.status).toBe('pass')
+    expect(judge('Pare-feu Windows', '[{"Name":"Domain","Enabled":true}]').check).toEqual({ status: 'pass', value: '1 profil actif' })
     expect(judge('Antivirus Defender', '{"RealTimeProtectionEnabled":false,"AntivirusSignatureAge":12,"IsTamperProtected":true}').findings.map((f) => f.severity)).toEqual(['high', 'medium'])
     expect(judge('Contrôle de compte (UAC)', '{"EnableLUA":0}').findings.map((f) => f.title)).toEqual(['UAC désactivé'])
     expect(judge('Bureau à distance (RDP)', '{"fDenyTSConnections":0}').check.status).toBe('warn')

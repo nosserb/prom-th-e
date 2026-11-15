@@ -24,7 +24,7 @@ export interface StatusDeps {
   provider: () => ModelProvider
   settings: () => Settings
   targets: () => readonly ScopeTarget[]
-  /** Nombre de requêtes rejetées par la garde depuis le démarrage. */
+  /** Nombre de requêtes refusées par la garde depuis le démarrage. */
   guardRejections: () => { count: number; last: string | null; reason: string | null }
 }
 
@@ -82,7 +82,7 @@ export class StatusService {
     const now = new Date().toISOString()
     if (!probe.available) alerts.push({ id: 'engine', at: now, severity: 'high', title: 'Moteur PowerShell indisponible', detail: probe.error ?? 'PowerShell ne répond pas.', source: 'system' })
     const guard = guardRejections()
-    if (guard.count > 0 && guard.last) alerts.push({ id: 'guard', at: guard.last, severity: 'medium', title: `${guard.count} requête${guard.count > 1 ? 's' : ''} rejetée${guard.count > 1 ? 's' : ''} par la garde de l’API`, detail: `Dernier motif : ${guard.reason ?? 'inconnu'}. Une autre page ou un autre programme a tenté d’appeler le serveur local.`, source: 'guard' })
+    if (guard.count > 0 && guard.last) alerts.push({ id: 'guard', at: guard.last, severity: 'medium', title: `${guard.count} requête${guard.count > 1 ? 's' : ''} refusée${guard.count > 1 ? 's' : ''} par la garde de l’API`, detail: `Dernier motif : ${guard.reason ?? 'inconnu'}. Une autre page ou un autre programme a tenté d’appeler le serveur local.`, source: 'guard' })
     for (const run of audits.latest()) {
       for (const f of run.findings) {
         if (f.severity !== 'critical' && f.severity !== 'high') continue
@@ -96,7 +96,7 @@ export class StatusService {
       const codes = Array.isArray(e.data?.codes) ? (e.data.codes as unknown[]).map(String) : []
       if (!codes.some((c) => ['forbidden', 'destructive', 'method-call', 'static-member', 'dynamic-command', 'target-out-of-scope', 'out-of-scope', 'unc-path', 'env-assign', 'drive-variable'].includes(c))) continue
       kept++
-      alerts.push({ id: e.id, at: e.at, severity: 'low', title: 'Commande bloquée par la politique', detail: `${e.title}${e.data?.origin === 'ai' ? ' (proposée par le modèle)' : e.data?.origin === 'tui' ? ' (dans la TUI prmt)' : ''}`, source: 'policy' })
+      alerts.push({ id: e.id, at: e.at, severity: 'low', title: 'Commande refusée par la politique', detail: `${e.title}${e.data?.origin === 'ai' ? ' (proposée par le modèle)' : e.data?.origin === 'tui' ? ' (dans la TUI prmt)' : ''}`, source: 'policy' })
     }
     const order: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 }
     return alerts.sort((a, b) => order[a.severity] - order[b.severity] || b.at.localeCompare(a.at)).slice(0, 12)

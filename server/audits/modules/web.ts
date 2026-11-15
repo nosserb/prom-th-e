@@ -1,7 +1,7 @@
 /** Modules web : en-têtes HTTP, audit de l'application, mauvaises configurations exposées. */
 import type { AuditCheck } from '../../../shared/types.ts'
 import { httpRequest, pool, type HttpResult } from '../net.ts'
-import { parseUrl, plural, type AuditContext, type AuditModule, type AuditOutput, type NewFinding } from '../types.ts'
+import { parseUrl, plural, resteACorrigerEnTete, type AuditContext, type AuditModule, type AuditOutput, type NewFinding } from '../types.ts'
 
 const urlField = { key: 'url', label: 'Adresse du site', help: 'Le site doit être dans ton périmètre autorisé.', placeholder: 'https://exemple.fr', required: true }
 
@@ -106,7 +106,7 @@ export function analyzeHeaders(headers: Record<string, string>, setCookies: read
     findings.push({ severity: 'high', title: 'CORS ouvert avec identifiants', detail: 'Access-Control-Allow-Origin: * combiné à Allow-Credentials: true expose les réponses authentifiées à tous les sites.', recommendation: 'Lister les origines autorisées une par une.' })
   } else if (acao) check('CORS', acao === '*' ? 'info' : 'pass', `Access-Control-Allow-Origin: ${acao}`)
 
-  const summary = findings.length === 0 ? 'Tous les en-têtes de sécurité vérifiés sont en place.' : `${plural(findings.length, 'point à corriger', 'points à corriger')} sur ${checks.length} vérifications.`
+  const summary = `${resteACorrigerEnTete(findings.filter((f) => f.severity !== 'info').length)} sur ${checks.length} vérifications.`
   return { summary, findings, checks }
 }
 
@@ -160,7 +160,7 @@ export const webModule: AuditModule = {
     letter: 'ε',
     title: 'Audit de sécurité web',
     objective: 'Contrôler le comportement de l’application : passage forcé en HTTPS, contenu mixte, formulaires, méthodes HTTP, fichiers de contact sécurité.',
-    perimeter: 'Cinq requêtes au plus : la page en HTTP puis en HTTPS, une requête OPTIONS, robots.txt et /.well-known/security.txt.',
+    perimeter: 'Huit requêtes au plus : la racine du site en HTTP, l’adresse donnée et trois redirections au plus dans ton périmètre, une requête OPTIONS, robots.txt et /.well-known/security.txt.',
     results: 'Les constats sur la page d’accueil et la configuration du serveur, avec leur gravité.',
     input: 'url',
     fields: [urlField],
@@ -221,15 +221,16 @@ export const webModule: AuditModule = {
     try {
       const sec = await httpRequest(`${isHttps ? httpsOrigin : url.origin}/.well-known/security.txt`, { timeoutMs: 6000, maxBytes: 16 * 1024 })
       const present = sec.status === 200 && /^contact:/im.test(sec.body)
-      checks.push({ label: 'security.txt', status: present ? 'pass' : 'info', value: present ? 'présent, avec un contact' : 'absent' })
-      if (!present) findings.push({ severity: 'info', title: 'Pas de fichier security.txt', detail: 'Un chercheur qui trouve une faille ne sait pas à qui la signaler.', recommendation: 'Publier /.well-known/security.txt avec une ligne Contact.' })
+      // Une réponse 200 sans ligne Contact peut être un vrai fichier incomplet, ou la page d'accueil servie pour tout chemin.
+      checks.push({ label: 'security.txt', status: present ? 'pass' : 'info', value: present ? 'présent, avec un contact' : sec.status === 200 ? 'réponse 200 sans ligne Contact' : `absent (${sec.status})` })
+      if (!present) findings.push({ severity: 'info', title: sec.status === 200 ? 'Pas de ligne Contact dans security.txt' : 'Pas de fichier security.txt', detail: 'Un chercheur qui trouve une faille ne sait pas à qui la signaler.', recommendation: 'Publier /.well-known/security.txt avec une ligne Contact.' })
     } catch {
       checks.push({ label: 'security.txt', status: 'skip', value: 'injoignable' })
     }
     ctx.progress('Terminé', total, total)
 
     const real = findings.filter((f) => f.severity !== 'info').length
-    return { summary: real === 0 ? 'Aucun défaut de configuration relevé sur la page d’accueil.' : `${plural(real, 'défaut relevé', 'défauts relevés')} sur l’application.`, findings, checks }
+    return { summary: `${resteACorrigerEnTete(real)} sur la page d’accueil et le serveur.`, findings, checks }
   },
 }
 
@@ -302,6 +303,14 @@ export const exposureModule: AuditModule = {
     for (const { probe, exposed } of results) {
       if (exposed) findings.push({ severity: probe.severity, title: `${probe.label} accessible`, detail: probe.detail, evidence: url.origin + probe.path, recommendation: probe.recommendation })
     }
-    return { summary: findings.length === 0 ? `Aucun des ${PROBES.length} fichiers sensibles testés n’est exposé.` : `${plural(findings.length, 'fichier sensible exposé', 'fichiers sensibles exposés')} sur ${PROBES.length} testés.`, findings, checks }
+    // Un chemin sans réponse ne prouve rien : il ne compte pas parmi les chemins « non exposés ».
+    const muets = results.filter((r) => r.status === -1).length
+    const rien =
+      muets === 0
+        ? `Aucun des ${PROBES.length} fichiers sensibles testés n’est exposé.`
+        : muets === PROBES.length
+          ? `Aucun des ${PROBES.length} chemins testés n’a répondu.`
+          : `Aucun fichier exposé parmi ${plural(PROBES.length - muets, 'chemin qui a répondu', 'chemins qui ont répondu')}, ${muets} sans réponse.`
+    return { summary: findings.length === 0 ? rien : `${plural(findings.length, 'fichier sensible exposé', 'fichiers sensibles exposés')} sur ${PROBES.length} testés.`, findings, checks }
   },
 }

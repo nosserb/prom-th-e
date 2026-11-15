@@ -5,7 +5,7 @@ import path from 'node:path'
 import type { AuditCheck, ExecSummary } from '../../../shared/types.ts'
 import { badRequest, forbidden } from '../../errors.ts'
 import { classifyPath } from '../../engine/paths.ts'
-import { plural, type AuditModule, type AuditOutput, type NewFinding } from '../types.ts'
+import { plural, resteACorrigerEnTete, type AuditModule, type AuditOutput, type NewFinding } from '../types.ts'
 
 // ------------------------------------------------------------------ Configuration de la machine
 
@@ -26,6 +26,15 @@ export function parseRows(output: string): Row[] {
 
 const truthy = (v: unknown): boolean => v === true || v === 1 || v === 'True' || v === '1'
 
+/** Une valeur présente dans la sortie. Absente ou nulle, elle n'a pas été lue : on n'en déduit rien. */
+const lu = (v: unknown): boolean => v !== null && v !== undefined && v !== ''
+
+/**
+ * Une vérification dont la sortie ne dit rien de lisible (vide, `[]`, sans JSON, champ absent) : « Non vérifié », sans constat.
+ * Jamais « conforme » sur une protection qu'on n'a pas lue, jamais d'alerte non plus (relecture D, groupe A).
+ */
+const nonLu = (value: string): { check: Omit<AuditCheck, 'label'>; findings: NewFinding[] } => ({ check: { status: 'skip', value }, findings: [] })
+
 interface ConfigCheck {
   label: string
   command: string
@@ -39,9 +48,12 @@ export const CONFIG_CHECKS: readonly ConfigCheck[] = [
     label: 'Pare-feu Windows',
     command: 'Get-NetFirewallProfile | Select-Object Name, Enabled | ConvertTo-Json -Compress',
     judge(rows) {
-      const off = rows.filter((r) => !truthy(r.Enabled)).map((r) => String(r.Name))
+      // Aucun profil dans la sortie : rien ne dit que le pare-feu est actif. Non vérifié, jamais « conforme ».
+      const profils = rows.filter((r) => lu(r.Enabled))
+      if (profils.length === 0) return nonLu('aucun profil lu dans la sortie')
+      const off = profils.filter((r) => !truthy(r.Enabled)).map((r) => String(r.Name))
       return {
-        check: { status: off.length === 0 ? 'pass' : 'fail', value: off.length === 0 ? `${rows.length} profils actifs` : `désactivé : ${off.join(', ')}` },
+        check: { status: off.length === 0 ? 'pass' : 'fail', value: off.length === 0 ? plural(profils.length, 'profil actif', 'profils actifs') : `désactivé : ${off.join(', ')}` },
         findings: off.length === 0 ? [] : [{ severity: 'high', title: 'Pare-feu désactivé', detail: `Profil${off.length > 1 ? 's' : ''} sans pare-feu : ${off.join(', ')}. Tous les services en écoute sont joignables sur ces réseaux.`, recommendation: 'Réactiver le pare-feu : Paramètres › Confidentialité et sécurité › Sécurité Windows › Pare-feu.' }],
       }
     },
@@ -50,22 +62,24 @@ export const CONFIG_CHECKS: readonly ConfigCheck[] = [
     label: 'Antivirus Defender',
     command: 'Get-MpComputerStatus | Select-Object AntivirusEnabled, RealTimeProtectionEnabled, AntivirusSignatureAge, IsTamperProtected | ConvertTo-Json -Compress',
     judge(rows) {
-      const r = rows[0] ?? {}
+      const r = rows[0]
+      if (!r || !lu(r.RealTimeProtectionEnabled)) return nonLu('état de la protection en temps réel non lu dans la sortie')
       const findings: NewFinding[] = []
       const realtime = truthy(r.RealTimeProtectionEnabled)
-      const age = Number(r.AntivirusSignatureAge ?? 0)
+      const age = lu(r.AntivirusSignatureAge) && Number.isFinite(Number(r.AntivirusSignatureAge)) ? Number(r.AntivirusSignatureAge) : null
       if (!realtime) findings.push({ severity: 'high', title: 'Protection en temps réel désactivée', detail: 'Defender n’analyse pas les fichiers à leur ouverture.', recommendation: 'Réactiver la protection en temps réel dans Sécurité Windows (sauf si un autre antivirus la remplace).' })
-      if (age > 7) findings.push({ severity: 'medium', title: 'Signatures antivirus anciennes', detail: `Les signatures ont ${age} jours.`, recommendation: 'Lancer une mise à jour de Windows Update.' })
-      if (realtime && !truthy(r.IsTamperProtected)) findings.push({ severity: 'low', title: 'Protection contre les falsifications désactivée', detail: 'Un programme peut désactiver Defender sans ton accord.', recommendation: 'Activer la protection contre les falsifications dans Sécurité Windows.' })
-      return { check: { status: findings.length === 0 ? 'pass' : realtime ? 'warn' : 'fail', value: `temps réel ${realtime ? 'actif' : 'inactif'} · signatures de ${age} j` }, findings }
+      if (age !== null && age > 7) findings.push({ severity: 'medium', title: 'Signatures antivirus anciennes', detail: `Les signatures ont ${age} jours.`, recommendation: 'Lancer une mise à jour de Windows Update.' })
+      if (realtime && lu(r.IsTamperProtected) && !truthy(r.IsTamperProtected)) findings.push({ severity: 'low', title: 'Protection contre les falsifications désactivée', detail: 'Un programme peut désactiver Defender sans ton accord.', recommendation: 'Activer la protection contre les falsifications dans Sécurité Windows.' })
+      return { check: { status: findings.length === 0 ? 'pass' : realtime ? 'warn' : 'fail', value: `temps réel ${realtime ? 'actif' : 'inactif'} · ${age === null ? 'âge des signatures non lu' : `signatures de ${age} j`}` }, findings }
     },
   },
   {
     label: 'Contrôle de compte (UAC)',
     command: "Get-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System' | Select-Object EnableLUA, ConsentPromptBehaviorAdmin | ConvertTo-Json -Compress",
     judge(rows) {
-      const r = rows[0] ?? {}
-      const on = Number(r.EnableLUA ?? 1) === 1
+      const r = rows[0]
+      if (!r || !lu(r.EnableLUA)) return nonLu('EnableLUA non lu dans la sortie')
+      const on = Number(r.EnableLUA) === 1
       const silent = Number(r.ConsentPromptBehaviorAdmin ?? 5) === 0
       const findings: NewFinding[] = []
       if (!on) findings.push({ severity: 'high', title: 'UAC désactivé', detail: 'Tous les programmes lancés par un administrateur obtiennent les droits complets sans demande.', recommendation: 'Remettre EnableLUA à 1 et redémarrer.' })
@@ -77,7 +91,9 @@ export const CONFIG_CHECKS: readonly ConfigCheck[] = [
     label: 'Bureau à distance (RDP)',
     command: "Get-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server' | Select-Object fDenyTSConnections | ConvertTo-Json -Compress",
     judge(rows) {
-      const enabled = Number(rows[0]?.fDenyTSConnections ?? 1) === 0
+      const r = rows[0]
+      if (!r || !lu(r.fDenyTSConnections)) return nonLu('fDenyTSConnections non lu dans la sortie')
+      const enabled = Number(r.fDenyTSConnections) === 0
       return {
         check: { status: enabled ? 'warn' : 'pass', value: enabled ? 'activé' : 'désactivé' },
         findings: enabled ? [{ severity: 'medium', title: 'Bureau à distance activé', detail: 'La machine accepte les connexions RDP. C’est une cible fréquente des attaques par force brute.', recommendation: 'Le désactiver s’il ne sert pas, sinon le limiter au réseau local ou à un VPN.' }] : [],
@@ -88,10 +104,12 @@ export const CONFIG_CHECKS: readonly ConfigCheck[] = [
     label: 'Partage SMB',
     command: 'Get-SmbServerConfiguration | Select-Object EnableSMB1Protocol, RequireSecuritySignature | ConvertTo-Json -Compress',
     judge(rows) {
-      const r = rows[0] ?? {}
+      const r = rows[0]
+      if (!r || !lu(r.EnableSMB1Protocol)) return nonLu('état de SMBv1 non lu dans la sortie')
       const smb1 = truthy(r.EnableSMB1Protocol)
+      const signature = !lu(r.RequireSecuritySignature) ? 'non lue' : truthy(r.RequireSecuritySignature) ? 'exigée' : 'facultative'
       return {
-        check: { status: smb1 ? 'fail' : 'pass', value: `SMBv1 ${smb1 ? 'activé' : 'désactivé'} · signature ${truthy(r.RequireSecuritySignature) ? 'exigée' : 'facultative'}` },
+        check: { status: smb1 ? 'fail' : 'pass', value: `SMBv1 ${smb1 ? 'activé' : 'désactivé'} · signature ${signature}` },
         findings: smb1 ? [{ severity: 'high', title: 'SMBv1 activé', detail: 'SMBv1 est le protocole exploité par WannaCry (EternalBlue). Il n’a plus de raison d’être activé.', recommendation: 'Désactiver SMBv1 dans les fonctionnalités de Windows.' }] : [],
       }
     },
@@ -100,23 +118,26 @@ export const CONFIG_CHECKS: readonly ConfigCheck[] = [
     label: 'Comptes locaux',
     command: 'Get-LocalUser | Select-Object Name, Enabled, PasswordRequired | ConvertTo-Json -Compress',
     judge(rows) {
-      const active = rows.filter((r) => truthy(r.Enabled))
+      const comptes = rows.filter((r) => lu(r.Name) && lu(r.Enabled))
+      if (comptes.length === 0) return nonLu('aucun compte lu dans la sortie')
+      const active = comptes.filter((r) => truthy(r.Enabled))
       const noPassword = active.filter((r) => !truthy(r.PasswordRequired)).map((r) => String(r.Name))
       const guest = active.some((r) => /^(invité|guest)$/i.test(String(r.Name)))
       const findings: NewFinding[] = []
       if (guest) findings.push({ severity: 'high', title: 'Compte Invité activé', detail: 'Le compte Invité permet d’ouvrir une session sans mot de passe.', recommendation: 'Désactiver le compte Invité.' })
       if (noPassword.length > 0) findings.push({ severity: 'medium', title: 'Compte actif sans mot de passe obligatoire', detail: `Compte${noPassword.length > 1 ? 's' : ''} concerné${noPassword.length > 1 ? 's' : ''} : ${noPassword.join(', ')}.`, recommendation: 'Exiger un mot de passe pour chaque compte actif.' })
-      return { check: { status: findings.length === 0 ? 'pass' : 'warn', value: `${plural(active.length, 'compte actif', 'comptes actifs')} sur ${rows.length}` }, findings }
+      return { check: { status: findings.length === 0 ? 'pass' : 'warn', value: `${plural(active.length, 'compte actif', 'comptes actifs')} sur ${comptes.length}` }, findings }
     },
   },
   {
     label: 'Services en écoute',
     command: 'Get-NetTCPConnection -State Listen | Select-Object LocalAddress, LocalPort | ConvertTo-Json -Compress',
     judge(rows) {
+      if (!rows.some((r) => lu(r.LocalAddress) && lu(r.LocalPort))) return nonLu('aucun port en écoute lu dans la sortie')
       const exposed = [...new Set(rows.filter((r) => ['0.0.0.0', '::'].includes(String(r.LocalAddress))).map((r) => Number(r.LocalPort)))].sort((a, b) => a - b)
       const risky = exposed.filter((p) => RISKY_LISTENERS[p] !== undefined)
       return {
-        check: { status: risky.length > 0 ? 'warn' : 'info', value: `${plural(exposed.length, 'port ouvert', 'ports ouverts')} sur toutes les interfaces${risky.length > 0 ? ` dont ${risky.map((p) => `${p} (${RISKY_LISTENERS[p]})`).join(', ')}` : ''}` },
+        check: { status: risky.length > 0 ? 'warn' : 'info', value: `${plural(exposed.length, 'port en écoute', 'ports en écoute')} sur toutes les interfaces${risky.length > 0 ? `, dont ${risky.map((p) => `${p} (${RISKY_LISTENERS[p]})`).join(', ')}` : ''}` },
         findings: risky.length > 0 ? [{ severity: 'low', title: 'Services Windows à l’écoute sur toutes les interfaces', detail: `Ports ${risky.map((p) => `${p} (${RISKY_LISTENERS[p]})`).join(', ')}. Ils sont joignables depuis le réseau si le pare-feu les laisse passer.`, recommendation: 'Vérifier que le pare-feu bloque ces ports sur les réseaux publics.' }] : [],
       }
     },
@@ -140,9 +161,10 @@ export const CONFIG_CHECKS: readonly ConfigCheck[] = [
     command: 'Get-ExecutionPolicy',
     judge(_rows, raw) {
       const policy = raw.trim().split(/\r?\n/).pop()?.trim() ?? ''
+      if (!/^(Restricted|AllSigned|RemoteSigned|Unrestricted|Bypass|Undefined|Default)$/i.test(policy)) return nonLu('politique non lue dans la sortie')
       const loose = /^(Unrestricted|Bypass)$/i.test(policy)
       return {
-        check: { status: loose ? 'warn' : 'pass', value: policy || 'inconnue' },
+        check: { status: loose ? 'warn' : 'pass', value: policy },
         findings: loose ? [{ severity: 'low', title: 'Scripts PowerShell sans restriction', detail: `La politique d’exécution est « ${policy} » : tout script téléchargé s’exécute sans avertissement.`, recommendation: 'Revenir à RemoteSigned.' }] : [],
       }
     },
@@ -162,7 +184,7 @@ export const configModule: AuditModule = {
     title: 'Configuration de la machine',
     objective: 'Contrôler les réglages de sécurité de ce PC : pare-feu, antivirus, UAC, RDP, SMB, comptes, mises à jour.',
     perimeter: `${CONFIG_CHECKS.length} commandes PowerShell de lecture, listées ci-dessous, exécutées par le moteur avec la même liste blanche que le terminal. Rien n’est modifié.`,
-    results: 'L’état de chaque réglage, et pour chaque écart le risque et le réglage à changer.',
+    results: 'L’état de chaque réglage, et pour chaque constat le risque et le réglage à changer.',
     input: 'none',
     fields: [],
     commands: CONFIG_CHECKS.map((c) => c.command),
@@ -189,7 +211,7 @@ export const configModule: AuditModule = {
     }
     ctx.progress('Terminé', done, CONFIG_CHECKS.length)
     const skipped = checks.filter((c) => c.status === 'skip').length
-    return { summary: `${plural(findings.length, 'écart', 'écarts')} sur ${checks.length - skipped} réglages vérifiés${skipped > 0 ? `, ${skipped} non lisible${skipped > 1 ? 's' : ''} sans droits administrateur` : ''}.`, findings, checks }
+    return { summary: `${resteACorrigerEnTete(findings.filter((f) => f.severity !== 'info').length)} sur ${checks.length - skipped} réglages vérifiés${skipped > 0 ? `, ${skipped} non vérifié${skipped > 1 ? 's' : ''}` : ''}.`, findings, checks }
   },
 }
 
@@ -322,7 +344,7 @@ export const filesModule: AuditModule = {
     letter: 'θ',
     title: 'Analyse de fichiers',
     objective: 'Inspecter un fichier ou un dossier : secrets en clair, exécutables déguisés, doubles extensions.',
-    perimeter: `Lecture seule, dans tes dossiers autorisés uniquement. Un dossier est parcouru sur ${MAX_DEPTH} niveaux et ${MAX_FILES} fichiers au plus. Les secrets trouvés ne sont pas recopiés : seuls leurs quatre premiers caractères le sont.`,
+    perimeter: `Lecture seule, dans tes dossiers autorisés uniquement. Un dossier est parcouru sur ${MAX_DEPTH} niveaux et ${MAX_FILES} fichiers au plus, sans entrer dans node_modules, .git, AppData, dist, build ni ${SKIP_DIRS.size - 5} autres dossiers de ce genre. Les secrets trouvés ne sont pas recopiés : seuls leurs quatre premiers caractères le sont.`,
     results: 'Pour un fichier : empreinte SHA-256, type réel, entropie. Pour un dossier : chaque fichier suspect avec sa raison.',
     input: 'path',
     fields: [{ key: 'path', label: 'Fichier ou dossier', help: 'Chemin absolu, dans l’un de tes dossiers autorisés.', placeholder: 'C:\\Users\\toi\\Documents\\projet', required: true }],
@@ -413,6 +435,6 @@ export const filesModule: AuditModule = {
     checks.push({ label: 'Fichiers texte analysés', status: 'info', value: String(textFiles) })
     checks.push({ label: 'Exécutables Windows', status: 'info', value: String(executables) })
     checks.push({ label: 'Secrets en clair', status: secrets > 0 ? 'fail' : 'pass', value: String(secrets) })
-    return { summary: findings.length === 0 ? `Rien de suspect dans les ${files.length} fichiers parcourus.` : `${plural(findings.length, 'point à vérifier', 'points à vérifier')} dans ${files.length} fichiers.`, findings: findings.slice(0, 80), checks }
+    return { summary: findings.length === 0 ? `Rien de suspect dans les ${files.length} fichiers parcourus.` : `${plural(findings.length, 'constat à vérifier', 'constats à vérifier')} dans ${files.length} fichiers.`, findings: findings.slice(0, 80), checks }
   },
 }

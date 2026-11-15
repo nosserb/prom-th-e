@@ -176,7 +176,7 @@ export class Engine {
             kind: 'command',
             outcome,
             title: ticket && ticket.command.length > 120 ? `${ticket.command.slice(0, 120)}…` : (ticket?.command ?? ''),
-            detail: event.timedOut ? `Arrêtée après ${Math.round(event.durationMs / 1000)} s (délai dépassé).` : event.cancelled ? 'Annulée par l’utilisateur.' : `Code de sortie ${event.exitCode ?? '?'} en ${event.durationMs} ms.`,
+            detail: event.timedOut ? `Arrêtée après ${Math.round(event.durationMs / 1000)} s (délai dépassé).` : event.cancelled ? 'Annulée par toi.' : `Code de sortie ${event.exitCode ?? '?'} en ${event.durationMs} ms.`,
             data: {
               command: ticket?.command,
               cwd: ticket?.cwd,

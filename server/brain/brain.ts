@@ -160,7 +160,7 @@ export class Brain {
       try {
         if (!execution) {
           message.proposal = { ...proposal, status: 'denied', ticket: null }
-          journal.add({ kind: 'ai', outcome: 'refused', title: `Proposition refusée par l’utilisateur : ${proposal.command.slice(0, 100)}`, data: { conversation: conversationId, command: proposal.command } })
+          journal.add({ kind: 'ai', outcome: 'refused', title: `Proposition écartée par toi : ${proposal.command.slice(0, 100)}`, data: { conversation: conversationId, command: proposal.command } })
           store.save(conversation)
           yield { type: 'proposal', messageId: message.id, proposal: message.proposal }
         } else {

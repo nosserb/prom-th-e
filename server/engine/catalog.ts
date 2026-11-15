@@ -117,7 +117,7 @@ add(
   { level: 'forbidden', category: 'code dynamique', note: 'exécute du code ou une commande que l’analyse ne peut pas voir' },
 )
 add('Set-Alias New-Alias Set-Variable New-Variable Set-Item', { level: 'forbidden', category: 'code dynamique', note: 'peut remplacer une commande autorisée par une autre' })
-add('Set-Location Push-Location Pop-Location', { level: 'forbidden', category: 'périmètre', note: 'change de dossier en cours de commande : utilise « cd » seul dans le terminal' })
+add('Set-Location Push-Location Pop-Location', { level: 'forbidden', category: 'dossiers', note: 'change de dossier en cours de commande : utilise « cd » seul dans le terminal' })
 add('Set-ExecutionPolicy Set-MpPreference Add-MpPreference Remove-MpPreference Unblock-File', { level: 'forbidden', category: 'protections', note: 'affaiblit une protection de Windows' })
 add('Format-Volume Clear-Disk Initialize-Disk Remove-Partition', { level: 'forbidden', category: 'disques', note: 'efface un disque ou une partition' })
 
@@ -266,7 +266,7 @@ function wingetArgs(argv: string[]): AppArgResult {
   return { level: 'sensitive', reasons: [], needsUnlock: `winget ${sub} installe, met à jour ou retire un logiciel` }
 }
 
-addApp('winget', { level: 'read', category: 'système', system: false, note: 'recherche en lecture ; installation à débloquer', args: wingetArgs, unlockable: true })
+addApp('winget', { level: 'read', category: 'système', system: false, note: 'recherche en lecture, installation à débloquer', args: wingetArgs, unlockable: true })
 addApp('taskkill shutdown net net1 netsh sc reg schtasks icacls takeown attrib choco', {
   level: 'destructive',
   category: 'système',

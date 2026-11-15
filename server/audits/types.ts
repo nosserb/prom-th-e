@@ -78,3 +78,8 @@ export function parseUrl(value: string | undefined, field = 'URL'): URL {
 }
 
 export const plural = (n: number, one: string, many: string): string => `${n} ${n > 1 ? many : one}`
+
+/** Le compte d'un résumé de passage, dans les mots de la console (relecture D, décision D2) : « rien à corriger » à zéro. */
+export const resteACorriger = (n: number): string => (n === 0 ? 'rien à corriger' : plural(n, 'constat à corriger', 'constats à corriger'))
+/** Le même compte en tête de phrase : « Rien à corriger », « 2 constats à corriger ». */
+export const resteACorrigerEnTete = (n: number): string => (n === 0 ? 'Rien à corriger' : resteACorriger(n))

@@ -4,7 +4,8 @@ import net from 'node:net'
 import type { AuditCheck } from '../../../shared/types.ts'
 import { badRequest } from '../../errors.ts'
 import { httpRequest, pool, tcpProbe, tlsProbe, type PortState, type TlsInfo, type TlsVersion } from '../net.ts'
-import { parseHost, plural, type AuditModule, type AuditOutput, type NewFinding } from '../types.ts'
+import { isLoopback } from '../../engine/paths.ts'
+import { parseHost, plural, resteACorriger, type AuditModule, type AuditOutput, type NewFinding } from '../types.ts'
 
 const targetField = { key: 'target', label: 'Cible', help: 'Nom d’hôte ou IP de ton périmètre autorisé.', placeholder: 'exemple.fr', required: true }
 
@@ -24,7 +25,7 @@ export const surfaceModule: AuditModule = {
     letter: 'α',
     title: 'Surface d’attaque',
     objective: 'Dresser ce qu’un attaquant voit en premier : adresses, serveurs de noms, messagerie, services web.',
-    perimeter: 'Requêtes DNS publiques (A, AAAA, CNAME, NS, MX, TXT, DMARC) et une requête HEAD sur les ports 80 et 443. Aucun balayage de ports.',
+    perimeter: 'Requêtes DNS (A, AAAA, CNAME, NS, MX, TXT, DMARC, et PTR de la première adresse), puis une requête HEAD sur le port 80 et une sur le port 443. Aucun balayage de ports.',
     results: 'Les enregistrements trouvés, la protection de la messagerie (SPF, DMARC) et ce que les serveurs web annoncent.',
     input: 'target',
     fields: [targetField],
@@ -99,7 +100,7 @@ export const surfaceModule: AuditModule = {
     }
     ctx.progress('Terminé', total, total)
     const real = findings.filter((f) => f.severity !== 'info').length
-    return { summary: `${plural(a.length + aaaa.length, 'adresse', 'adresses')}, ${plural(mx.length, 'serveur de messagerie', 'serveurs de messagerie')}, ${plural(real, 'point à corriger', 'points à corriger')}.`, findings, checks }
+    return { summary: `${plural(a.length + aaaa.length, 'adresse', 'adresses')}, ${plural(mx.length, 'serveur de messagerie', 'serveurs de messagerie')}, ${resteACorriger(real)}.`, findings, checks }
   },
 }
 
@@ -153,7 +154,11 @@ export function parsePorts(value: string | undefined, field: string): number[] {
   return [...ports].sort((x, y) => x - y)
 }
 
-export function classifyPorts(results: readonly { port: number; state: PortState }[], expected: readonly number[]): AuditOutput {
+/**
+ * `local` : la cible est cette machine (127.0.0.1, localhost, ::1). Un port qui y répond peut n'écouter que sur la boucle locale,
+ * comme Ollama : le balayage ne dit pas s'il est joignable depuis le réseau, le constat ne le dit pas non plus (relecture D).
+ */
+export function classifyPorts(results: readonly { port: number; state: PortState }[], expected: readonly number[], local = false): AuditOutput {
   const findings: NewFinding[] = []
   const declared = expected.length > 0
   const checks: AuditCheck[] = results.map(({ port, state }) => {
@@ -163,6 +168,8 @@ export function classifyPorts(results: readonly { port: number; state: PortState
     const unexpected = declared && !expected.includes(port)
     if (unexpected) {
       findings.push({ severity: service?.risky ? 'high' : 'medium', title: `Port ${port} ouvert sans être attendu`, detail: `${service?.name ?? 'Service inconnu'} répond alors qu’il ne figure pas dans ta liste de ports attendus.${service?.risky ? ` Risque : ${service.risky}.` : ''}`, recommendation: 'Fermer le port au pare-feu, ou l’ajouter à la liste s’il est voulu.' })
+    } else if (!declared && service?.risky && local) {
+      findings.push({ severity: 'medium', title: `${service.name} ouvert (port ${port})`, detail: `Risque s’il est joignable depuis le réseau : ${service.risky}. Un test depuis cette machine ne dit pas s’il l’est.`, recommendation: `Lire son adresse d’écoute avec Get-NetTCPConnection -LocalPort ${port} -State Listen : 127.0.0.1 le garde sur cette machine, 0.0.0.0 l’ouvre au réseau.` })
     } else if (!declared && service?.risky) {
       findings.push({ severity: 'medium', title: `${service.name} exposé (port ${port})`, detail: `Risque : ${service.risky}. Ce service ne devrait en général pas être joignable depuis l’extérieur.`, recommendation: 'Le restreindre à un réseau de confiance ou à un VPN.' })
     }
@@ -182,8 +189,8 @@ export const portsModule: AuditModule = {
     letter: 'β',
     title: 'Ports autorisés',
     objective: 'Comparer les ports réellement ouverts à ceux que tu attends.',
-    perimeter: `Une connexion TCP complète par port, refermée aussitôt (pas de paquets forgés). Par défaut ${DEFAULT_PORTS.length} ports courants, 64 au maximum, 12 en parallèle.`,
-    results: 'L’état de chaque port, et un constat pour chaque port ouvert qui n’est pas dans ta liste.',
+    perimeter: `Une connexion TCP complète par port, refermée aussitôt (pas de paquets forgés). Par défaut ${DEFAULT_PORTS.length} ports courants. 64 ports au plus par liste, 96 en tout, 12 en parallèle.`,
+    results: 'L’état de chaque port. Un constat par port ouvert hors de ta liste, ou, sans liste, par service à risque ouvert.',
     input: 'target',
     fields: [
       targetField,
@@ -208,7 +215,7 @@ export const portsModule: AuditModule = {
       ctx.progress(`Port ${port}`, ++done, ports.length)
       return { port, state }
     })
-    return classifyPorts(results, expected)
+    return classifyPorts(results, expected, isLoopback(host))
   },
 }
 
@@ -275,7 +282,7 @@ export const tlsModule: AuditModule = {
     perimeter: 'Cinq poignées de main TLS sur le port choisi (443 par défaut) : une normale, puis une par version de TLS 1.0 à 1.3. Aucune donnée applicative n’est envoyée.',
     results: 'Validité, nom, chaîne et clé du certificat, puis la liste des versions acceptées.',
     input: 'target',
-    fields: [{ ...targetField, help: 'Nom d’hôte, avec un port si ce n’est pas 443 (exemple.fr:8443).' }],
+    fields: [{ ...targetField, help: 'Nom d’hôte ou IP de ton périmètre, avec le port s’il n’est pas 443 (exemple.fr:8443).' }],
   },
   resolve: (input) => {
     const { host, port } = parseHost(input.target)
@@ -311,7 +318,7 @@ export const tlsModule: AuditModule = {
       out.findings.push({ severity: 'low', title: 'TLS 1.3 non proposé', detail: 'TLS 1.3 est plus rapide et retire les suites fragiles.', recommendation: 'Activer TLS 1.3 sur le serveur.' })
     ctx.progress('Terminé', total, total)
     const real = out.findings.filter((f) => f.severity !== 'info').length
-    out.summary = `${accepted.join(', ') || 'Aucune version'} acceptée${accepted.length > 1 ? 's' : ''}, ${plural(real, 'point à corriger', 'points à corriger')}.`
+    out.summary = `${accepted.join(', ') || 'Aucune version'} acceptée${accepted.length > 1 ? 's' : ''}, ${resteACorriger(real)}.`
     return out
   },
 }

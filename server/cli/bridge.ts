@@ -155,7 +155,7 @@ export class Bridge {
       }
       const reasons: PolicyReason[] = [{ code: 'cd', message: `Change le dossier courant : ${found.cwd}`, severity: 'info' }]
       if (!s.engine.roots.some((root) => isInside(found.cwd, root)))
-        reasons.push({ code: 'cd-outside', message: 'Ce dossier est en dehors de tes dossiers de travail : les écritures y seront refusées.', severity: 'info' })
+        reasons.push({ code: 'cd-outside', message: 'Ce dossier est en dehors de tes dossiers autorisés : les écritures y seront refusées.', severity: 'info' })
       return { level: 'read', reasons, commands: [finding], writes: [], network: [], outcome: 'read', mode, blocking: [], modules: [], constrained: s.engine.constrainedLanguage, cd: found.cwd }
     }
 

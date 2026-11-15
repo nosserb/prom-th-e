@@ -153,7 +153,7 @@ function checkWritePath(value: string, label: string, ctx: PolicyContext, draft:
 function checkReadPath(value: string, label: string, ctx: PolicyContext, draft: Draft): void {
   const resolved = classifyPath(value, ctx)
   // Les chemins réseau sont déjà refusés pour toute la commande (voir evaluateCmdlet).
-  if (resolved.kind === 'file' && !resolved.inScope) draft.reasons.push(info('read-outside', `${label} lit en dehors de tes dossiers de travail : ${resolved.absolute}`))
+  if (resolved.kind === 'file' && !resolved.inScope) draft.reasons.push(info('read-outside', `${label} lit en dehors de tes dossiers autorisés : ${resolved.absolute}`))
 }
 
 function checkScanHost(host: string, label: string, ctx: PolicyContext, draft: Draft): void {
@@ -292,7 +292,7 @@ function evaluateCommand(cmd: AnalyzedCommand, ctx: PolicyContext, draft: Draft)
       if (result.level) level = result.level
       if (result.needsUnlock) {
         if (unlocked) draft.reasons.push(warn('unlocked', `${cmd.name} : ${result.needsUnlock} (commande que tu as débloquée).`))
-        else draft.reasons.push({ ...floor('destructive', `${cmd.name} : ${result.needsUnlock}. C’est refusé par défaut : tu peux débloquer « ${key} » dans la liste blanche.`), plain: `${cmd.name} : ${result.needsUnlock}, refusé par défaut.`, subject: key })
+        else draft.reasons.push({ ...floor('destructive', `${cmd.name} : ${result.needsUnlock}, refusé par défaut. Tu peux débloquer « ${key} » dans Réglages › Liste blanche.`), plain: `${cmd.name} : ${result.needsUnlock}, refusé par défaut.`, subject: key })
       }
       for (const host of result.hosts ?? []) draft.network.push(host)
       for (const host of result.scanHosts ?? []) checkScanHost(host, cmd.name, ctx, draft)

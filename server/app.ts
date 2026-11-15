@@ -222,7 +222,7 @@ export async function createApp(options: AppOptions): Promise<App> {
         // Une entrée de journal toutes les 30 secondes au plus, pour qu'une rafale ne le remplisse pas.
         if (Date.now() - rejections.logged > 30_000) {
           rejections.logged = Date.now()
-          journal.add({ kind: 'security', outcome: 'refused', title: `Requête rejetée par la garde : ${verdict.message}`, detail: `${req.method ?? '?'} ${url.pathname}`, data: { code: verdict.code, host: req.headers.host ?? null, origin: req.headers.origin ?? null } })
+          journal.add({ kind: 'security', outcome: 'refused', title: `Requête refusée par la garde : ${verdict.message}`, detail: `${req.method ?? '?'} ${url.pathname}`, data: { code: verdict.code, host: req.headers.host ?? null, origin: req.headers.origin ?? null } })
         }
         sendJson(res, { error: { code: verdict.code, message: verdict.message } }, verdict.status)
         return

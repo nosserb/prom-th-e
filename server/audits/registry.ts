@@ -5,13 +5,13 @@ import path from 'node:path'
 import { SEVERITIES, type AuditEvent, type AuditRun, type AuditSummary, type Finding, type ModuleId, type ModuleInfo, type ScopeTarget, type Settings, type Severity } from '../../shared/types.ts'
 import { describeError, forbidden, notFound } from '../errors.ts'
 import type { Engine } from '../engine/engine.ts'
-import { hostInScope } from '../engine/paths.ts'
+import { hostInScope, isLoopback } from '../engine/paths.ts'
 import type { Journal } from '../journal.ts'
 import { readJson, writeJson } from '../stores.ts'
 import { configModule, filesModule } from './modules/local.ts'
 import { portsModule, surfaceModule, tlsModule } from './modules/network.ts'
 import { exposureModule, headersModule, webModule } from './modules/web.ts'
-import type { AuditModule } from './types.ts'
+import { parseHost, type AuditModule } from './types.ts'
 
 export const MODULES: readonly AuditModule[] = [surfaceModule, portsModule, headersModule, tlsModule, webModule, exposureModule, configModule, filesModule]
 
@@ -189,7 +189,23 @@ export class Audits {
       for (const c of run.checks) lines.push(`| ${c.label.replace(/\|/g, '\\|')} | ${status[c.status]} | ${c.value.replace(/\|/g, '\\|').replace(/\n/g, ' ')} |`)
       lines.push('')
     }
-    lines.push('---', 'Rapport produit par Prométhée, sur une cible déclarée dans le périmètre autorisé.')
+    lines.push('---', `Rapport produit par Prométhée, ${ouLeTestAPorte(run.target, mod)}.`)
     return lines.join('\n')
   }
+}
+
+/**
+ * Où le test a porté, pour la dernière ligne du rapport exporté. « Une cible déclarée » est faux pour la machine elle-même
+ * (127.0.0.1 n'est jamais déclarée) et pour les modules sans cible réseau (relecture D, groupe des « Haute »).
+ */
+export function ouLeTestAPorte(target: string, mod: Pick<AuditModule, 'info'> | undefined): string {
+  if (mod?.info.input === 'path') return 'sur des fichiers des dossiers autorisés de cette machine'
+  if (mod?.info.input === 'none') return 'sur cette machine'
+  let hote: string | null = null
+  try {
+    hote = parseHost(target).host
+  } catch {
+    hote = null
+  }
+  return hote !== null && isLoopback(hote) ? 'sur cette machine' : 'sur une cible déclarée dans le périmètre autorisé'
 }
