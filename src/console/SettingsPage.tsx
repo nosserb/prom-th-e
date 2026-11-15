@@ -17,11 +17,11 @@
  * filtres et l'en-tête des colonnes collent à la page tant qu'ils tiennent dans le budget du Responsive (20 % de la hauteur).
  * Un seul tableau aux rôles écrits, que reglages.css empile sous 44 rem de page (RESP 5.4).
  */
-import { ChevronRight, Lock, LockOpen, Plus, Trash2, X } from 'lucide-react'
+import { ArrowRight, ChevronRight, Lock, LockOpen, Plus, Trash2, X } from 'lucide-react'
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import type { CatalogItem, CatalogLevel, ModelInfo, PlatformStatus, Settings } from '@shared/types.ts'
 import type { SettingsPatch } from '@shared/schemas.ts'
-import { Button } from '@/components/Button.tsx'
+import { Button, ButtonLink } from '@/components/Button.tsx'
 import { Field, Input, Range, SearchField, Select, Switch } from '@/components/Field.tsx'
 import { Empty, ErrorBlock, Loading, Message } from '@/components/Message.tsx'
 import { ConfirmDialog } from '@/components/Overlay.tsx'
@@ -33,7 +33,7 @@ import { fr, num, plural } from '@/lib/format.ts'
 import { gesteVu } from '@/lib/geste.ts'
 import { frProse } from '@/lib/litteraux.ts'
 import { enLocal, sansSchema } from '@/lib/reseau.ts'
-import type { PartieDesReglages } from '@/lib/router.ts'
+import { href, type PartieDesReglages } from '@/lib/router.ts'
 import { pxParRem, SEUIL_HAUTEUR_REM } from '@/lib/seuils.ts'
 import { api, errorMessage } from '@/services/api.ts'
 import { useConnection, useLoad, useStatus, useToast, type ToastTone } from '@/services/stores.tsx'
@@ -227,6 +227,10 @@ const LigneBlanche = memo(function LigneBlanche({ item, lectureAussitot, onDeblo
 const PHRASE_DE_LA_RECHERCHE = fr(
   'Quand une question le demande, Prométhée cherche sur internet avant de répondre, et la conversation montre la requête et les sources. La requête part vers SearXNG, sur cette machine, qui interroge Google, Bing, DuckDuckGo et Brave. La carte d’un lieu vient d’OpenStreetMap.',
 )
+
+/** Ce que fait l'apprentissage (shared/types.ts, Settings.search.learn), et ce que voient les sites lus. */
+const APPRENDRE =
+  'Après chaque recherche, Prométhée lit en entier les 3 premières pages et garde leur texte dans data/savoir.db, pour le relire avant de répondre. Ces sites voient ton adresse IP, comme quand tu les ouvres.'
 
 /**
  * L'état de SearXNG, tel que le serveur l'a relevé (PlatformStatus.search, relu toutes les 5 s) : désactivée, sa latence, ou
@@ -544,6 +548,15 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
             checked={s.search.enabled}
             onChange={(v) => void save({ search: { enabled: v } }, v ? 'Recherche web activée' : 'Recherche web désactivée', v ? RELACHE : {})}
           />
+          <Switch
+            label="Apprendre des pages lues"
+            description={APPRENDRE}
+            checked={s.search.learn}
+            onChange={(v) => void save({ search: { learn: v } }, v ? 'Apprentissage activé' : 'Apprentissage coupé', v ? RELACHE : {})}
+          />
+          <ButtonLink variant="nu" size="s" className="reglages-vers-savoir" href={href({ page: 'savoir' })} iconEnd={<ArrowRight aria-hidden="true" />}>
+            Voir le savoir
+          </ButtonLink>
           <form
             className="reglages-rangee"
             onSubmit={(e) => {

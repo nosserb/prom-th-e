@@ -37,6 +37,17 @@ describe('rendu des réponses du modèle', () => {
     expect(screen.getByText('Get-NetTCPConnection').className).toBe('k-cmd')
   })
 
+  it('garde la numérotation d’une liste dont les points sont séparés par une ligne vide', () => {
+    const { container } = render(<Markdown source={'Étapes :\n\n1. **Détection**\n\n2. **Résolution**\n3. **Chargement**\n\n4. **Exécution**'} />)
+    const listes = [...container.querySelectorAll('ol')]
+    expect(listes.map((ol) => [ol.start, ol.children.length])).toEqual([
+      [1, 1],
+      [2, 2],
+      [4, 1],
+    ])
+    expect(listes[0]?.hasAttribute('start')).toBe(false)
+  })
+
   it('n’injecte jamais de HTML venant du modèle', () => {
     const { container } = render(<Markdown source={'<img src=x onerror="alert(1)"> <script>alert(2)</script> [lien](javascript:alert(3))'} />)
     expect(container.querySelector('img, script, a')).toBeNull()

@@ -28,6 +28,8 @@ import { TileCache, parseTile } from './search/tiles.ts'
 import { TUI_JOURNAL } from './lien.ts'
 import { StatusService, catalogItems } from './status.ts'
 import { ScopeStore, SettingsStore } from './stores.ts'
+import { Savoir } from './savoir/base.ts'
+import { type PageFetcher, ReadError, fetchPage, readPage } from './savoir/lecture.ts'
 import { PhoneAccess, cookieValue, setCookie } from './telephone/acces.ts'
 
 export interface AppOptions {
@@ -46,6 +48,8 @@ export interface AppOptions {
   places?: PlacesBackend
   /** Wikipédia, Wikidata et vignettes des fiches (tests). Sans persistance et sans ce champ, rien ne sort. */
   cardFetch?: typeof fetch
+  /** Lecture des pages de résultats (tests). Sans persistance et sans ce champ, aucune page n'est téléchargée. */
+  pageFetch?: PageFetcher
   token?: string
 }
 
@@ -135,7 +139,20 @@ export async function createApp(options: AppOptions): Promise<App> {
       }),
   })
   const conversations = new ConversationStore(data('conversations'))
-  const brain = new Brain({ provider, engine, journal, settings: () => settings.get(), store: conversations, search, prefetchPlaces: (category, where) => places.prefetch(category, where) })
+  // Le savoir local : sans persistance, une base en mémoire ; les pages ne sortent sur le réseau qu'avec un vrai serveur
+  const savoir = new Savoir(data('savoir.db'))
+  const pageFetch: PageFetcher = options.pageFetch ?? (persist ? fetchPage : () => Promise.reject(new ReadError('Lecture coupée pendant les tests.')))
+  const brain = new Brain({
+    provider,
+    engine,
+    journal,
+    settings: () => settings.get(),
+    store: conversations,
+    search,
+    prefetchPlaces: (category, where) => places.prefetch(category, where),
+    savoir,
+    readPage: (url, signal) => readPage(url, signal, pageFetch),
+  })
   const audits = new Audits({ engine, journal, settings: () => settings.get(), targets: () => scope.list(), home: config.home, dir: data('audits') })
 
   const token = options.token ?? randomBytes(24).toString('hex')
@@ -330,6 +347,27 @@ export async function createApp(options: AppOptions): Promise<App> {
     ctx.res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': png.length, 'Cache-Control': 'private, max-age=86400' })
     ctx.res.end(png)
   })
+  // ------------------------------------------------------------ Savoir local
+  router.add('GET', '/api/savoir', (ctx) => {
+    const limit = Number(ctx.url.searchParams.get('limit') ?? 100)
+    ctx.json(savoir.list({ q: (ctx.url.searchParams.get('q') ?? '').slice(0, 200), limit: Number.isFinite(limit) ? limit : 100 }))
+  })
+  router.add('GET', '/api/savoir/:id', (ctx) => {
+    const found = savoir.get(ctx.params.id ?? '')
+    if (!found) throw notFound('Cette page n’est plus dans le savoir.')
+    ctx.json(found)
+  })
+  router.add('DELETE', '/api/savoir/:id', (ctx) => {
+    const page = savoir.forget(ctx.params.id ?? '')
+    if (!page) throw notFound('Cette page n’est plus dans le savoir.')
+    journal.add({ kind: 'search', outcome: 'info', title: `Savoir : page oubliée, ${page.title.slice(0, 100)}`, detail: page.url, data: { url: page.url, origin: 'console' } })
+    ctx.json({ ok: true })
+  })
+  router.add('DELETE', '/api/savoir', (ctx) => {
+    const removed = savoir.forgetAll()
+    journal.add({ kind: 'search', outcome: 'info', title: 'Savoir vidé', detail: `${removed} page${removed > 1 ? 's' : ''} oubliée${removed > 1 ? 's' : ''}.`, data: { removed, origin: 'console' } })
+    ctx.json({ removed })
+  })
   router.add('POST', '/api/brain/conversations/:id/stop', (ctx) => ctx.json({ stopped: brain.stop(ctx.params.id ?? '') }))
   router.add('GET', '/api/tui/sessions', (ctx) => ctx.json({ sessions: listTuiSessions(config.tuiDir) }))
 
@@ -430,6 +468,7 @@ export async function createApp(options: AppOptions): Promise<App> {
         server.close(() => resolve())
         server.closeAllConnections()
       })
+      savoir.close()
     },
   }
 }

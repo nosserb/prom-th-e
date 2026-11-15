@@ -37,7 +37,7 @@ import { api, apiStream, errorMessage } from '@/services/api.ts'
 import { commencerActivite, useConnection, useLoad, useStatus, useToast } from '@/services/stores.tsx'
 import { ActionDeBarre, useActionDeBarre } from './actionDeBarre.tsx'
 import { Refus, VerdictDetails } from './command.tsx'
-import { RechercheWeb } from './recherche.tsx'
+import { RappelDuSavoir, RechercheWeb, sourcesCitables } from './recherche.tsx'
 import '@/styles/console/cerveau.css'
 
 type Modeles = PlatformStatus['models']
@@ -341,7 +341,7 @@ const Tour = memo(function Tour({ message, enFlux, flamme, live, enTete, occupe,
       </div>
     )
   }
-  const attend = enFlux && !message.content && !message.proposal && !message.error && !message.search
+  const attend = enFlux && !message.content && !message.proposal && !message.error && !message.search && !message.recall
   // Une recherche web en cours : la flamme vacille comme avant le premier jeton.
   const cherche = enFlux && message.search?.state === 'running'
   const stats = message.stats && message.stats.tokens > 0 ? message.stats : null
@@ -354,6 +354,7 @@ const Tour = memo(function Tour({ message, enFlux, flamme, live, enTete, occupe,
       <div className="cerveau-reponse">
         {attend ? <p className="cerveau-attente">Réflexion du modèle</p> : null}
         {message.search ? <RechercheWeb search={message.search} enFlux={enFlux} /> : null}
+        {message.recall ? <RappelDuSavoir recall={message.recall} /> : null}
         {message.content ? <Markdown source={message.content} curseur={enFlux && !message.proposal && !stats} sources={sources} /> : null}
         {message.proposal ? <Proposition proposal={message.proposal} live={live} enTete={enTete} occupe={occupe} frais={frais} onRelire={onRelire} onEcarter={onEcarter} /> : null}
         {message.unverified && message.unverified.length > 0 ? (
@@ -506,6 +507,9 @@ export default function BrainPage() {
         break
       case 'search':
         setMessages((all) => all.map((m) => (m.id === event.messageId ? { ...m, search: event.search } : m)))
+        break
+      case 'recall':
+        setMessages((all) => all.map((m) => (m.id === event.messageId ? { ...m, recall: event.recall } : m)))
         break
       case 'error':
       case 'done':
@@ -683,13 +687,14 @@ export default function BrainPage() {
   const charge = modeles?.loaded.some((m) => m.name === modeles.selected) ?? false
   // Une flamme dans le fil (critère 12) : sur le tour qui attend, sinon sur la dernière réponse.
   const derniereReponse = enAttente ? null : ([...messages].reverse().find((m) => m.role === 'assistant')?.id ?? null)
-  // Les sources d'une recherche web valent pour les réponses de son tour, jusqu'à ta question suivante : leurs renvois [n] y sont des liens.
+  // Les sources d'une recherche web, et les pages du savoir relues, valent pour les réponses de leur tour, jusqu'à ta question
+  // suivante : leurs renvois [n] y sont des liens.
   const renvois = useMemo(() => {
     const parReponse = new Map<string, readonly WebSource[]>()
     let courantes: readonly WebSource[] = []
     for (const m of messages) {
       if (m.role === 'user') courantes = []
-      else if (m.search) courantes = m.search.sources
+      else if (m.search || m.recall) courantes = sourcesCitables(m) ?? []
       else if (courantes.length > 0) parReponse.set(m.id, courantes)
     }
     return parReponse

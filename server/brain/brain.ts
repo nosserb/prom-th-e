@@ -6,21 +6,28 @@
  * decide(), déclenché par un clic de l'utilisateur, qui lance la commande via le moteur.
  */
 import { randomBytes } from 'node:crypto'
-import type { BrainEvent, ChatMessage, Conversation, LoadedModel, ModelInfo, Place, PlaceSet, Proposal, Settings, Verdict, WebSearch, ZoneSpec } from '../../shared/types.ts'
+import type { BrainEvent, ChatMessage, Conversation, LoadedModel, ModelInfo, PageRead, Place, PlaceSet, Proposal, Recall, Settings, Verdict, WebSearch, ZoneSpec } from '../../shared/types.ts'
 import { AppError, badRequest, describeError } from '../errors.ts'
 import type { Engine, Execution } from '../engine/engine.ts'
 import type { Journal } from '../journal.ts'
+import type { Savoir } from '../savoir/base.ts'
+import type { PageText } from '../savoir/lecture.ts'
+import { READ_BUDGET_MS, type ReadSource, pagesToRead, recallExtracts, searchExtracts } from '../savoir/memoire.ts'
 import { anchorAccepted, anchorCandidates, type Category, detectMany, zoneOf } from '../search/categories.ts'
 import { cut, placeCandidates, type SearchBackend } from '../search/searxng.ts'
 import type { ConversationStore } from './conversations.ts'
 import {
   COMMAND_TOOL,
+  RECALL_TOOL_NAME,
   ROUTER_SCHEMA,
   ROUTER_SYSTEM,
   SEARCH_ROUTER_SCHEMA,
   SEARCH_ROUTER_SYSTEM,
   SEARCH_TOOL_NAME,
   TOOL_NAME,
+  extractsText,
+  recallResultText,
+  recallRules,
   refusalText,
   searchAnswerRules,
   searchResultText,
@@ -41,7 +48,19 @@ export interface BrainDeps {
   search: () => SearchBackend
   /** Lance la requête des points d'une carte à plusieurs lieux sans l'attendre (server/search/lieux.ts). */
   prefetchPlaces?: (category: Category, where: ZoneSpec) => void
+  /** Le savoir local (data/savoir.db). Absent : aucune page n'est lue ni relue. */
+  savoir?: Savoir
+  /** Lit une page de résultat en entier (server/savoir/lecture.ts). Absent : les pages ne sont pas lues. */
+  readPage?: (url: string, signal: AbortSignal) => Promise<PageText>
 }
+
+/** Ce que le modèle a relu avant sa réponse : une recherche web, ou son savoir local. Dans les deux cas, pas d'outil de commande. */
+interface Context {
+  search?: WebSearch
+  recall?: Recall
+}
+
+const plural = (n: number, one: string, many: string): string => `${n} ${n > 1 ? many : one}`
 
 /** Ce que montre la carte d'une recherche : un lieu, plusieurs lieux, ou rien (avec la raison quand il en faut une). */
 interface MapFind {
@@ -75,21 +94,33 @@ function proposalResult(p: Proposal): string {
   }
 }
 
-/** Reconstruit l'historique au format du modèle à partir des messages enregistrés. */
+/**
+ * Reconstruit l'historique au format du modèle à partir des messages enregistrés.
+ *
+ * Les passages lus dans les pages ne sont donnés qu'à la réponse qui suit leur recherche ou leur rappel (le message est
+ * alors le dernier de l'historique), toujours produite sans l'outil de commande. Plus loin dans la conversation, il ne
+ * reste que la liste des résultats : un long texte venu d'internet ne reste pas sous les yeux du modèle quand il peut
+ * proposer des commandes, et la fenêtre de contexte n'en est pas encombrée.
+ */
 export function toTurns(conversation: Conversation): ChatTurn[] {
   const turns: ChatTurn[] = []
-  for (const m of conversation.messages) {
+  const lastIndex = conversation.messages.length - 1
+  conversation.messages.forEach((m, i) => {
     if (m.role === 'user') turns.push({ role: 'user', content: m.content })
     else if (m.search) {
       // La recherche se présente au modèle comme un appel d'outil suivi de son résultat
       const args = { requete: m.search.query, ...(m.search.placeQuery ? { lieu: m.search.placeQuery } : {}) }
       turns.push({ role: 'assistant', content: '', toolCalls: [{ name: SEARCH_TOOL_NAME, arguments: args }] })
-      turns.push({ role: 'tool', toolName: SEARCH_TOOL_NAME, content: searchResultText(m.search) })
+      turns.push({ role: 'tool', toolName: SEARCH_TOOL_NAME, content: searchResultText(m.search, i === lastIndex) })
+    } else if (m.recall) {
+      if (i !== lastIndex) return
+      turns.push({ role: 'assistant', content: '', toolCalls: [{ name: RECALL_TOOL_NAME, arguments: { question: m.recall.query } }] })
+      turns.push({ role: 'tool', toolName: RECALL_TOOL_NAME, content: recallResultText(m.recall) })
     } else if (m.proposal) {
       turns.push({ role: 'assistant', content: m.content, toolCalls: [{ name: TOOL_NAME, arguments: { commande: m.proposal.command, explication: m.proposal.explanation } }] })
       turns.push({ role: 'tool', toolName: TOOL_NAME, content: proposalResult(m.proposal) })
     } else if (m.content) turns.push({ role: 'assistant', content: m.content })
-  }
+  })
   return turns
 }
 
@@ -241,7 +272,128 @@ export class Brain {
       },
     })
     yield { type: 'search', messageId: message.id, search }
-    return search
+    if (search.state !== 'done' || signal.aborted || !this.deps.settings().search.learn) return search
+    return yield* this.learn(conversation, message, search, asked, signal)
+  }
+
+  /**
+   * Après la recherche : lit en entier les meilleures pages, les retient dans le savoir local, puis choisit les passages que
+   * le modèle relira, de ces pages et des pages retenues lors de recherches précédentes. Les pages se lisent ensemble, 15 s
+   * au plus. Une page lue il y a moins de 7 jours n'est pas relue.
+   */
+  private async *learn(conversation: Conversation, message: ChatMessage, search: WebSearch, asked: string, signal: AbortSignal): AsyncGenerator<BrainEvent, WebSearch> {
+    const { savoir, readPage, journal, store } = this.deps
+    if (!savoir || !readPage) return search
+    const ids = new Map<number, string>()
+    const pages: PageRead[] = pagesToRead(search.sources).map((s) => {
+      const known = savoir.fresh(s.url)
+      if (!known) return { n: s.n, url: s.url, state: 'reading', title: null, chars: 0, error: null }
+      ids.set(s.n, known.id)
+      return { n: s.n, url: s.url, state: 'known', title: known.title, chars: known.chars, error: null }
+    })
+    const show = (): WebSearch => ({ ...search, pages: pages.map((p) => ({ ...p })) })
+
+    const budget = AbortSignal.any([signal, AbortSignal.timeout(READ_BUDGET_MS)])
+    const readOne = async (i: number): Promise<number> => {
+      const page = pages[i] as PageRead
+      try {
+        const text = await readPage(page.url, budget)
+        const kept = savoir.learn({ url: page.url, title: text.title, lang: text.lang, text: text.text, query: search.query })
+        ids.set(page.n, kept.id)
+        pages[i] = { ...page, state: 'learned', title: kept.title, chars: kept.chars }
+      } catch (err) {
+        const why = signal.aborted ? 'Lecture interrompue.' : budget.aborted ? `Pas lue dans les ${READ_BUDGET_MS / 1000} s.` : err instanceof Error ? err.message : String(err)
+        pages[i] = { ...page, state: 'failed', error: why }
+      }
+      return i
+    }
+    const pending = new Map<number, Promise<number>>()
+    pages.forEach((p, i) => {
+      if (p.state === 'reading') pending.set(i, readOne(i))
+    })
+    if (pending.size > 0) {
+      message.search = show()
+      yield { type: 'search', messageId: message.id, search: message.search }
+    }
+    while (pending.size > 0) {
+      pending.delete(await Promise.race(pending.values()))
+      message.search = show()
+      yield { type: 'search', messageId: message.id, search: message.search }
+    }
+
+    const read: ReadSource[] = pages.flatMap((p) => {
+      const pageId = ids.get(p.n)
+      return pageId && (p.state === 'learned' || p.state === 'known') ? [{ n: p.n, pageId, fresh: p.state === 'learned' }] : []
+    })
+    const next = Math.max(0, ...search.sources.map((s) => s.n)) + 1
+    let extracts: WebSearch['extracts'] = []
+    let failure: string | null = null
+    try {
+      extracts = signal.aborted ? [] : searchExtracts(savoir, read, `${search.query} ${asked}`, search.query, next)
+    } catch (err) {
+      // Base illisible : la réponse se fait avec la liste des résultats seule, et le journal le dit
+      failure = describeError(err).message
+    }
+    const done: WebSearch = { ...search, pages: pages.map((p) => ({ ...p })), extracts }
+    message.search = done
+    store.save(conversation)
+
+    if (pages.length > 0 || (extracts?.length ?? 0) > 0 || failure) {
+      const count = (state: PageRead['state']): number => pages.filter((p) => p.state === state).length
+      const [learned, known, failed] = [count('learned'), count('known'), count('failed')]
+      const parts = [
+        learned ? plural(learned, 'page retenue', 'pages retenues') : '',
+        known ? `${known} déjà dans le savoir` : '',
+        failed ? plural(failed, 'non lue', 'non lues') : '',
+      ].filter(Boolean)
+      journal.add({
+        kind: 'search',
+        outcome: failure ? 'error' : signal.aborted ? 'cancelled' : learned + known > 0 || pages.length === 0 ? 'ok' : 'error',
+        title: `Pages lues : ${cut(search.query, 100)}`,
+        detail: failure ?? `${parts.join(', ') || 'aucune page lisible parmi les résultats'}. ${plural(extracts?.length ?? 0, 'passage donné', 'passages donnés')} au modèle.`,
+        data: {
+          query: search.query,
+          // sources : les adresses des pages, que le journal affiche comme pour une recherche ; pages : le détail
+          sources: pages.map((p) => p.url),
+          pages: pages.map((p) => ({ url: p.url, state: p.state, chars: p.chars, ...(p.error ? { error: p.error } : {}) })),
+          extracts: (extracts ?? []).map((e) => ({ n: e.n, url: e.url, fresh: e.fresh })),
+          conversation: conversation.id,
+          origin: 'console',
+        },
+      })
+    }
+    yield { type: 'search', messageId: message.id, search: done }
+    return done
+  }
+
+  /**
+   * Sans recherche web, pour une explication : les passages du savoir local qui collent à la question, s'il y en a. Ils
+   * forment un message sans texte, comme une recherche, et la réponse qui suit se fait sans l'outil de commande.
+   */
+  private *recall(conversation: Conversation, model: ModelInfo, question: string): Generator<BrainEvent, Recall | null> {
+    const { savoir, settings, store, journal } = this.deps
+    if (!savoir || !settings().search.learn) return null
+    let recall: Recall
+    try {
+      recall = { query: question.slice(0, 500), extracts: recallExtracts(savoir, question) }
+    } catch {
+      return null
+    }
+    if (recall.extracts.length === 0) return null
+    const message: ChatMessage = { id: id16(), role: 'assistant', content: '', at: new Date().toISOString(), model: model.name, recall }
+    conversation.messages.push(message)
+    store.save(conversation)
+    const urls = [...new Set(recall.extracts.map((e) => e.url))]
+    journal.add({
+      kind: 'ai',
+      outcome: 'ok',
+      title: `Savoir local relu : ${plural(urls.length, 'page', 'pages')}`,
+      detail: [...new Set(recall.extracts.map((e) => e.title))].map((t) => cut(t, 80)).join(' · '),
+      data: { conversation: conversation.id, pages: urls, extracts: recall.extracts.length },
+    })
+    yield { type: 'message', message: { ...message } }
+    yield { type: 'recall', messageId: message.id, recall }
+    return recall
   }
 
   /** Envoie un message de l'utilisateur. Les vérifications ont lieu avant le premier événement. */
@@ -269,10 +421,12 @@ export class Brain {
         const plan = self.deps.settings().search.enabled ? await self.searchPlan(conversation) : null
         if (plan) {
           const search = yield* self.search(conversation, model, plan, controller.signal)
-          if (!controller.signal.aborted) yield* self.generate(conversation, model, 'search', controller.signal, search)
+          if (!controller.signal.aborted) yield* self.generate(conversation, model, 'search', controller.signal, { search })
         } else {
           const mode = model.capabilities.includes('tools') ? await self.classify(conversation) : 'explication'
-          yield* self.generate(conversation, model, mode, controller.signal)
+          // Pour une explication seulement : une demande d'action garde son outil, sans texte venu d'internet à côté
+          const recall = mode === 'explication' ? yield* self.recall(conversation, model, text) : null
+          yield* self.generate(conversation, model, mode, controller.signal, recall ? { recall } : {})
         }
         yield { type: 'done' }
       } finally {
@@ -355,14 +509,18 @@ export class Brain {
   }
 
   /**
-   * Réponse du modèle. Après une recherche (mode « search »), l'outil de commande n'est pas proposé : un texte venu
+   * Réponse du modèle. Après une recherche ou un rappel du savoir, l'outil de commande n'est pas proposé : un texte venu
    * d'internet ne doit pas pouvoir pousser le modèle à proposer une commande dans ce tour.
    */
-  private async *generate(conversation: Conversation, model: ModelInfo, mode: Mode, signal: AbortSignal, search: WebSearch | null = null): AsyncGenerator<BrainEvent> {
+  private async *generate(conversation: Conversation, model: ModelInfo, mode: Mode, signal: AbortSignal, context: Context = {}): AsyncGenerator<BrainEvent> {
     const { provider, engine, journal, settings, store } = this.deps
-    const withTools = mode === 'action' && model.capabilities.includes('tools') && engine.available
+    const withTools = mode === 'action' && !context.search && !context.recall && model.capabilities.includes('tools') && engine.available
     const cwd = engine.defaultCwd()
-    const system = search ? `${systemPrompt(cwd, false)}\n\n${searchAnswerRules(search)}` : systemPrompt(cwd, withTools)
+    const system = context.search
+      ? `${systemPrompt(cwd, false)}\n\n${searchAnswerRules(context.search)}`
+      : context.recall
+        ? `${systemPrompt(cwd, false)}\n\n${recallRules()}`
+        : systemPrompt(cwd, withTools)
     let refusals = 0
 
     for (;;) {
@@ -414,8 +572,8 @@ export class Brain {
       if (!call) {
         const outputs = conversation.messages.flatMap((m) => (m.proposal?.result ? [m.proposal.result.output, m.proposal.command] : []))
         if (outputs.length > 0) {
-          // Les résultats de recherche comptent aussi comme source : un prix lu sur le web n'est pas inventé
-          const found = conversation.messages.flatMap((m) => (m.search ? [searchResultText(m.search)] : []))
+          // Les résultats de recherche et les passages lus comptent aussi comme source : un prix lu sur le web n'est pas inventé
+          const found = conversation.messages.flatMap((m) => [...(m.search ? [searchResultText(m.search, true)] : []), ...(m.recall ? [extractsText(m.recall.extracts, 0)] : [])])
           const references = [...outputs, ...found, ...conversation.messages.filter((m) => m.role === 'user').map((m) => m.content)].join('\n')
           const missing = unverifiedValues(message.content, references)
           if (missing.length > 0) message.unverified = missing.slice(0, 12)

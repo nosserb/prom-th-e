@@ -1,0 +1,151 @@
+/*
+ * Savoir (SavoirPage.tsx) : les pages lues et retenues après une recherche web. Couche « pages ».
+ * Sous l'en-tête, ce qu'est ce savoir, en note, et le lien vers son réglage. Puis la bande des pages : la taille du savoir, le
+ * champ de recherche, et une rangée par page entre deux filets, comme les appareils appairés : le titre en lien souligné en or
+ * (il ouvre le texte retenu), le site en mono, la date et le nombre de relectures, la recherche d'origine, puis « Ouvrir » et
+ * « Oublier » à droite, ou dessous quand la place manque (flex-wrap : aucune requête de largeur de fenêtre).
+ * Le texte retenu, dans son calque : des paragraphes à la mesure de lecture, les retours à la ligne de la page gardés.
+ */
+@layer pages {
+  .savoir-page {
+    display: grid;
+    align-content: start;
+    row-gap: var(--esp-5);
+    padding-block-end: var(--esp-8);
+  }
+  .savoir-page :where(a[href], button, summary, input, select, [tabindex='0']) {
+    scroll-margin-block: var(--esp-4);
+  }
+  .savoir-page :is(h2, h3) {
+    margin: 0;
+  }
+
+  .savoir-explication {
+    display: grid;
+    justify-items: start;
+    gap: var(--esp-2);
+    max-inline-size: 72ch;
+  }
+  .savoir-lien {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--esp-2);
+    min-block-size: var(--ctl-m);
+    color: var(--or);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .savoir-lien:hover {
+    color: var(--texte);
+  }
+  .savoir-lien > svg {
+    flex: none;
+    inline-size: var(--ico-s);
+    block-size: var(--ico-s);
+    stroke-width: var(--ico-trait);
+  }
+
+  .savoir-tete {
+    display: grid;
+    gap: var(--esp-1);
+  }
+  .savoir-taille {
+    font-variant-numeric: tabular-nums;
+  }
+  .savoir-recherche {
+    max-inline-size: 28rem;
+  }
+
+  .savoir-liste {
+    margin: 0;
+    padding: 0;
+    border-block-start: 1px solid var(--trait);
+    list-style: none;
+  }
+  .savoir-ligne {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--esp-1) var(--esp-3);
+    min-block-size: var(--ligne-min);
+    padding-block: var(--esp-2);
+    border-block-end: 1px solid var(--trait);
+  }
+  .savoir-ligne-texte {
+    display: grid;
+    flex: 1 1 20rem;
+    justify-items: start;
+    gap: var(--esp-1);
+    min-inline-size: 0;
+  }
+  .savoir-titre {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--or);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+    text-align: start;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .savoir-titre:hover {
+    color: var(--texte);
+  }
+  .savoir-titre:focus-visible {
+    outline: 2px solid var(--anneau);
+    outline-offset: 2px;
+  }
+  .savoir-meta {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--esp-2);
+    margin: 0;
+    font: var(--t-note);
+    color: var(--texte-2);
+    overflow-wrap: anywhere;
+  }
+  .savoir-meta > * + *::before {
+    content: '·';
+    margin-inline-end: var(--esp-2);
+  }
+  .savoir-requete {
+    margin: 0;
+    font: var(--t-note);
+    color: var(--texte-2);
+    overflow-wrap: anywhere;
+  }
+  .savoir-requete-texte {
+    color: var(--texte);
+    overflow-wrap: anywhere;
+  }
+  .savoir-actions {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: var(--esp-2);
+  }
+
+  .savoir-objet {
+    color: var(--texte);
+    font-weight: var(--graisse-moyenne);
+    overflow-wrap: anywhere;
+  }
+
+  .savoir-texte {
+    display: grid;
+    gap: var(--esp-3);
+    max-inline-size: 72ch;
+  }
+  .savoir-texte > p {
+    margin: 0;
+    color: var(--texte);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+}

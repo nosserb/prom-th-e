@@ -7,6 +7,7 @@ export type Route =
   | { page: 'dashboard' }
   | { page: 'terminal' }
   | { page: 'brain' }
+  | { page: 'savoir' }
   | { page: 'audits' }
   | { page: 'audit'; module: ModuleId }
   | { page: 'reports' }
@@ -33,6 +34,8 @@ export function parseRoute(hash: string): Route {
       return { page: 'terminal' }
     case 'console-ia':
       return { page: 'brain' }
+    case 'console-savoir':
+      return { page: 'savoir' }
     case 'console-audits':
       return { page: 'audits' }
     case 'console-rapports':
@@ -68,6 +71,8 @@ export function href(route: Route): string {
       return '#console-terminal'
     case 'brain':
       return '#console-ia'
+    case 'savoir':
+      return '#console-savoir'
     case 'audits':
       return '#console-audits'
     case 'audit':

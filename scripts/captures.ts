@@ -9,7 +9,7 @@ import { chromium } from '@playwright/test'
 const out = path.resolve(process.argv[2] ?? 'captures')
 const width = Number(process.argv[3]) || 1440
 const base = process.env.PROMETHEE_URL ?? 'http://127.0.0.1:4317'
-const all = ['accueil', 'console', 'console-terminal', 'console-ia', 'console-audits', 'console-audit-config', 'console-rapports', 'console-journal', 'console-reglages']
+const all = ['accueil', 'console', 'console-terminal', 'console-ia', 'console-savoir', 'console-audits', 'console-audit-config', 'console-rapports', 'console-journal', 'console-reglages']
 const pages = process.argv.slice(4).length > 0 ? process.argv.slice(4) : all
 
 fs.mkdirSync(out, { recursive: true })

@@ -56,6 +56,10 @@
     display: grid;
     gap: var(--esp-1);
   }
+  /* « Voir le savoir », sous la bascule de l'apprentissage : un lien à sa taille, pas étiré sur la grille. */
+  .reglages-vers-savoir {
+    justify-self: start;
+  }
 
   /* Un champ et son bouton : l'un sous l'autre sous 28 rem de page, côte à côte au-delà (plus bas). */
   .reglages-rangee,

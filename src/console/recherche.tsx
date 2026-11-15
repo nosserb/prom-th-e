@@ -8,17 +8,22 @@
  * qui dit combien et où, d'après OpenStreetMap, et la liste des lieux triée par nom, repliée : chaque nom choisit son point,
  * centre la carte et ouvre sa fiche. Le lieu seul a son bouton « Voir la fiche ». Le choix vit ici : un bouton pressé avant
  * que la carte ait fini de charger ouvre la fiche à son arrivée.
+ * Le savoir local (shared/types.ts, PageRead et KnowledgeExtract) : sous les sources, les pages lues en entier après la recherche,
+ * d'abord « Lecture de 3 pages… », puis, page par page, retenue, déjà dans le savoir ou non lue avec sa raison. Les pages retenues
+ * lors d'une recherche précédente et relues pour celle-ci suivent les sources, avec leur numéro et leur date de lecture : la
+ * réponse les cite comme les autres. Un tour sans recherche qui a relu le savoir porte le bloc « Relu dans le savoir de Prométhée »
+ * (RappelDuSavoir), du même dessin.
  */
-import { Globe, List, RotateCcw } from 'lucide-react'
+import { BookOpen, Globe, List, RotateCcw } from 'lucide-react'
 import { lazy, memo, Suspense, useEffect, useId, useMemo, useState } from 'react'
-import type { MapPoint, Place, PlaceSet, PlacesResult, WebSearch, WebSource } from '@shared/types.ts'
+import type { ChatMessage, KnowledgeExtract, MapPoint, PageRead, Place, PlaceSet, PlacesResult, Recall, WebSearch, WebSource } from '@shared/types.ts'
 import { Button } from '@/components/Button.tsx'
 import { Loading, Message } from '@/components/Message.tsx'
-import { Issue } from '@/components/Status.tsx'
-import { duration, num, plural } from '@/lib/format.ts'
+import { Issue, MarqueIssue } from '@/components/Status.tsx'
+import { duration, fr, num, plural } from '@/lib/format.ts'
 import { frProse } from '@/lib/litteraux.ts'
 import { href } from '@/lib/router.ts'
-import { ARRETEE_PAR_TOI, issueDeLaRecherche } from '@/lib/tons.ts'
+import { ARRETEE_PAR_TOI, issueDeLaRecherche, type IssueKind } from '@/lib/tons.ts'
 import { useSecondes } from '@/lib/useSecondes.ts'
 import { adresseWeb, domaine } from '@/lib/web.ts'
 import { api, errorMessage } from '@/services/api.ts'
@@ -41,8 +46,77 @@ function datePubliee(iso: string | null): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-/** Les sources, dans l'ordre de SearXNG : le numéro cité par la réponse, le titre en lien, le domaine, l'extrait. */
-function Sources({ sources }: { sources: readonly WebSource[] }) {
+/** Les passages d'un même numéro n'en font qu'un, le premier dans l'ordre du serveur. Seuls ceux qui ont une adresse web. */
+function unParNumero(extraits: readonly KnowledgeExtract[]): KnowledgeExtract[] {
+  const vus = new Set<number>()
+  const gardes: KnowledgeExtract[] = []
+  for (const e of extraits) {
+    if (vus.has(e.n) || !adresseWeb(e.url)) continue
+    vus.add(e.n)
+    gardes.push(e)
+  }
+  return gardes
+}
+
+/** Les pages retenues lors d'une recherche précédente et relues pour celle-ci : elles suivent les sources, avec leur numéro. */
+export function pagesDeMemoire(search: WebSearch): KnowledgeExtract[] {
+  const sources = new Set(search.sources.map((s) => s.n))
+  return unParNumero((search.extracts ?? []).filter((e) => !e.fresh && !sources.has(e.n)))
+}
+
+const enSource = (e: KnowledgeExtract): WebSource => ({ n: e.n, title: e.title, url: e.url, snippet: e.text, engines: [], publishedDate: null })
+
+const citables = new WeakMap<ChatMessage, readonly WebSource[]>()
+
+/**
+ * Ce que visent les renvois [n] des réponses d'un tour : les sources de sa recherche web, puis les pages du savoir relues, à la
+ * suite des sources ou seules quand le tour n'a pas cherché. null : le message ne porte ni recherche ni savoir relu. Gardé par
+ * message : les réponses déjà écrites reçoivent le même tableau et ne se redessinent pas à chaque mot de la suivante.
+ */
+export function sourcesCitables(m: ChatMessage): readonly WebSource[] | null {
+  if (!m.search && !m.recall) return null
+  const deja = citables.get(m)
+  if (deja) return deja
+  const extraits = [...(m.search?.extracts ?? []), ...(m.recall?.extracts ?? [])]
+  let sources: readonly WebSource[] = m.search?.sources ?? []
+  if (extraits.length > 0) {
+    const numeros = new Set(sources.map((s) => s.n))
+    sources = [...sources, ...unParNumero(extraits).filter((e) => !numeros.has(e.n)).map(enSource)]
+  }
+  citables.set(m, sources)
+  return sources
+}
+
+/**
+ * Une page du savoir dans une liste de sources : son numéro, son titre en lien vers la page d'origine, le site, quand Prométhée
+ * l'a lue, le passage donné au modèle (trois lignes au plus, comme un extrait de SearXNG).
+ */
+function Passage({ extrait, lue }: { extrait: KnowledgeExtract; lue: 'lue le' | 'déjà lue le' }) {
+  const date = datePubliee(extrait.learnedAt)
+  return (
+    <li value={extrait.n} className="recherche-source" data-savoir="">
+      <span className="recherche-numero" aria-hidden="true">
+        {extrait.n}
+      </span>
+      <div className="recherche-source-corps">
+        <a className="recherche-source-titre" href={extrait.url} target="_blank" rel="noopener noreferrer">
+          {extrait.title || domaine(extrait.url)}
+        </a>
+        <p className="recherche-source-meta">
+          <span className="t-donnee">{extrait.host || domaine(extrait.url)}</span>
+          {date ? <span>{`${lue} ${date}`}</span> : null}
+        </p>
+        {extrait.text ? <p className="recherche-extrait">{extrait.text}</p> : null}
+      </div>
+    </li>
+  )
+}
+
+/**
+ * Les sources, dans l'ordre de SearXNG : le numéro cité par la réponse, le titre en lien, le domaine, l'extrait. Puis les pages
+ * du savoir relues pour cette recherche (`memoire`), numérotées à la suite.
+ */
+function Sources({ sources, memoire }: { sources: readonly WebSource[]; memoire: readonly KnowledgeExtract[] }) {
   return (
     <ol className="recherche-sources" aria-label="Sources">
       {sources.map((s) => {
@@ -65,7 +139,98 @@ function Sources({ sources }: { sources: readonly WebSource[] }) {
           </li>
         )
       })}
+      {memoire.map((e) => (
+        <Passage key={`savoir-${e.n}`} extrait={e} lue="déjà lue le" />
+      ))}
     </ol>
+  )
+}
+
+const ISSUE_DE_LA_PAGE: Record<PageRead['state'], IssueKind> = { reading: 'en-cours', learned: 'reussie', known: 'neutre', failed: 'echec' }
+
+/** Ce qu'il en est d'une page lue, en quelques mots. Une page non lue garde la raison du serveur. */
+function issueDeLaPage(p: PageRead): string {
+  switch (p.state) {
+    case 'reading':
+      return 'En lecture'
+    case 'learned':
+      return p.chars > 0 ? fr(`Retenue, ${num(p.chars)} caractères`) : 'Retenue'
+    case 'known':
+      return 'Déjà dans le savoir'
+    case 'failed':
+      return `${fr('Non lue :')} ${frProse(p.error ?? 'page illisible.')}`
+  }
+}
+
+/**
+ * Les pages lues pour le savoir, sous les sources. Pendant la lecture, une ligne : « Lecture de 3 pages… ». Ensuite, une rangée
+ * par page : le numéro de sa source, le site, ce qu'il en est. Une lecture restée en cours hors de son tour a été coupée.
+ */
+function PagesLues({ pages, enFlux }: { pages: readonly PageRead[]; enFlux: boolean }) {
+  const enLecture = pages.filter((p) => p.state === 'reading').length
+  if (enLecture > 0) {
+    return (
+      <p className="recherche-pages-etat" role="status">
+        <MarqueIssue kind={enFlux ? 'en-cours' : 'neutre'} />
+        <span>{enFlux ? `Lecture de ${plural(enLecture, 'page', 'pages')}…` : 'Lecture des pages interrompue.'}</span>
+      </p>
+    )
+  }
+  return (
+    <div className="recherche-pages">
+      <p className="recherche-pages-titre">
+        <span>Pages lues pour le savoir</span>
+        <a className="recherche-lien" href={href({ page: 'savoir' })}>
+          Voir le savoir
+        </a>
+      </p>
+      <ul className="recherche-pages-liste" aria-label="Pages lues pour le savoir">
+        {pages.map((p) => (
+          <li key={`${p.n}-${p.url}`} className="recherche-page" data-etat={p.state}>
+            <span className="recherche-numero" aria-hidden="true">
+              {p.n}
+            </span>
+            <span className="recherche-page-corps">
+              <span className="t-donnee recherche-page-site">{domaine(p.url)}</span>
+              <span className="recherche-page-issue">
+                <MarqueIssue kind={ISSUE_DE_LA_PAGE[p.state]} />
+                <span>{issueDeLaPage(p)}</span>
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/**
+ * Un tour sans recherche web, quand le savoir local collait à la question : les passages que le modèle a relus avant de répondre,
+ * numérotés comme des sources. La réponse qui suit les cite par ces numéros.
+ */
+export function RappelDuSavoir({ recall }: { recall: Recall }) {
+  const titre = useId()
+  const passages = useMemo(() => unParNumero(recall.extracts), [recall])
+  return (
+    <section className="recherche recherche-rappel" aria-labelledby={titre}>
+      <h2 id={titre} className="t-interface recherche-titre">
+        <BookOpen aria-hidden="true" />
+        <span>Relu dans le savoir de Prométhée</span>
+      </h2>
+      <p className="recherche-etat">
+        <span>{plural(passages.length, 'page relue', 'pages relues')}</span>
+        <a className="recherche-lien" href={href({ page: 'savoir' })}>
+          Voir le savoir
+        </a>
+      </p>
+      {passages.length > 0 ? (
+        <ol className="recherche-sources" aria-label="Pages relues">
+          {passages.map((e) => (
+            <Passage key={e.n} extrait={e} lue="lue le" />
+          ))}
+        </ol>
+      ) : null}
+    </section>
   )
 }
 
@@ -215,6 +380,7 @@ export function RechercheWeb({ search, enFlux }: { search: WebSearch; enFlux: bo
   if (enCours && debut === null) setDebut(Date.now())
   const ecoule = useSecondes(enCours ? debut : null)
   const sources = search.sources.filter((s) => adresseWeb(s.url))
+  const memoire = useMemo(() => pagesDeMemoire(search), [search])
   return (
     <section className="recherche" data-etat={search.state} aria-labelledby={titre} aria-busy={enCours ? true : undefined}>
       <h2 id={titre} className="t-interface recherche-titre">
@@ -245,6 +411,7 @@ export function RechercheWeb({ search, enFlux }: { search: WebSearch; enFlux: bo
         <p className="recherche-etat">
           <Issue kind={issue.kind} mot={issue.mot} detail={enCours && ecoule !== null && ecoule >= 1 ? `${ecoule} s` : undefined} />
           {search.state === 'done' ? <span>{sources.length === 0 ? 'aucune source' : plural(sources.length, 'source', 'sources')}</span> : null}
+          {search.state === 'done' && memoire.length > 0 ? <span>{plural(memoire.length, 'page relue dans le savoir', 'pages relues dans le savoir')}</span> : null}
           {search.state === 'done' && search.durationMs !== null ? <span>{duration(search.durationMs)}</span> : null}
         </p>
       )}
@@ -259,7 +426,8 @@ export function RechercheWeb({ search, enFlux }: { search: WebSearch; enFlux: bo
           Lieu introuvable sur la carte{' '}: «{' '}<span className="recherche-requete">{search.placeQuery}</span>{' '}».
         </p>
       ) : null}
-      {sources.length > 0 ? <Sources sources={sources} /> : null}
+      {sources.length > 0 || memoire.length > 0 ? <Sources sources={sources} memoire={memoire} /> : null}
+      {search.pages && search.pages.length > 0 ? <PagesLues pages={search.pages} enFlux={enFlux} /> : null}
     </section>
   )
 }

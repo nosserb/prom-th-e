@@ -113,12 +113,14 @@ export const Markdown = memo(function Markdown({ source, curseur = false, classN
     const bullet = /^\s*(?:[-*•]|\d{1,2}[.)])\s+/
     if (bullet.test(line)) {
       const ordered = /^\s*\d/.test(line)
+      // Les modèles séparent souvent « 1. », « 2. »… par une ligne vide : chaque liste repart du numéro écrit, pas de 1
+      const start = Number(/^\s*(\d{1,2})/.exec(line)?.[1] ?? 1)
       const items: ReactNode[] = []
       while (i < lines.length && bullet.test(lines[i] ?? '')) {
         items.push(<li key={items.length}>{inline((lines[i] ?? '').replace(bullet, ''), `l${key}-${items.length}`, sources)}</li>)
         i++
       }
-      blocks.push(ordered ? <ol key={key++}>{items}</ol> : <ul key={key++}>{items}</ul>)
+      blocks.push(ordered ? <ol key={key++} start={start !== 1 ? start : undefined}>{items}</ol> : <ul key={key++}>{items}</ul>)
       continue
     }
     const paragraph: string[] = []

@@ -133,6 +133,11 @@ test('téléphone : ouvert sur le PC, appairé par le QR code, une commande conf
     await expect(ligne).toContainText('Téléphone')
   })
 
+  // La page du téléphone relit l'état toutes les 5 s : après la fermeture de l'accès, cette relecture échoue (connexion
+  // refusée), et c'est attendu. Ses erreurs sont donc relevées, et elle est fermée, avant que le PC ferme l'accès.
+  expect(problemesTel).toEqual([])
+  await tel.close()
+
   await test.step('le PC ferme l’accès : le port ne répond plus', async () => {
     await page.goto('/#console-reglages-telephone')
     await page.getByRole('switch', { name: 'Accès depuis le téléphone' }).click()
@@ -143,7 +148,6 @@ test('téléphone : ouvert sur le PC, appairé par le QR code, une commande conf
   await premier.close()
   await second.close()
   expect(problems).toEqual([])
-  expect(problemesTel).toEqual([])
 })
 
 test('téléphone de 320 × 568 pas encore appairé : la page d’appairage tient dans l’écran', async ({ page, browser }) => {

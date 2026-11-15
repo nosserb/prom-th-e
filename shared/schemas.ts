@@ -79,6 +79,7 @@ export const settingsPatch = z
       .object({
         enabled: z.boolean(),
         url: z.string().url().max(200).refine((u) => /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d{1,5})?\/?$/i.test(u), 'Adresse locale attendue, par exemple http://127.0.0.1:8888.'),
+        learn: z.boolean(),
       })
       .partial(),
   })

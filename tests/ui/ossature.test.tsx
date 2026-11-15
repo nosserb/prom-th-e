@@ -53,7 +53,7 @@ describe('ossature large', () => {
     const nav = await screen.findByRole('navigation', { name: 'Navigation de la console' })
     expect(screen.getAllByRole('navigation')).toHaveLength(1)
     const liens = within(nav).getAllByRole('link')
-    expect(liens.map((l) => l.textContent)).toEqual(['Tableau de bord', 'Terminal', 'Cerveau', 'Audits', 'Rapports', 'Journal', 'Réglages'])
+    expect(liens.map((l) => l.textContent)).toEqual(['Tableau de bord', 'Terminal', 'Cerveau', 'Savoir', 'Audits', 'Rapports', 'Journal', 'Réglages'])
     expect(within(nav).getByRole('link', { name: 'Journal' })).toHaveAttribute('aria-current', 'page')
     expect(liens.filter((l) => l.hasAttribute('aria-current'))).toHaveLength(1)
     // Les pages héritées gardent leur surtitre jusqu'à leur périmètre : on lit la barre latérale seule.
@@ -61,7 +61,8 @@ describe('ossature large', () => {
     for (const groupe of ['Piloter', 'Agir', 'Auditer', 'Tracer', 'Régler']) expect(within(barre).queryByText(groupe)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Ouvrir le menu' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Présentation' })).toHaveAttribute('href', '#accueil')
-    expect(document.title).toBe('Journal · Prométhée')
+    // Le titre est posé par un effet, après l'affichage de la navigation : sous charge, il arrive un instant plus tard.
+    await waitFor(() => expect(document.title).toBe('Journal · Prométhée'))
   })
 
   it('le module d’audit garde « Audits » comme page courante', async () => {
@@ -70,6 +71,17 @@ describe('ossature large', () => {
     open('#console-audit-tls')
     const nav = await screen.findByRole('navigation', { name: 'Navigation de la console' })
     expect(within(nav).getByRole('link', { name: 'Audits' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('le Savoir, après le Cerveau : son lien mène à #console-savoir et devient courant', async () => {
+    large()
+    fakeApi()
+    open('#console-savoir')
+    const nav = await screen.findByRole('navigation', { name: 'Navigation de la console' })
+    const lien = within(nav).getByRole('link', { name: 'Savoir' })
+    expect(lien).toHaveAttribute('href', '#console-savoir')
+    expect(lien).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByRole('heading', { name: 'Savoir', level: 1 })).toBeInTheDocument()
   })
 
   it('l’état des systèmes : Ollama et le moteur sur deux lignes, puis l’activité tant qu’elle dure', async () => {

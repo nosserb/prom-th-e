@@ -239,4 +239,61 @@
     color: var(--texte-2);
     overflow-wrap: anywhere;
   }
+
+  /* Les pages lues pour le savoir, sous les sources : pendant la lecture une ligne, puis une rangée par page, le numéro de sa
+     source dans la colonne des numéros, le site en mono, la marque d'issue et ce qu'il en est. */
+  .recherche-pages-etat {
+    display: flex;
+    align-items: center;
+    gap: var(--esp-2);
+    margin: 0;
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  .recherche-pages {
+    display: grid;
+    gap: var(--esp-1);
+    min-inline-size: 0;
+  }
+  .recherche-pages-titre {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--esp-3);
+    margin: 0;
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  .recherche-pages-liste {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .recherche-page {
+    display: grid;
+    grid-template-columns: 2ch minmax(0, 1fr);
+    column-gap: var(--esp-3);
+    padding-block: var(--esp-1);
+    font: var(--t-note);
+    color: var(--texte-2);
+  }
+  .recherche-page-corps {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--esp-3);
+    min-inline-size: 0;
+  }
+  .recherche-page-site {
+    color: var(--texte);
+    overflow-wrap: anywhere;
+  }
+  .recherche-page-issue {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--esp-2);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
 }

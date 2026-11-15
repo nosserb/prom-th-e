@@ -1,6 +1,6 @@
 /** Faux serveur local pour les tests d'interface : il remplace fetch et note chaque appel. */
 import { vi } from 'vitest'
-import type { PlatformStatus, Preview, Settings, Verdict } from '@shared/types.ts'
+import type { KnowledgeList, KnowledgePage, PlatformStatus, Preview, Settings, Verdict } from '@shared/types.ts'
 
 export interface Call {
   method: string
@@ -51,8 +51,11 @@ export const SETTINGS: Settings = {
   engine: { timeoutSec: 120, constrainedLanguage: true, confirmRead: true, roots: ['C:\\Users\\essai'] },
   allowlist: { custom: [], unlocked: [] },
   ollama: { baseUrl: 'http://127.0.0.1:11434', replyTimeoutSec: 180 },
-  search: { enabled: true, url: 'http://127.0.0.1:8888' },
+  search: { enabled: true, url: 'http://127.0.0.1:8888', learn: true },
 }
+
+/** Le savoir local vide (GET /api/savoir), comme au premier lancement. */
+export const SAVOIR_VIDE: KnowledgeList = { pages: [], total: 0, chars: 0, bytes: 0 }
 
 export const verdict = (level: Verdict['level'], over: Partial<Verdict> = {}): Verdict => ({
   level,
@@ -79,6 +82,7 @@ export function fakeApi(routes: Record<string, RouteValue> = {}): { calls: Call[
     'GET /api/settings': SETTINGS,
     'GET /api/journal': { entries: [], total: 0 },
     'GET /api/engine/cwd': { cwd: 'C:\\Users\\essai' },
+    'GET /api/savoir': SAVOIR_VIDE,
     ...routes,
   }
   const calls: Call[] = []
@@ -102,4 +106,34 @@ export function fakeApi(routes: Record<string, RouteValue> = {}): { calls: Call[
 /** Faux fetch qui échoue toujours : le serveur local est arrêté. */
 export function offlineApi(): void {
   vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))))
+}
+
+/**
+ * Un faux savoir local qui garde son état : la liste (q filtre sur le titre, l'adresse et le texte, comme le serveur), une page et
+ * son texte, l'oubli d'une page, l'oubli de tout. total, chars et bytes portent sur tout le savoir, pas sur la liste filtrée.
+ */
+export function savoirFactice(depart: readonly { page: KnowledgePage; text: string }[]): Record<string, RouteValue> {
+  let pages = [...depart]
+  const id = (call: Call): string => decodeURIComponent(call.path.slice('/api/savoir/'.length))
+  return {
+    'GET /api/savoir': (call: Call): KnowledgeList => {
+      const q = (new URLSearchParams(call.query).get('q') ?? '').trim().toLowerCase()
+      const vues = pages.filter(({ page, text }) => !q || [page.title, page.url, text].some((t) => t.toLowerCase().includes(q)))
+      const chars = pages.reduce((n, p) => n + p.page.chars, 0)
+      return { pages: vues.map((p) => p.page), total: pages.length, chars, bytes: pages.length === 0 ? 0 : 8192 + chars * 2 }
+    },
+    'GET /api/savoir/*': (call: Call) => {
+      const trouvee = pages.find((p) => p.page.id === id(call))
+      return trouvee ?? json({ error: { code: 'not_found', message: 'Page inconnue du savoir.' } }, 404)
+    },
+    'DELETE /api/savoir/*': (call: Call) => {
+      pages = pages.filter((p) => p.page.id !== id(call))
+      return { ok: true }
+    },
+    'DELETE /api/savoir': () => {
+      const removed = pages.length
+      pages = []
+      return { removed }
+    },
+  }
 }

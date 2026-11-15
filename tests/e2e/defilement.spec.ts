@@ -19,6 +19,7 @@ const PAGES = [
   ['#console-terminal', 'Terminal', 'Terminal'],
   ['#console-audits', 'Audits', 'Audits'],
   ['#console-ia', 'Cerveau', 'Cerveau'],
+  ['#console-savoir', 'Savoir', 'Savoir'],
   ['#console-rapports', 'Rapports', 'Rapports'],
   ['#console-journal', 'Journal', 'Journal'],
   ['#console-reglages', 'Réglages', 'Réglages'],

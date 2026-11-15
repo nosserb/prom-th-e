@@ -13,7 +13,7 @@
  * Hors ligne, dans la page publiée seule et sur un téléphone à appairer, la navigation part (A15 de l'UX : sept liens menaient
  * au même écran). Restent la marque et le retour à la présentation.
  */
-import { ArrowLeft, Brain, FileText, LayoutDashboard, Menu, Radar, RefreshCw, ScrollText, Settings, Smartphone, SquareTerminal, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, BookOpen, Brain, FileText, LayoutDashboard, Menu, Radar, RefreshCw, ScrollText, Settings, Smartphone, SquareTerminal, type LucideIcon } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import type { PlatformStatus } from '@shared/types.ts'
 import { Flame } from '@/components/brand.tsx'
@@ -35,6 +35,7 @@ import { CibleDeLaBarre } from './actionDeBarre.tsx'
 const Dashboard = lazy(() => import('./Dashboard.tsx'))
 const TerminalPage = lazy(() => import('./Terminal.tsx'))
 const BrainPage = lazy(() => import('./BrainPage.tsx'))
+const SavoirPage = lazy(() => import('./SavoirPage.tsx'))
 const AuditsPage = lazy(() => import('./Audits.tsx'))
 const AuditModulePage = lazy(() => import('./AuditModule.tsx'))
 const ReportsPage = lazy(() => import('./Reports.tsx'))
@@ -55,6 +56,7 @@ const LIENS: readonly Lien[] = [
   { route: { page: 'dashboard' }, label: 'Tableau de bord', Icon: LayoutDashboard },
   { route: { page: 'terminal' }, label: 'Terminal', Icon: SquareTerminal, ecart: true },
   { route: { page: 'brain' }, label: 'Cerveau', Icon: Brain },
+  { route: { page: 'savoir' }, label: 'Savoir', Icon: BookOpen },
   { route: { page: 'audits' }, label: 'Audits', Icon: Radar, ecart: true },
   { route: { page: 'reports' }, label: 'Rapports', Icon: FileText },
   { route: { page: 'journal' }, label: 'Journal', Icon: ScrollText, ecart: true },
@@ -308,6 +310,8 @@ function Page({ route }: { route: ConsoleRoute }) {
       return <TerminalPage />
     case 'brain':
       return <BrainPage />
+    case 'savoir':
+      return <SavoirPage />
     case 'audits':
       return <AuditsPage />
     case 'audit':

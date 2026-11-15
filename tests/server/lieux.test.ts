@@ -443,7 +443,7 @@ describe.skipIf(!windows)('tour avec une carte à plusieurs lieux', () => {
     places.calls.length = 0
     places.fail = null
     places.result = POINTS
-    await call('PUT', '/api/settings', { search: { enabled: true } })
+    await call('PUT', '/api/settings', { search: { enabled: true, learn: false } }) // la lecture des pages a ses propres tests (savoir.test.ts)
   })
 
   const call = (method: string, url: string, body?: unknown): Promise<Response> =>

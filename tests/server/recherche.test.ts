@@ -263,7 +263,7 @@ describe.skipIf(!windows)('tour de conversation avec recherche', () => {
     search.calls.length = 0
     search.fail = null
     search.found = null
-    await call('PUT', '/api/settings', { search: { enabled: true } })
+    await call('PUT', '/api/settings', { search: { enabled: true, learn: false } }) // la lecture des pages a ses propres tests (savoir.test.ts)
   })
 
   const call = (method: string, url: string, body?: unknown): Promise<Response> =>

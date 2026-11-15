@@ -127,7 +127,8 @@ export interface Settings {
    * Recherche web par SearXNG, installé chez l'utilisateur (npm run searxng). enabled : le cerveau cherche de lui-même quand
    * une question le demande, et montre la requête et les sources. Coupée, aucune requête ne part, ni carte.
    */
-  search: { enabled: boolean; url: string }
+  /** learn : après une recherche, lire en entier les meilleures pages et les retenir dans le savoir local (data/savoir.db). */
+  search: { enabled: boolean; url: string; learn: boolean }
 }
 
 export type CatalogLevel = 'read' | 'sensitive' | 'destructive' | 'forbidden'
@@ -374,6 +375,10 @@ export interface WebSearch {
   placesNote?: string | null
   error: string | null
   durationMs: number | null
+  /** Les meilleures pages des résultats, lues en entier et retenues dans le savoir local. Absent si l'apprentissage est coupé. */
+  pages?: PageRead[]
+  /** Les passages du savoir donnés au modèle pour sa réponse : pages lues à l'instant et pages retenues avant. */
+  extracts?: KnowledgeExtract[]
 }
 
 export interface ChatMessage {
@@ -384,6 +389,8 @@ export interface ChatMessage {
   model?: string
   proposal?: Proposal
   search?: WebSearch
+  /** Tour sans recherche web : ce que le modèle a relu dans son savoir avant de répondre (message sans texte, comme search). */
+  recall?: Recall
   stats?: ReplyStats
   error?: string
   /** Adresses IP et nombres cités dans la réponse mais absents de toutes les sorties de commandes. */
@@ -414,6 +421,7 @@ export type BrainEvent =
   | { type: 'exec'; proposalId: string; event: ExecEvent }
   | { type: 'stats'; messageId: string; stats: ReplyStats }
   | { type: 'search'; messageId: string; search: WebSearch }
+  | { type: 'recall'; messageId: string; recall: Recall }
   | { type: 'done' }
   | { type: 'error'; code: string; message: string }
 
@@ -535,3 +543,75 @@ export interface PhoneState {
  */
 export const PC_ONLY_SETTINGS = ['engine.roots', 'engine.constrainedLanguage', 'engine.confirmRead', 'allowlist.custom', 'allowlist.unlocked', 'ollama.baseUrl', 'search.url'] as const
 export type PcOnlySetting = (typeof PC_ONLY_SETTINGS)[number]
+
+// ------------------------------------------------------------------ Savoir : les pages lues et retenues
+
+/**
+ * Une page de résultat lue en entier après une recherche. Le serveur la télécharge lui-même (https ou http, ports 80 et 443,
+ * jamais une adresse de ton réseau), en extrait le texte et le range dans data/savoir.db.
+ */
+export interface PageRead {
+  /** Numéro de la source dans la recherche. */
+  n: number
+  url: string
+  /**
+   * reading : en cours ; learned : lue et retenue ; known : déjà retenue il y a moins de 7 jours, pas relue ;
+   * failed : illisible ou refusée, error dit pourquoi.
+   */
+  state: 'reading' | 'learned' | 'known' | 'failed'
+  title: string | null
+  /** Caractères de texte retenus (0 tant que la page n'est pas lue). */
+  chars: number
+  error: string | null
+}
+
+/** Un passage du savoir local donné au modèle, avec le numéro qu'il cite. */
+export interface KnowledgeExtract {
+  /** Numéro cité dans la réponse : celui de la source quand la page vient de cette recherche, sinon à la suite des sources. */
+  n: number
+  pageId: string
+  url: string
+  title: string
+  host: string
+  /** Quand la page a été lue. */
+  learnedAt: string
+  /** true : page lue pendant ce tour ; false : retenue lors d'une recherche précédente. */
+  fresh: boolean
+  /** Le passage tel que le modèle l'a reçu (1 200 caractères au plus). */
+  text: string
+}
+
+/** Tour sans recherche web : les passages du savoir que le modèle a relus. Seulement quand ils collent à la question. */
+export interface Recall {
+  query: string
+  extracts: KnowledgeExtract[]
+}
+
+/** Une page du savoir local (GET /api/savoir). */
+export interface KnowledgePage {
+  id: string
+  url: string
+  host: string
+  title: string
+  learnedAt: string
+  /** Dernière fois qu'un de ses passages a été donné au modèle. */
+  usedAt: string | null
+  uses: number
+  chars: number
+  /** La requête de la recherche qui l'a fait lire. */
+  query: string | null
+}
+
+/**
+ * GET /api/savoir?q=…&limit=… : les pages, de la plus récemment lue ou utilisée à la plus ancienne (q filtre sur le titre,
+ * l'adresse et le texte). total et chars portent sur tout le savoir, limit sur la liste rendue.
+ * GET /api/savoir/:id → { page: KnowledgePage, text: string } ; DELETE /api/savoir/:id → { ok } ; DELETE /api/savoir → { removed }.
+ */
+export interface KnowledgeList {
+  pages: KnowledgePage[]
+  total: number
+  chars: number
+  /** Taille du fichier de la base, en octets. */
+  bytes: number
+}
+
