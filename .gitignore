@@ -1,9 +1,10 @@
 node_modules/
-dist/
 dist-statique/
-lib/
-tui/
 *.tgz
+
+# dist/ (interface construite), lib/ (serveur compilé) et tui/ (TUI Python copiée) sont versionnés :
+# le dépôt est auto-suffisant, « npm install -g github:nosserb/prom-th-e » marche sans rien reconstruire.
+# Après un changement de source : npm run build && npm run build:server (et npm run pack:tui si la TUI a bougé).
 data/
 data-essai/
 test-results/

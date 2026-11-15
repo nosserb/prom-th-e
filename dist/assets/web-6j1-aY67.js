@@ -1,0 +1,1 @@
+var e=e=>/^https?:\/\/\S+$/i.test(e);function t(e){try{return new URL(e).hostname.replace(/^www\./i,``)||e}catch{return e}}export{t as n,e as t};

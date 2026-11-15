@@ -9,12 +9,12 @@ Ce dépôt contient la **console web locale** (version 2) et sa page de présent
 Prométhée s'empaquette en un seul paquet npm qui porte la console **et** la TUI. Une commande, `prmt`, lance tout.
 
 ```powershell
-npm install -g @nosserb/prmt
+npm install -g github:nosserb/prom-th-e
 prmt run          # la console web : démarre le serveur et ouvre le navigateur
 prmt              # la TUI : l'interface dans le terminal
 ```
 
-C'est tout. L'installation ne tire qu'une dépendance (`zod`) : l'interface est déjà construite dans le paquet, et le serveur y est en JavaScript compilé.
+C'est tout. L'installation ne tire qu'une dépendance (`zod`) : l'interface est déjà construite dans le dépôt, et le serveur y est en JavaScript compilé, donc rien n'est reconstruit sur la machine cible.
 
 Prérequis sur la machine :
 

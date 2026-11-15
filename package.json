@@ -4,6 +4,11 @@
   "description": "Prométhée : plateforme locale de cybersécurité (console web + TUI + moteur PowerShell + Ollama).",
   "license": "MIT",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nosserb/prom-th-e.git"
+  },
+  "homepage": "https://github.com/nosserb/prom-th-e#readme",
   "engines": {
     "node": ">=24"
   },
