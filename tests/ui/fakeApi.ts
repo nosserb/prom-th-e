@@ -13,7 +13,10 @@ export interface Call {
 }
 
 type Handler = (call: Call) => unknown
-/** Réponse fixe (objet JSON ou Response) ou fonction qui la calcule. */
+/**
+ * Réponse fixe (objet JSON ou Response) ou fonction qui la calcule, éventuellement plus tard (une promesse : une réponse lente,
+ * comme les points d'une carte à plusieurs lieux).
+ */
 type RouteValue = Handler | object
 
 export const STATUS: PlatformStatus = {
@@ -89,7 +92,7 @@ export function fakeApi(routes: Record<string, RouteValue> = {}): { calls: Call[
       const cle = `${method} ${url.pathname}`
       const found = table[cle] ?? Object.entries(table).find(([k]) => k.endsWith('*') && cle.startsWith(k.slice(0, -1)))?.[1]
       if (found === undefined) return json({ error: { code: 'not_found', message: `Route de test absente : ${method} ${url.pathname}` } }, 404)
-      const value = typeof found === 'function' ? (found as Handler)(call) : found
+      const value = typeof found === 'function' ? await (found as Handler)(call) : found
       return value instanceof Response ? value : json(value)
     }),
   )

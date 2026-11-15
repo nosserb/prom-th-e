@@ -57,7 +57,7 @@ describe('résultats de SearXNG', () => {
 
   it('ne montre un lieu que si son nom partage un mot avec le lieu demandé', () => {
     const anssur = { title: 'Assurances ANSSUR', latitude: 48.89, longitude: 2.32, url: 'https://openstreetmap.org/node/1' }
-    const eiffel = { title: 'Tour Eiffel', latitude: 48.8582599, longitude: 2.2945006, boundingbox: [48.857, 48.859, 2.293, 2.295], address: null, url: 'https://openstreetmap.org/way/5013364' }
+    const eiffel = { title: 'Tour Eiffel', latitude: 48.8582599, longitude: 2.2945006, boundingbox: [48.857, 48.859, 2.293, 2.295], address: null, url: 'https://openstreetmap.org/way/5013364', osm: { type: 'way', id: 5013364 } }
     expect(toPlace([anssur], 'ANSSI, Paris')).toBeNull()
     expect(toPlace([anssur, eiffel], 'Tour Eiffel, Paris')).toEqual({
       name: 'Tour Eiffel',
@@ -66,6 +66,8 @@ describe('résultats de SearXNG', () => {
       lon: 2.2945006,
       bbox: [48.857, 48.859, 2.293, 2.295],
       osmUrl: 'https://openstreetmap.org/way/5013364',
+      osm: 'way/5013364',
+      city: null,
     })
     expect(placeWords("Cathédrale d'Amiens")).toEqual(['cathedrale', 'amiens'])
   })
@@ -98,6 +100,7 @@ describe('résultats de SearXNG', () => {
       boundingbox: ['49.89', '49.90', '2.29', 'x'],
       address: { name: "Hôtel de ville d'Amiens", house_number: '1', road: 'Place de l’Hôtel de Ville', postcode: '80000', locality: 'Amiens', country: 'France' },
       url: 'https://evil.test/',
+      osm: { type: 'node', id: '1;out' },
     }
     expect(toPlace([{ ...mairie, latitude: 123 }], 'Hôtel de ville, Amiens')).toBeNull()
     expect(toPlace([{ ...mairie, latitude: ' ' }], 'Hôtel de ville, Amiens')).toBeNull()
@@ -109,6 +112,8 @@ describe('résultats de SearXNG', () => {
       lon: 2.2958,
       bbox: null,
       osmUrl: 'https://www.openstreetmap.org/?mlat=49.8941&mlon=2.2958#map=16/49.8941/2.2958',
+      osm: null,
+      city: 'Amiens',
     })
   })
 })

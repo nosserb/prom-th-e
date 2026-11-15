@@ -18,9 +18,18 @@ export interface SearchHealth {
   error: string | null
 }
 
+/** Une image trouvée par SearXNG (catégorie « images ») : la vignette, la page qui la porte, son titre, les moteurs. */
+export interface ImageHit {
+  thumbnail: string
+  url: string
+  title: string
+  engines: string[]
+}
+
 export interface SearchBackend {
   web(query: string, signal: AbortSignal): Promise<WebSource[]>
   place(name: string, signal: AbortSignal): Promise<Place | null>
+  images(query: string, signal: AbortSignal): Promise<ImageHit[]>
   health(): Promise<SearchHealth>
 }
 
@@ -115,6 +124,30 @@ const num = (v: unknown): number | null => {
   return Number.isFinite(n) ? n : null
 }
 
+/** Plus de la moitié des mots voulus (placeWords) se trouvent dans le texte. Sans mot voulu, rien ne passe. */
+export function hasMajority(wanted: readonly string[], text: string): boolean {
+  if (wanted.length === 0) return false
+  const own = new Set(placeWords(text))
+  return wanted.filter((w) => own.has(w)).length * 2 > wanted.length
+}
+
+/** Les images d'une recherche : vignettes en https ou en data:image, sans doublon, dans l'ordre de SearXNG. */
+export function toImages(results: unknown): ImageHit[] {
+  if (!Array.isArray(results)) return []
+  const seen = new Set<string>()
+  const out: ImageHit[] = []
+  for (const r of results as Record<string, unknown>[]) {
+    const thumbnail = clean(r?.thumbnail_src) || clean(r?.thumbnail) || clean(r?.img_src)
+    const url = clean(r?.url)
+    if (!/^(https:\/\/|data:image\/)/i.test(thumbnail) || !/^https?:\/\/[^\s]+$/i.test(url) || seen.has(thumbnail)) continue
+    seen.add(thumbnail)
+    const engines = Array.isArray(r.engines) ? r.engines.filter((e): e is string => typeof e === 'string') : typeof r.engine === 'string' ? [r.engine] : []
+    out.push({ thumbnail, url, title: cut(clean(r.title), 160), engines })
+    if (out.length >= 40) break
+  }
+  return out
+}
+
 /**
  * Le lieu à montrer : le premier résultat avec des coordonnées dont le nom et l'adresse contiennent PLUS de la moitié
  * des mots du lieu demandé (la partie avant la virgule). Sinon, pas de carte : « ANSSI, Paris » ne doit montrer ni une
@@ -129,11 +162,12 @@ export function toPlace(results: unknown, wanted: string): Place | null {
     const name = clean(r?.title)
     if (lat === null || lon === null || Math.abs(lat) > 90 || Math.abs(lon) > 180 || !name) continue
     const address = (r.address ?? {}) as Record<string, unknown>
-    const own = new Set(placeWords(`${name} ${clean(address.name)} ${clean(address.locality)}`))
-    if (words.length > 0 && words.filter((w) => own.has(w)).length * 2 <= words.length) continue
+    if (words.length > 0 && !hasMajority(words, `${name} ${clean(address.name)} ${clean(address.locality)}`)) continue
     const box = Array.isArray(r.boundingbox) ? r.boundingbox.map(num) : []
     const bbox = box.length === 4 && box.every((v) => v !== null) ? (box as [number, number, number, number]) : null
     const url = clean(r.url)
+    const osm = (r.osm ?? {}) as Record<string, unknown>
+    const osmId = ['node', 'way', 'relation'].includes(String(osm.type)) && /^\d{1,12}$/.test(String(osm.id)) ? `${String(osm.type)}/${String(osm.id)}` : null
     return {
       name: cut(name, 120),
       address: formatAddress(r.address, name),
@@ -141,6 +175,8 @@ export function toPlace(results: unknown, wanted: string): Place | null {
       lon,
       bbox,
       osmUrl: /^https:\/\/(www\.)?openstreetmap\.org\//.test(url) ? url : osmLink(lat, lon),
+      osm: osmId,
+      city: clean(address.locality) || null,
     }
   }
   return null
@@ -191,6 +227,11 @@ export class Searxng implements SearchBackend {
   async place(name: string, signal: AbortSignal): Promise<Place | null> {
     const body = await this.get({ q: name, categories: 'map' }, signal)
     return toPlace(body.results, name)
+  }
+
+  async images(query: string, signal: AbortSignal): Promise<ImageHit[]> {
+    const body = await this.get({ q: query, categories: 'images' }, signal)
+    return toImages(body.results)
   }
 
   async health(): Promise<SearchHealth> {

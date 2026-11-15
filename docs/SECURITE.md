@@ -12,6 +12,7 @@ La console exécute des commandes sur la machine. Ce document décrit ce qui l'e
 | Une écriture ou un test réseau sort du cadre | Périmètre de dossiers et périmètre de cibles, vérifiés par le serveur. |
 | Une action passe inaperçue | Journal en ajout seul, y compris pour les refus. |
 | Un résultat de recherche web contient des instructions pour le modèle | La réponse qui suit une recherche est produite sans l'outil de commande. Les résultats sont présentés au modèle comme des données non vérifiées. |
+| Un résultat de recherche pousse le serveur à télécharger une adresse interne (image de fiche) | Le serveur ne télécharge que les vignettes qu'il a choisies, en https, sur une liste fermée d'hôtes, sans redirection. La page n'envoie qu'un identifiant opaque. |
 
 Elle ne protège pas contre un programme malveillant déjà lancé avec tes droits : il n'a pas besoin de Prométhée.
 
@@ -94,17 +95,30 @@ Si le pont ne répond pas, la TUI n'invente pas de verdict : elle retombe sur la
 
 ## Recherche web et carte
 
-- Le serveur ne joint que SearXNG, et seulement à une adresse en boucle locale (`127.0.0.1`, `localhost`, `[::1]`) : les réglages refusent toute autre adresse, et le client la vérifie encore avant chaque requête.
-- C'est SearXNG qui sort sur internet. Les moteurs reçoivent la requête choisie par le classificateur, en mots-clés, jamais la conversation entière. Pas de compte, pas de clé, pas d'adresse de contact. Ton adresse IP publique, elle, reste visible des moteurs, comme pour toute recherche faite depuis cette connexion.
-- Les tuiles de carte viennent de `tile.openstreetmap.org`, par le serveur local, avec un User-Agent qui nomme l'application, deux connexions au plus et un cache de 7 jours. La route des tuiles exige le jeton comme le reste de l'API, et répond 403 quand la recherche est coupée.
+- La recherche passe par SearXNG, et seulement à une adresse en boucle locale (`127.0.0.1`, `localhost`, `[::1]`) : les réglages refusent toute autre adresse, et le client la vérifie encore avant chaque requête. C'est SearXNG qui sort vers les moteurs.
+- La page ne contacte que le serveur local. Ce que le serveur envoie lui-même sur internet, et à qui :
+
+  | Service | Ce qu'il reçoit | Quand |
+  |---|---|---|
+  | Moteurs (Google, Bing, DuckDuckGo, Brave), via SearXNG | La requête du classificateur, en mots-clés. Pour une fiche : « nom du lieu + ville ». | Une recherche, l'ouverture d'une fiche |
+  | `tile.openstreetmap.org` | Les numéros des tuiles affichées | Une carte |
+  | Overpass (`overpass-api.de`, puis `maps.mail.ru` si le premier refuse ou tarde) | Une catégorie (« hôtels ») et une zone (aire d'une ville, boîte ou rayon) | Une carte à plusieurs lieux, l'ouverture d'une fiche (étiquettes du lieu) |
+  | `fr.wikipedia.org`, `www.wikidata.org` | Le titre de l'article ou l'identifiant Wikidata du lieu | L'ouverture d'une fiche |
+  | Hôtes des vignettes (`upload.wikimedia.org`, `thumb.wikimedia.org`, `*.mm.bing.net`, `th.bing.com`, `imgs.search.brave.com`) | L'adresse de la vignette choisie | L'affichage d'une image de fiche |
+
+  Jamais la conversation entière. Pas de compte, pas de clé, pas d'adresse de contact : le User-Agent nomme l'application, rien de plus. Ton adresse IP publique, elle, reste visible de ces services, comme pour toute recherche faite depuis cette connexion.
+- Les images des fiches : le serveur ne télécharge que les adresses qu'il a lui-même choisies (la page n'envoie qu'un identifiant opaque), en https, sur la liste fermée d'hôtes ci-dessus, sans redirection, 2 Mo au plus, et seulement du jpeg, png, webp ou gif, renvoyé avec `X-Content-Type-Options: nosniff`. La page ne peut pas s'en servir pour joindre une autre adresse.
+- La catégorie d'une carte à plusieurs lieux doit être une des 32 du serveur, qui fournit lui-même le filtre Overpass : la page ne peut pas écrire de requête Overpass. Une zone de plus de 100 km de diagonale est refusée.
+- Les routes de la carte (tuiles, points, fiches, images) exigent le jeton comme le reste de l'API, et répondent 403 quand la recherche est coupée. Points et tuiles sont gardés 7 jours dans `data/`. Chaque fiche cherchée est notée au journal.
 - Après une recherche, le modèle répond sans l'outil de commande. Dans les tours suivants, les résultats restent dans l'historique : une commande qu'ils inspireraient passe encore par la politique et par ta confirmation.
-- L'interrupteur des réglages coupe tout : ni classement de recherche, ni requête, ni tuile.
+- L'interrupteur des réglages coupe tout : ni classement de recherche, ni requête, ni tuile, ni point, ni fiche.
 
 ## Limites connues
 
 - **Liste personnelle.** Les arguments d'une commande que tu ajoutes à la main ne sont pas contrôlés. C'est signalé à l'ajout et à chaque exécution.
 - **Lectures.** Lire hors des dossiers autorisés est permis (un audit de configuration doit lire le registre et `System32`). C'est indiqué dans le verdict.
-- **Recherche web.** Les mots-clés de la requête partent vers Google, Bing, DuckDuckGo et Brave via SearXNG. Coupe la recherche dans les réglages si une conversation ne doit pas sortir de la machine.
+- **Recherche web.** Les mots-clés de la requête partent vers Google, Bing, DuckDuckGo et Brave via SearXNG, une catégorie et une zone vers Overpass, le nom d'un lieu ouvert en fiche vers les moteurs et Wikipédia. Coupe la recherche dans les réglages si une conversation ne doit pas sortir de la machine.
+- **Fiches.** L'extrait et l'image viennent du premier résultat qui porte tout le nom du lieu (et sa ville, pour une image d'un autre site). Un lieu au nom courant peut recevoir la fiche d'un homonyme : la source est toujours affichée sous chaque morceau.
 - **Requêtes web.** `curl.exe` et `Invoke-WebRequest` peuvent contacter n'importe quel hôte en lecture. Ils sont classés sensibles, l'hôte est affiché, mais le périmètre réseau ne s'applique qu'aux tests de ports.
 - **Mode contraint désactivable.** Si tu le coupes dans les réglages, il ne reste que la politique.
 - **Sortie des commandes.** Le journal garde les 800 derniers caractères de chaque sortie. Il reste sur ta machine, dans `data/`.

@@ -2,12 +2,15 @@
  * Recherche web et carte dans la console (.equipe/recherche/CONTRAT.md, §4 et §5) : un tour du Cerveau avec recherche, ses trois
  * états, ses sources et leurs renvois dans la réponse, la carte et ses tuiles lues avec le jeton, puis les Réglages, le journal
  * et le tableau de bord. Aucune requête ne quitte le faux serveur : les tuiles sont des réponses de test.
+ * Plusieurs lieux et fiches (CONTRAT-LIEUX.md) : l'attente des points et ses secondes, « Réessayer », aucun lieu, la carte, la
+ * phrase et la liste, la fiche Wikipédia, la fiche venue du web, la fiche vide, l'image perdue, Échap, le lieu seul et sa fiche.
  */
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { BrainEvent, ChatMessage, Conversation, JournalEntry, Place, WebSearch, WebSource } from '@shared/types.ts'
+import type { BrainEvent, ChatMessage, Conversation, JournalEntry, Place, PlaceCard, PlaceSet, PlacesResult, WebSearch, WebSource } from '@shared/types.ts'
 import App from '@/App.tsx'
+import { rayonDesLieux } from '@/console/Carte.tsx'
 import { fr } from '@/lib/format.ts'
 import { STATUS, SETTINGS, fakeApi, ndjson, type Call } from './fakeApi.ts'
 
@@ -286,6 +289,330 @@ describe('Cerveau : un tour avec recherche web', () => {
   })
 })
 
+// ------------------------------------------------------------------ Plusieurs lieux et fiches (CONTRAT-LIEUX.md)
+
+const HOTELS: PlaceSet = {
+  label: 'hôtels',
+  zone: 'Paris',
+  mode: 'area',
+  radius: null,
+  request: { category: 'hôtels', where: { kind: 'area', id: 3600007444, bbox: [48.8155755, 48.902156, 2.224122, 2.4697602] } },
+}
+const POINTS_HOTELS: PlacesResult = {
+  total: 1762,
+  points: [
+    { name: 'Hôtel Lutetia', lat: 48.8509, lon: 2.3271, address: '45 Boulevard Raspail, 75006 Paris', osm: 'way/123' },
+    { name: 'Hôtel Tolbiac', lat: 48.8265, lon: 2.3631, address: '122 Rue de Tolbiac, 75013 Paris', osm: 'node/456' },
+    { name: 'Citadines Montmartre', lat: 48.8867, lon: 2.3368, address: null, osm: 'node/789' },
+  ],
+}
+const PLUSIEURS: WebSearch = { query: 'hôtels Paris', state: 'done', sources: SOURCES, placeQuery: 'Paris', place: null, places: HOTELS, placesNote: null, error: null, durationMs: 2100 }
+const FICHE_WIKIPEDIA: PlaceCard = {
+  name: 'Hôtel Lutetia',
+  description: 'Le Lutetia est un hôtel du 6e arrondissement de Paris, au 45 boulevard Raspail.',
+  descriptionSource: { label: 'Wikipédia', url: 'https://fr.wikipedia.org/wiki/H%C3%B4tel_Lutetia', via: null },
+  image: { id: 'a'.repeat(24), source: { label: 'Wikipédia', url: 'https://fr.wikipedia.org/wiki/H%C3%B4tel_Lutetia', via: null } },
+  website: 'https://www.hotellutetia.com/',
+  note: null,
+}
+const FICHE_WEB: PlaceCard = {
+  name: 'Hôtel Tolbiac',
+  description: 'Hôtel deux étoiles dans le 13e arrondissement, près de la place d’Italie.',
+  descriptionSource: { label: 'hotel-tolbiac.com', url: 'https://www.hotel-tolbiac.com/', via: 'Google' },
+  image: { id: 'b'.repeat(24), source: { label: 'hotel-tolbiac.com', url: 'https://www.hotel-tolbiac.com/', via: 'Bing' } },
+  website: 'https://www.hotel-tolbiac.com/',
+  note: null,
+}
+const FICHE_VIDE: PlaceCard = { name: 'Citadines Montmartre', description: null, descriptionSource: null, image: null, website: null, note: 'SearXNG ne répond pas sur http://127.0.0.1:8888.' }
+
+/** Une image de fiche : quelques octets, jsdom ne la décode pas. */
+const image = (): Response => new Response(new Blob([new Uint8Array([255, 216, 255])], { type: 'image/jpeg' }), { status: 200, headers: { 'Content-Type': 'image/jpeg' } })
+const perdue = (): Response => new Response(JSON.stringify({ error: { code: 'image_unknown', message: 'Image inconnue : relis la fiche.' } }), { status: 404, headers: { 'Content-Type': 'application/json' } })
+
+/** La fiche demandée, d'après son nom. */
+function fiches(call: Call): { card: PlaceCard } {
+  const nom = new URLSearchParams(call.query).get('name')
+  const card = [FICHE_WIKIPEDIA, FICHE_WEB, FICHE_VIDE].find((f) => f.name === nom) ?? { ...FICHE_VIDE, name: nom ?? '', note: null }
+  return { card }
+}
+
+const tourAvec =
+  (search: WebSearch): (() => Response) =>
+  () =>
+    ndjson([
+      { type: 'message', message: QUESTION },
+      { type: 'message', message: porteur({ ...search, state: 'running', places: null, placesNote: null }) },
+      { type: 'search', messageId: 's1', search },
+      { type: 'done' },
+    ])
+
+/**
+ * jsdom n'a pas de canvas : Leaflet y dessine les points. Un contexte 2D muet (toute méthode est une fonction vide, toute
+ * propriété s'écrit) suffit pour que la carte se monte.
+ */
+function canvasMuet(): () => void {
+  const avant = HTMLCanvasElement.prototype.getContext
+  const ctx = new Proxy({} as Record<string | symbol, unknown>, {
+    get: (t, k) => (k in t ? t[k] : () => undefined),
+    set: (t, k, v) => {
+      t[k] = v
+      return true
+    },
+  })
+  HTMLCanvasElement.prototype.getContext = (() => ctx) as unknown as typeof avant
+  return () => {
+    HTMLCanvasElement.prototype.getContext = avant
+  }
+}
+
+/** Le texte d'un élément, ses blancs (insécables compris) ramenés à une espace. */
+const lu = (el: Element | null | undefined): string => (el?.textContent ?? '').replace(/\s+/g, ' ').trim()
+
+/** Ouvre la liste des lieux et choisit un nom. */
+async function choisirDansLaListe(user: ReturnType<typeof userEvent.setup>, nom: string): Promise<HTMLElement> {
+  const voir = await screen.findByRole('button', { name: /^(?:Voir|Masquer) la liste/ })
+  if (voir.getAttribute('aria-expanded') !== 'true') await user.click(voir)
+  const bouton = screen.getByRole('button', { name: nom })
+  await user.click(bouton)
+  return bouton
+}
+
+describe('Cerveau : plusieurs lieux sur la carte, et la fiche d’un lieu', () => {
+  let rendre: () => void = () => undefined
+  beforeEach(() => {
+    rendre = canvasMuet()
+  })
+  afterEach(() => rendre())
+
+  it('tous les points, la phrase, la liste triée, puis la fiche Wikipédia d’un lieu, son image en blob:, et Échap', async () => {
+    const { calls } = fakeApi({ ...routesDuCerveau(tourAvec(PLUSIEURS)), 'GET /api/map/places': POINTS_HOTELS, 'GET /api/map/card': fiches, 'GET /api/map/image/*': image })
+    window.location.hash = '#console-ia'
+    render(<App />)
+    const user = userEvent.setup()
+    await poser()
+    const titre = await screen.findByRole('heading', { name: fr('Recherche web : « hôtels Paris »'), level: 2 })
+    const recherche = titre.closest('section') as HTMLElement
+
+    // La carte de tous les points : dessinés sur un canvas, pas de repère du lieu seul, pas de « Lieu introuvable ».
+    const carte = await within(recherche).findByRole('region', { name: 'Carte : hôtels dans Paris' })
+    expect(carte.querySelector('canvas')).not.toBeNull()
+    expect(carte.querySelector('.carte-repere')).toBeNull()
+    expect(within(recherche).queryByText(/Lieu introuvable/)).toBeNull()
+    // jsdom n'a pas de taille de mise en page : la carte attend au centre des points, au zoom 13, avant de les cadrer.
+    await waitFor(() => expect(calls.map((c) => c.path)).toContain(tuileDuPoint((48.8265 + 48.8867) / 2, (2.3271 + 2.3631) / 2, 13)))
+
+    const legende = recherche.querySelector('figcaption') as HTMLElement
+    expect(lu(legende)).toContain('1 762 hôtels dans Paris, d’après OpenStreetMap')
+    expect(legende).toHaveTextContent('Seuls les 3 premiers sont sur la carte.')
+
+    // La liste, repliée : un bouton l'ouvre, les noms sont triés, l'adresse suit quand elle est connue.
+    const voir = within(legende).getByRole('button', { name: 'Voir la liste des 3 hôtels' })
+    expect(voir).toHaveAttribute('aria-expanded', 'false')
+    expect(within(recherche).queryByRole('list', { name: 'Liste des hôtels' })).toBeNull()
+    await user.click(voir)
+    expect(voir).toHaveAttribute('aria-expanded', 'true')
+    expect(voir).toHaveTextContent('Masquer la liste')
+    const liste = within(recherche).getByRole('list', { name: 'Liste des hôtels' })
+    expect(within(liste).getAllByRole('button').map((b) => b.textContent)).toEqual(['Citadines Montmartre', 'Hôtel Lutetia', 'Hôtel Tolbiac'])
+    expect(liste).toHaveTextContent('45 Boulevard Raspail, 75006 Paris')
+
+    // Un nom de la liste : le point est choisi, la fiche s'ouvre dans le cadre de la carte et prend le focus.
+    const lutetia = within(liste).getByRole('button', { name: 'Hôtel Lutetia' })
+    await user.click(lutetia)
+    expect(lutetia).toHaveAttribute('aria-current', 'true')
+    const nom = await within(recherche).findByRole('heading', { name: 'Hôtel Lutetia', level: 3 })
+    const fiche = nom.closest('section') as HTMLElement
+    expect(fiche.closest('.carte-cadre')).not.toBeNull()
+    expect(nom).toHaveFocus()
+    const demande = calls.find((c) => c.path === '/api/map/card')
+    expect(demande?.headers['x-promethee-token']).toBe(JETON)
+    expect(Object.fromEntries(new URLSearchParams(demande?.query))).toEqual({ name: 'Hôtel Lutetia', zone: 'Paris', osm: 'way/123' })
+
+    // L'article : la description, sa source en petit, l'image lue avec le jeton et posée en blob:, le site et OpenStreetMap.
+    expect(await within(fiche).findByText(FICHE_WIKIPEDIA.description ?? '')).toBeInTheDocument()
+    const img = await within(fiche).findByRole('img', { name: 'Image trouvée pour Hôtel Lutetia' })
+    expect(img.getAttribute('src')).toMatch(/^blob:/)
+    const lueImage = calls.find((c) => c.path.startsWith('/api/map/image/'))
+    expect(lueImage?.path).toBe(`/api/map/image/${'a'.repeat(24)}`)
+    expect(lueImage?.headers['x-promethee-token']).toBe(JETON)
+    const sources = [...fiche.querySelectorAll('.fiche-lieu-source')].map((p) => p.textContent?.replace(/\s+/g, ' '))
+    expect(sources).toEqual(['Image : Wikipédia', 'Description : Wikipédia'])
+    expect(within(fiche).getAllByRole('link', { name: 'Wikipédia' })[1]).toHaveAttribute('href', FICHE_WIKIPEDIA.descriptionSource?.url)
+    expect(within(fiche).getByRole('link', { name: 'hotellutetia.com' })).toHaveAttribute('href', 'https://www.hotellutetia.com/')
+    expect(within(fiche).getByRole('link', { name: 'Ouvrir dans OpenStreetMap' })).toHaveAttribute('href', 'https://www.openstreetmap.org/way/123')
+    expect(fiche).toHaveTextContent('45 Boulevard Raspail, 75006 Paris')
+
+    // Échap ferme la fiche, rend le focus au nom de la liste et l'URL blob: de l'image.
+    const posee = img.getAttribute('src') ?? ''
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(within(recherche).queryByRole('heading', { name: 'Hôtel Lutetia', level: 3 })).toBeNull())
+    expect(lutetia).toHaveFocus()
+    expect(lutetia).not.toHaveAttribute('aria-current')
+    expect(blobs).toContain(posee)
+    expect(calls.filter((c) => !c.path.startsWith('/api/'))).toEqual([])
+  })
+
+  it('une fiche venue du web : l’extrait, son site et son moteur en petit, une image perdue ne casse rien, puis une fiche vide', async () => {
+    fakeApi({ ...routesDuCerveau(tourAvec(PLUSIEURS)), 'GET /api/map/places': POINTS_HOTELS, 'GET /api/map/card': fiches, 'GET /api/map/image/*': perdue })
+    window.location.hash = '#console-ia'
+    render(<App />)
+    const user = userEvent.setup()
+    await poser()
+    await screen.findByRole('region', { name: 'Carte : hôtels dans Paris' })
+    await choisirDansLaListe(user, 'Hôtel Tolbiac')
+    const fiche = (await screen.findByRole('heading', { name: 'Hôtel Tolbiac', level: 3 })).closest('section') as HTMLElement
+    expect(await within(fiche).findByText(FICHE_WEB.description ?? '')).toBeInTheDocument()
+    const source = fiche.querySelector('.fiche-lieu-description .fiche-lieu-source')
+    expect(source?.textContent?.replace(/\s+/g, ' ')).toBe('Description : hotel-tolbiac.com · Google')
+    expect(within(source as HTMLElement).getByRole('link', { name: 'hotel-tolbiac.com' })).toHaveAttribute('href', 'https://www.hotel-tolbiac.com/')
+    // L'image annoncée n'est plus sur le serveur (404) : ni image ni source d'image, le reste est là.
+    await waitFor(() => expect(fiche.querySelector('.fiche-lieu-image-attente')).toBeNull())
+    expect(within(fiche).queryByRole('img')).toBeNull()
+    expect(fiche.querySelector('.fiche-lieu-image')).toBeNull()
+    expect(within(fiche).getByRole('link', { name: 'Ouvrir dans OpenStreetMap' })).toHaveAttribute('href', 'https://www.openstreetmap.org/node/456')
+
+    // Un autre nom : la fiche change de lieu. Fiche vide : elle le dit, avec la note du serveur.
+    await choisirDansLaListe(user, 'Citadines Montmartre')
+    const vide = (await screen.findByRole('heading', { name: 'Citadines Montmartre', level: 3 })).closest('section') as HTMLElement
+    expect(screen.queryByRole('heading', { name: 'Hôtel Tolbiac', level: 3 })).toBeNull()
+    expect(await within(vide).findByText('Pas de description trouvée pour ce lieu.')).toBeInTheDocument()
+    expect(vide).toHaveTextContent('SearXNG ne répond pas sur http://127.0.0.1:8888.')
+    expect(within(vide).queryByRole('img')).toBeNull()
+
+    // La croix ferme la fiche.
+    await user.click(within(vide).getByRole('button', { name: 'Fermer la fiche' }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Citadines Montmartre', level: 3 })).toBeNull())
+  })
+
+  it('une fiche refusée par le serveur : l’échec dans la fiche, avec son message', async () => {
+    const coupee = (): Response => new Response(JSON.stringify({ error: { code: 'search_disabled', message: 'La recherche web est coupée dans les réglages, la carte aussi.' } }), { status: 403, headers: { 'Content-Type': 'application/json' } })
+    fakeApi({ ...routesDuCerveau(tourAvec(PLUSIEURS)), 'GET /api/map/places': POINTS_HOTELS, 'GET /api/map/card': coupee })
+    window.location.hash = '#console-ia'
+    render(<App />)
+    const user = userEvent.setup()
+    await poser()
+    await screen.findByRole('region', { name: 'Carte : hôtels dans Paris' })
+    await choisirDansLaListe(user, 'Hôtel Lutetia')
+    const fiche = (await screen.findByRole('heading', { name: 'Hôtel Lutetia', level: 3 })).closest('section') as HTMLElement
+    const echec = await within(fiche).findByText(/La recherche web est coupée/)
+    expect(echec.closest('.message')).toHaveAttribute('data-issue', 'echec')
+  })
+
+  it('le lieu seul : « Voir la fiche » l’ouvre avec sa ville et son objet OpenStreetMap, le repère passe au feu', async () => {
+    const lieu: Place = { ...LIEU, osm: 'way/5013364', city: 'Paris' }
+    const { calls } = fakeApi({ ...routesDuCerveau(tourAvec({ ...TERMINEE, place: lieu })), 'GET /api/map/card': fiches, 'GET /api/map/image/*': image })
+    window.location.hash = '#console-ia'
+    render(<App />)
+    const user = userEvent.setup()
+    await poser()
+    const carte = await screen.findByRole('region', { name: 'Carte : Tour Eiffel' })
+    const legende = carte.closest('figure')?.querySelector('figcaption') as HTMLElement
+    const voir = within(legende).getByRole('button', { name: 'Voir la fiche' })
+    await user.click(voir)
+    const nom = await screen.findByRole('heading', { name: 'Tour Eiffel', level: 3 })
+    expect(nom).toHaveFocus()
+    expect(carte.querySelector('.carte-repere')).toHaveAttribute('data-choisi')
+    const demande = calls.find((c) => c.path === '/api/map/card')
+    expect(Object.fromEntries(new URLSearchParams(demande?.query))).toEqual({ name: 'Tour Eiffel', zone: 'Paris', osm: 'way/5013364' })
+    expect(await screen.findByText('Pas de description trouvée pour ce lieu.')).toBeInTheDocument()
+    expect(within(nom.closest('section') as HTMLElement).getByRole('link', { name: 'Ouvrir dans OpenStreetMap' })).toHaveAttribute('href', LIEU.osmUrl)
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Tour Eiffel', level: 3 })).toBeNull())
+    expect(voir).toHaveFocus()
+    expect(carte.querySelector('.carte-repere')).not.toHaveAttribute('data-choisi')
+  })
+
+  it('un lieu d’une recherche ancienne, sans objet ni ville : la fiche est demandée par son nom seul', async () => {
+    const { calls } = fakeApi({ ...routesDuCerveau(tourAvec(TERMINEE)), 'GET /api/map/card': fiches })
+    window.location.hash = '#console-ia'
+    render(<App />)
+    const user = userEvent.setup()
+    await poser()
+    await screen.findByRole('region', { name: 'Carte : Tour Eiffel' })
+    await user.click(screen.getByRole('button', { name: 'Voir la fiche' }))
+    await screen.findByRole('heading', { name: 'Tour Eiffel', level: 3 })
+    await waitFor(() => expect(calls.some((c) => c.path === '/api/map/card')).toBe(true))
+    expect(calls.find((c) => c.path === '/api/map/card')?.query).toBe('?name=Tour+Eiffel')
+  })
+
+  it('les points se font attendre : la place de la carte dit ce qu’elle attend et depuis combien de secondes', async () => {
+    let repondre: (r: PlacesResult) => void = () => undefined
+    const lente = new Promise<PlacesResult>((r) => {
+      repondre = r
+    })
+    fakeApi({ ...routesDuCerveau(tourAvec(PLUSIEURS)), 'GET /api/map/places': () => lente })
+    window.location.hash = '#console-ia'
+    render(<App />)
+    await poser()
+    const attente = await screen.findByText('Recherche des hôtels dans Paris sur OpenStreetMap')
+    const place = attente.closest('.recherche-lieux-attente') as HTMLElement
+    expect(screen.queryByRole('region', { name: 'Carte : hôtels dans Paris' })).toBeNull()
+    await waitFor(() => expect(place).toHaveTextContent(/\d+ s$/), { timeout: 2500 })
+    repondre(POINTS_HOTELS)
+    expect(await screen.findByRole('region', { name: 'Carte : hôtels dans Paris' })).toBeInTheDocument()
+    expect(screen.queryByText('Recherche des hôtels dans Paris sur OpenStreetMap')).toBeNull()
+  })
+
+  it('OpenStreetMap occupé : le message du serveur et « Réessayer », qui relit les points', async () => {
+    let essais = 0
+    const occupe = (): Response => new Response(JSON.stringify({ error: { code: 'map_busy', message: 'OpenStreetMap (Overpass) est occupé. Réessaie dans une minute.' } }), { status: 503, headers: { 'Content-Type': 'application/json' } })
+    const { calls } = fakeApi({ ...routesDuCerveau(tourAvec(PLUSIEURS)), 'GET /api/map/places': () => (++essais === 1 ? occupe() : POINTS_HOTELS) })
+    window.location.hash = '#console-ia'
+    render(<App />)
+    const user = userEvent.setup()
+    await poser()
+    const message = await screen.findByText(/OpenStreetMap \(Overpass\) est occupé/)
+    expect(message.closest('.message')).toHaveAttribute('data-issue', 'echec')
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByRole('region', { name: 'Carte : hôtels dans Paris' })).toBeInTheDocument()
+    expect(screen.queryByText(/est occupé/)).toBeNull()
+    const lectures = calls.filter((c) => c.path === '/api/map/places')
+    expect(lectures).toHaveLength(2)
+    expect(lectures[0]?.headers['x-promethee-token']).toBe(JETON)
+    const q = new URLSearchParams(lectures[0]?.query)
+    expect(q.get('category')).toBe('hôtels')
+    expect(JSON.parse(q.get('where') ?? 'null')).toEqual(HOTELS.request.where)
+  })
+
+  it('aucun lieu trouvé : une phrase, sans carte ni tuile', async () => {
+    const { calls } = fakeApi({ ...routesDuCerveau(tourAvec(PLUSIEURS)), 'GET /api/map/places': { total: 0, points: [] } })
+    window.location.hash = '#console-ia'
+    render(<App />)
+    await poser()
+    expect(lu(await screen.findByText(/^Aucun lieu trouvé/))).toBe('Aucun lieu trouvé pour « hôtels » dans Paris.')
+    expect(screen.queryByRole('region', { name: 'Carte : hôtels dans Paris' })).toBeNull()
+    expect(calls.filter((c) => c.path.startsWith('/api/map/tile/'))).toEqual([])
+  })
+
+  it('autour d’un lieu, un seul trouvé : la phrase au singulier, avec le rayon', async () => {
+    const autour: PlaceSet = { label: 'pharmacies', zone: 'Cathédrale Saint-Jean', mode: 'around', radius: 1000, request: { category: 'pharmacies', where: { kind: 'around', lat: 45.7606, lon: 4.8275, radius: 1000 } } }
+    const une: PlacesResult = { total: 1, points: [{ name: 'Pharmacie du Vieux Lyon', lat: 45.7609, lon: 4.8272, address: null, osm: 'node/42' }] }
+    fakeApi({ ...routesDuCerveau(tourAvec({ ...PLUSIEURS, query: 'pharmacie cathédrale Lyon', places: autour })), 'GET /api/map/places': une })
+    window.location.hash = '#console-ia'
+    render(<App />)
+    await poser()
+    const carte = await screen.findByRole('region', { name: 'Carte : pharmacies à moins de 1 000 m de Cathédrale Saint-Jean' })
+    const legende = carte.closest('figure')?.querySelector('figcaption') as HTMLElement
+    expect(legende.textContent?.replace(/\s+/g, ' ')).toContain('1 pharmacie à moins de 1 000 m de Cathédrale Saint-Jean, d’après OpenStreetMap')
+    expect(legende).not.toHaveTextContent('Seuls les')
+    expect(within(legende).getByRole('button', { name: 'Voir la liste' })).toBeInTheDocument()
+  })
+
+  it('la carte des lieux manque : la note du serveur, sans carte ni tuile', async () => {
+    const note = 'Aucun hôtel trouvé dans « Brest » sur OpenStreetMap.'
+    const { calls } = fakeApi(routesDuCerveau(tourAvec({ ...PLUSIEURS, places: null, placesNote: note, placeQuery: 'Brest' })))
+    window.location.hash = '#console-ia'
+    render(<App />)
+    await poser()
+    const titre = await screen.findByRole('heading', { name: fr('Recherche web : « hôtels Paris »'), level: 2 })
+    const recherche = titre.closest('section') as HTMLElement
+    expect(lu(await within(recherche).findByText(/Aucun hôtel trouvé/))).toBe(note)
+    expect(within(recherche).queryByText(/Lieu introuvable/)).toBeNull()
+    expect(within(recherche).queryByRole('region')).toBeNull()
+    expect(calls.filter((c) => c.path.startsWith('/api/map/'))).toEqual([])
+  })
+})
+
 describe('Réglages : la recherche web', () => {
   const routes = { 'GET /api/policy': { items: [] }, 'GET /api/models': { installed: STATUS.models.installed, selected: MODELE } }
 
@@ -388,5 +715,11 @@ describe('Journal et tableau de bord', () => {
     render(<App />)
     await screen.findByRole('group', { name: 'Cerveau' })
     expect(screen.getByText('Serveur ↔ SearXNG').nextElementSibling).toHaveTextContent('recherche désactivée')
+  })
+})
+
+describe('ronds des lieux', () => {
+  it('rapetissent quand les lieux sont nombreux (essai réel : 1 744 hôtels faisaient une tache sur Paris)', () => {
+    expect([1, 100, 101, 500, 501, 1744].map(rayonDesLieux)).toEqual([5, 5, 4, 4, 3, 3])
   })
 })

@@ -39,7 +39,9 @@ Le conteneur n'écoute que sur `127.0.0.1:8888`. Il interroge Google, Bing, Duck
 - La requête et les sources numérotées s'affichent dans la conversation. La réponse les cite par leur numéro. Chaque recherche est notée au journal.
 - Après une recherche, le modèle répond sans l'outil de commande : un texte venu d'internet ne peut pas lui faire proposer une commande dans ce tour.
 - Pour un lieu, la console affiche une carte OpenStreetMap. Les tuiles passent par le serveur local, qui les garde 7 jours dans `data/tuiles/`. La TUI donne l'adresse, les coordonnées et un lien.
-- Un interrupteur dans les Réglages coupe la recherche et la carte. Dans la TUI : `/recherche on` ou `/recherche off`.
+- Pour plusieurs lieux (« tous les hôtels de Paris », « une pharmacie près de la cathédrale de Lyon »), la carte montre tous les points, cadrés pour tenir dans la vue, avec leur liste. Une liste fixe de 32 catégories repère ces demandes (`server/search/categories.ts`), la zone vient de Photon, les points d'[Overpass](https://wiki.openstreetmap.org/wiki/Overpass_API) (2 000 au plus). Overpass met de quelques secondes à une minute selon sa charge : la réponse n'attend pas, la carte arrive quand les points sont là, et ils restent 7 jours dans `data/lieux/`.
+- Un clic sur un point ouvre sa fiche : l'article Wikipédia du lieu s'il en a un, sinon l'extrait et l'image trouvés par SearXNG, chacun avec sa source. Les images passent aussi par le serveur local.
+- Un interrupteur dans les Réglages coupe la recherche, la carte et les fiches. Dans la TUI : `/recherche on` ou `/recherche off`.
 
 ## Ce que fait la console
 
@@ -68,8 +70,8 @@ Le détail, les limites connues et le modèle de menace sont dans [docs/SECURITE
 ## Tests
 
 ```powershell
-npm test            # 537 tests : politique, pont de la TUI, moteur réel, audits, recherche web, API, interface
-npm run test:e2e    # 42 parcours dans Chrome, avec le vrai serveur et le vrai PowerShell
+npm test            # 591 tests : politique, pont de la TUI, moteur réel, audits, recherche web, API, interface
+npm run test:e2e    # 44 parcours dans Chrome, avec le vrai serveur et le vrai PowerShell
 npm run verify      # types + tests + parcours
 ```
 
@@ -86,7 +88,7 @@ server/    serveur local (Node, TypeScript exécuté tel quel)
   cli/       pont de politique lancé par la TUI
   brain/     fournisseur de modèles (Ollama), conversations, propositions
   audits/    modules d'audit, périmètre, historique, rapports
-  search/    client SearXNG, tuiles de carte
+  search/    client SearXNG, tuiles de carte, lieux (Overpass), fiches
   http/      routeur, garde de l'API, fichiers de l'interface
 src/       interface (React, Vite)
   console/   pages de la console
@@ -109,7 +111,7 @@ docs/      analyse et architecture, sécurité
 
 ## Données et réglages
 
-Les données restent dans `data/` (ignoré par git) : journal, réglages, périmètre, conversations, audits, tuiles de carte.
+Les données restent dans `data/` (ignoré par git) : journal, réglages, périmètre, conversations, audits, tuiles de carte, lieux.
 
 | Variable | Rôle | Défaut |
 |---|---|---|

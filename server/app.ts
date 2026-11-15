@@ -19,6 +19,9 @@ import { checkRequest } from './http/guard.ts'
 import { Router, pipeEvents, sendJson } from './http/router.ts'
 import { SECURITY_HEADERS, serveStatic } from './http/static.ts'
 import { Journal } from './journal.ts'
+import { Fiches, parseCardRequest } from './search/fiche.ts'
+import { PlacesService, parsePlacesRequest } from './search/lieux.ts'
+import { Overpass, type PlacesBackend } from './search/overpass.ts'
 import { Searxng, type SearchBackend } from './search/searxng.ts'
 import { TileCache, parseTile } from './search/tiles.ts'
 import { TUI_JOURNAL } from './lien.ts'
@@ -37,6 +40,10 @@ export interface AppOptions {
   search?: SearchBackend
   /** Téléchargement des tuiles de carte (tests). Sans persistance et sans ce champ, aucune tuile ne sort sur le réseau. */
   tileFetch?: typeof fetch
+  /** Overpass de remplacement (tests). Sans persistance et sans ce champ, Overpass n'est pas appelé. */
+  places?: PlacesBackend
+  /** Wikipédia, Wikidata et vignettes des fiches (tests). Sans persistance et sans ce champ, rien ne sort. */
+  cardFetch?: typeof fetch
   token?: string
 }
 
@@ -84,6 +91,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   const offlineSearch: SearchBackend = {
     web: () => Promise.reject(new Error('recherche coupée pendant les tests')),
     place: () => Promise.reject(new Error('recherche coupée pendant les tests')),
+    images: () => Promise.reject(new Error('recherche coupée pendant les tests')),
     health: () => Promise.resolve({ available: false, latencyMs: null, error: 'Recherche coupée pendant les tests.' }),
   }
   const search = (): SearchBackend => {
@@ -95,8 +103,23 @@ export async function createApp(options: AppOptions): Promise<App> {
   }
   const offline: typeof fetch = () => Promise.reject(new Error('réseau coupé pendant les tests'))
   const tiles = new TileCache(data('tuiles'), options.tileFetch ?? (persist ? fetch : offline))
+  const placesBackend: PlacesBackend = options.places ?? new Overpass(persist ? fetch : offline)
+  const places = new PlacesService(() => placesBackend, data('lieux'))
+  const fiches = new Fiches({
+    search,
+    places: () => placesBackend,
+    fetcher: options.cardFetch ?? (persist ? fetch : offline),
+    onLookup: (request, card) =>
+      journal.add({
+        kind: 'search',
+        outcome: card.note && !card.description && !card.image ? 'error' : 'ok',
+        title: `Fiche du lieu : ${request.name.slice(0, 100)}`,
+        detail: card.description ? `description : ${card.descriptionSource?.label ?? '?'}${card.image ? ', image' : ''}` : (card.note ?? 'rien trouvé'),
+        data: { query: `${request.name} ${request.zone}`.trim(), osm: request.osm, origin: 'console' },
+      }),
+  })
   const conversations = new ConversationStore(data('conversations'))
-  const brain = new Brain({ provider, engine, journal, settings: () => settings.get(), store: conversations, search })
+  const brain = new Brain({ provider, engine, journal, settings: () => settings.get(), store: conversations, search, prefetchPlaces: (category, where) => places.prefetch(category, where) })
   const audits = new Audits({ engine, journal, settings: () => settings.get(), targets: () => scope.list(), home: config.home, dir: data('audits') })
 
   const token = options.token ?? randomBytes(24).toString('hex')
@@ -203,8 +226,34 @@ export async function createApp(options: AppOptions): Promise<App> {
     await pipeEvents(ctx, await brain.decide(ctx.params.id ?? '', input.proposalId, input.decision, input.acknowledge))
   })
   // ------------------------------------------------------------ Carte des recherches
-  router.add('GET', '/api/map/tile/:z/:x/:y', async (ctx) => {
+  const mapAllowed = (): void => {
     if (!settings.get().search.enabled) throw forbidden('La recherche web est coupée dans les réglages, la carte aussi.', 'search_disabled')
+  }
+  /** Abandonné si la page ferme la connexion avant la réponse. */
+  const untilClosed = (res: http.ServerResponse): AbortSignal => {
+    const controller = new AbortController()
+    res.on('close', () => {
+      if (!res.writableFinished) controller.abort()
+    })
+    return controller.signal
+  }
+  router.add('GET', '/api/map/places', async (ctx) => {
+    mapAllowed()
+    const { category, where } = parsePlacesRequest(ctx.url.searchParams.get('category'), ctx.url.searchParams.get('where'))
+    ctx.json(await places.get(category, where))
+  })
+  router.add('GET', '/api/map/card', async (ctx) => {
+    mapAllowed()
+    ctx.json({ card: await fiches.card(parseCardRequest(ctx.url.searchParams), untilClosed(ctx.res)) })
+  })
+  router.add('GET', '/api/map/image/:id', async (ctx) => {
+    mapAllowed()
+    const { bytes, type } = await fiches.image(ctx.params.id ?? '', untilClosed(ctx.res))
+    ctx.res.writeHead(200, { 'Content-Type': type, 'Content-Length': bytes.length, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' })
+    ctx.res.end(bytes)
+  })
+  router.add('GET', '/api/map/tile/:z/:x/:y', async (ctx) => {
+    mapAllowed()
     const { z, x, y } = parseTile(ctx.params.z ?? '', ctx.params.x ?? '', ctx.params.y ?? '')
     const png = await tiles.get(z, x, y)
     ctx.res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': png.length, 'Cache-Control': 'private, max-age=86400' })

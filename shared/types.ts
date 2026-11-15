@@ -285,6 +285,77 @@ export interface Place {
   bbox: [number, number, number, number] | null
   /** Lien vers la fiche OpenStreetMap du lieu. */
   osmUrl: string
+  /** L'objet OpenStreetMap, « node/123 », « way/45 » ou « relation/6 », pour sa fiche. Absent des recherches plus anciennes. */
+  osm?: string | null
+  /** La ville du lieu si Photon la donne, pour chercher sa fiche. */
+  city?: string | null
+}
+
+/** Un des points d'une carte à plusieurs lieux. osm : « node/123 », « way/45 » ou « relation/6 ». */
+export interface MapPoint {
+  name: string
+  lat: number
+  lon: number
+  address: string | null
+  osm: string
+}
+
+/**
+ * Où Overpass cherche : dans une zone OpenStreetMap (id d'aire Overpass, boîte de secours), dans une boîte
+ * [sud, nord, ouest, est], ou dans un rayon en mètres autour d'un point.
+ */
+export type ZoneSpec =
+  | { kind: 'area'; id: number; bbox: [number, number, number, number] | null }
+  | { kind: 'bbox'; bbox: [number, number, number, number] }
+  | { kind: 'around'; lat: number; lon: number; radius: number }
+
+/** La demande des points d'une carte à plusieurs lieux, que l'interface envoie à GET /api/map/places. */
+export interface PlacesRequest {
+  /** Le libellé d'une catégorie connue du serveur (server/search/categories.ts) : « hôtels ». */
+  category: string
+  where: ZoneSpec
+}
+
+/**
+ * Une carte à plusieurs lieux : « tous les hôtels de Paris », « une pharmacie près de la cathédrale ». Le message ne porte
+ * que la demande : les points se chargent à part (GET /api/map/places), pour que la réponse n'attende pas OpenStreetMap.
+ */
+export interface PlaceSet {
+  /** La catégorie au pluriel, en minuscules : « hôtels », « pharmacies ». */
+  label: string
+  /** La zone : « Paris » (dans ses limites) ou « Tour Eiffel » (autour, dans un rayon). */
+  zone: string
+  mode: 'area' | 'around'
+  /** Le rayon en mètres quand mode vaut « around », sinon null. */
+  radius: number | null
+  request: PlacesRequest
+}
+
+/** GET /api/map/places : total trouvé, et les points (MAX_POINTS au plus, total peut être plus grand). */
+export interface PlacesResult {
+  total: number
+  points: MapPoint[]
+}
+
+/** D'où vient un morceau de fiche. label : « Wikipédia » ou le domaine du site ; via : le moteur (« Google »), s'il y en a un. */
+export interface CardSource {
+  label: string
+  url: string
+  via: string | null
+}
+
+/**
+ * La fiche d'un lieu, ouverte d'un clic sur son point : GET /api/map/card. L'article Wikipédia du lieu s'il en a un, sinon
+ * l'extrait et l'image trouvés par SearXNG. image.id se lit par GET /api/map/image/:id (jeton requis, comme les tuiles).
+ * note : pourquoi la fiche est vide ou incomplète (SearXNG arrêté…), sinon null.
+ */
+export interface PlaceCard {
+  name: string
+  description: string | null
+  descriptionSource: CardSource | null
+  image: { id: string; source: CardSource } | null
+  website: string | null
+  note: string | null
 }
 
 /**
@@ -297,6 +368,10 @@ export interface WebSearch {
   sources: WebSource[]
   placeQuery: string | null
   place: Place | null
+  /** Plusieurs lieux d'une catégorie (« tous les hôtels de Paris ») : alors place reste null. Absent des recherches plus anciennes. */
+  places?: PlaceSet | null
+  /** Pourquoi la carte des lieux manque (zone introuvable, Overpass injoignable…), sinon null. */
+  placesNote?: string | null
   error: string | null
   durationMs: number | null
 }

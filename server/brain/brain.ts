@@ -6,10 +6,11 @@
  * decide(), déclenché par un clic de l'utilisateur, qui lance la commande via le moteur.
  */
 import { randomBytes } from 'node:crypto'
-import type { BrainEvent, ChatMessage, Conversation, LoadedModel, ModelInfo, Place, Proposal, Settings, Verdict, WebSearch } from '../../shared/types.ts'
+import type { BrainEvent, ChatMessage, Conversation, LoadedModel, ModelInfo, Place, PlaceSet, Proposal, Settings, Verdict, WebSearch, ZoneSpec } from '../../shared/types.ts'
 import { AppError, badRequest, describeError } from '../errors.ts'
 import type { Engine, Execution } from '../engine/engine.ts'
 import type { Journal } from '../journal.ts'
+import { anchorAccepted, anchorCandidates, type Category, detectMany, zoneOf } from '../search/categories.ts'
 import { cut, placeCandidates, type SearchBackend } from '../search/searxng.ts'
 import type { ConversationStore } from './conversations.ts'
 import {
@@ -38,6 +39,15 @@ export interface BrainDeps {
   store: ConversationStore
   /** SearXNG sur cette machine. Interrogé seulement si la recherche est active dans les réglages. */
   search: () => SearchBackend
+  /** Lance la requête des points d'une carte à plusieurs lieux sans l'attendre (server/search/lieux.ts). */
+  prefetchPlaces?: (category: Category, where: ZoneSpec) => void
+}
+
+/** Ce que montre la carte d'une recherche : un lieu, plusieurs lieux, ou rien (avec la raison quand il en faut une). */
+interface MapFind {
+  place: Place | null
+  places: PlaceSet | null
+  note: string | null
 }
 
 /** Ce que décide le classificateur de recherche : la requête à envoyer, et le lieu à montrer s'il y en a un. */
@@ -178,30 +188,57 @@ export class Brain {
 
     const started = performance.now()
     const backend = this.deps.search()
-    // Le lieu : la requête d'abord, plus précise que « lieu » qui se réduit souvent à la ville (mesure-lieux.ts : 8 lieux
-    // justes sur 12 au lieu de 6), puis « lieu ». L'un après l'autre, en même temps que la recherche générale.
-    const findPlace = async (): Promise<Place | null> => {
+    const asked = [...conversation.messages].reverse().find((m) => m.role === 'user')?.content ?? ''
+    const many = detectMany(asked, plan.query)
+    const findMap = async (): Promise<MapFind> => {
+      if (many) {
+        // Plusieurs lieux (« tous les hôtels de Paris ») : la zone par Photon, puis les points à part, sans les attendre
+        // (Overpass met de 2 à 40 s selon sa charge). Les notes ne s'affichent que si le classement voulait une carte.
+        for (const candidate of anchorCandidates(plan.query, plan.place, many)) {
+          const anchor = await backend.place(candidate, signal)
+          if (!anchor || !anchorAccepted(candidate, anchor)) continue
+          const where = zoneOf(anchor)
+          if (!where) return { place: null, places: null, note: plan.place ? `La zone « ${anchor.name} » est trop grande pour y lister des ${many.label}. Précise une ville ou un quartier.` : null }
+          this.deps.prefetchPlaces?.(many, where)
+          const around = where.kind === 'around'
+          return { place: null, places: { label: many.label, zone: anchor.name, mode: around ? 'around' : 'area', radius: around ? where.radius : null, request: { category: many.label, where } }, note: null }
+        }
+        return { place: null, places: null, note: plan.place ? `Zone introuvable sur la carte : « ${plan.place} ».` : null }
+      }
+      // Le lieu : la requête d'abord, plus précise que « lieu » qui se réduit souvent à la ville (mesure-lieux.ts : 8 lieux
+      // justes sur 12 au lieu de 6), puis « lieu ». L'un après l'autre, en même temps que la recherche générale.
       for (const candidate of plan.place ? placeCandidates(plan.query, plan.place) : []) {
         const found = await backend.place(candidate, signal)
-        if (found) return found
+        if (found) return { place: found, places: null, note: null }
       }
-      return null
+      return { place: null, places: null, note: null }
     }
-    const [web, place] = await Promise.allSettled([backend.web(plan.query, signal), findPlace()])
+    const [web, map] = await Promise.allSettled([backend.web(plan.query, signal), findMap()])
     const durationMs = Math.round(performance.now() - started)
+    const found: MapFind = map.status === 'fulfilled' ? map.value : { place: null, places: null, note: null }
+    // Plusieurs lieux : pas de « lieu introuvable », la carte (ou sa note) le remplace
+    const shown = { place: found.place, placeQuery: many ? null : plan.place, places: found.places, placesNote: found.note }
     const search: WebSearch =
       web.status === 'fulfilled'
-        ? { ...running, state: 'done', sources: web.value, place: place.status === 'fulfilled' ? place.value : null, durationMs }
-        : { ...running, state: 'failed', place: place.status === 'fulfilled' ? place.value : null, error: signal.aborted ? 'Recherche interrompue.' : describeError(web.reason).message, durationMs }
+        ? { ...running, ...shown, state: 'done', sources: web.value, durationMs }
+        : { ...running, ...shown, state: 'failed', error: signal.aborted ? 'Recherche interrompue.' : describeError(web.reason).message, durationMs }
     message.search = search
     store.save(conversation)
-    const detail = search.state === 'done' ? `${search.sources.length} source${search.sources.length > 1 ? 's' : ''}${search.place ? `, lieu : ${search.place.name}` : ''}` : (search.error ?? undefined)
+    const onMap = search.place ? `, lieu : ${search.place.name}` : search.places ? `, carte : ${search.places.label} (${search.places.zone})` : ''
+    const detail = search.state === 'done' ? `${search.sources.length} source${search.sources.length > 1 ? 's' : ''}${onMap}` : (search.error ?? undefined)
     journal.add({
       kind: 'search',
       outcome: search.state === 'done' ? 'ok' : signal.aborted ? 'cancelled' : 'error',
       title: `Recherche web : ${cut(plan.query, 100)}`,
       detail,
-      data: { query: plan.query, place: search.place?.name ?? plan.place, sources: search.sources.map((s) => s.url), conversation: conversation.id, origin: 'console' },
+      data: {
+        query: plan.query,
+        place: search.place?.name ?? (search.places ? null : plan.place),
+        ...(search.places ? { places: { label: search.places.label, zone: search.places.zone } } : {}),
+        sources: search.sources.map((s) => s.url),
+        conversation: conversation.id,
+        origin: 'console',
+      },
     })
     yield { type: 'search', messageId: message.id, search }
     return search

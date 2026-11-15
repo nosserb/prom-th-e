@@ -5,6 +5,9 @@
  * numéro cité par la réponse dans sa colonne en mono, le titre en lien souligné en or (critère 31), le domaine en mono, l'extrait
  * sur trois lignes au plus. La carte d'un lieu : sa hauteur (--carte-h) est posée ici pour que l'attente de son module la
  * réserve, son dessin est dans carte.css, chargée avec elle. Sous la carte, le nom, l'adresse et le lien vers OpenStreetMap.
+ * Plusieurs lieux : une carte plus haute, la phrase qui dit combien et où, et la liste des lieux, repliée, qui défile dans sa
+ * propre hauteur : un nom par rangée, en lien souligné en or, le choisi en feu, l'adresse dessous. Avant les points (lus à part,
+ * jusqu'à une minute), leur place, de la hauteur de la carte, dit ce qu'elle attend et depuis combien de secondes.
  * Attribut lu : data-etat (running, done, failed) sur .recherche.
  */
 @layer pages {
@@ -155,5 +158,85 @@
   }
   .recherche-lien:hover {
     color: var(--texte);
+  }
+
+  /* Plusieurs lieux. */
+  .recherche-lieux {
+    --carte-h: clamp(14rem, 50dvh, 26rem);
+  }
+  /* Les points se font attendre (OpenStreetMap peut mettre une minute) : la place de la carte, ce qu'elle attend, les secondes. */
+  .recherche-lieux-attente {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--esp-2) var(--esp-3);
+    min-block-size: var(--carte-h);
+    padding: var(--esp-3);
+    border: 1px solid var(--trait-2);
+    background: var(--surface-2);
+    color: var(--texte-2);
+    font: var(--t-note);
+    text-align: center;
+  }
+  .recherche-lieux-secondes {
+    font: var(--t-donnee);
+    font-variant-numeric: tabular-nums;
+  }
+  .recherche-voir-fiche,
+  .recherche-voir-liste {
+    align-self: center;
+  }
+  .recherche-lieux-liste {
+    display: grid;
+    max-block-size: 16rem;
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    list-style: none;
+    border-block: 1px solid var(--trait);
+  }
+  .recherche-lieux-liste[hidden] {
+    display: none;
+  }
+  .recherche-lieux-liste > li {
+    display: grid;
+    padding-block: var(--esp-1);
+    padding-inline: var(--esp-1);
+    border-block-end: 1px solid var(--trait);
+  }
+  .recherche-lieux-liste > li:last-child {
+    border-block-end: 0;
+  }
+  .recherche-lieux-choix {
+    justify-self: start;
+    min-block-size: var(--ctl-s);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--or);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+    text-align: start;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .recherche-lieux-choix:hover {
+    color: var(--texte);
+  }
+  .recherche-lieux-choix[aria-current='true'] {
+    color: var(--feu);
+  }
+  .recherche-lieux-choix:focus-visible {
+    outline: 2px solid var(--anneau);
+    outline-offset: 2px;
+  }
+  .recherche-lieux-adresse {
+    font: var(--t-note);
+    color: var(--texte-2);
+    overflow-wrap: anywhere;
   }
 }

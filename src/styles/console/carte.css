@@ -2,11 +2,17 @@
  * La carte d'un lieu (Carte.tsx), chargée avec elle. La feuille de Leaflet entre dans la couche des composants : posée hors
  * couche, elle passerait devant toutes les règles de la console. Ses couleurs et ses ombres sont remises à la palette ici.
  * Le cadre : un objet à bordure fermée, de la hauteur réservée par recherche.css (--carte-h), sa propre pile (isolation) pour que
- * les panneaux de Leaflet (z-index jusqu'à 1000) ne passent pas sur la barre haute, les calques ou les notifications.
+ * les panneaux de Leaflet (z-index jusqu'à 1000) ne passent pas sur la barre haute, les calques ou les notifications. La carte
+ * Leaflet a aussi sa pile : sans elle, ses panneaux (z-index 400) passaient sur l'attribution et sur la fiche du cadre.
  * Les tuiles d'OpenStreetMap sont claires : un peu moins saturées, un peu plus chaudes et moins lumineuses, sans inversion, pour
  * que les noms restent lisibles. Le repère : un carré d'or cerclé de noir puis d'or, lisible sur une tuile claire comme sombre.
  * Les boutons + et - : contrôles de la console (fond --surface-1, contour --trait-fort), à --ctl-s, qui passe à 44 px au doigt.
  * L'attribution d'OpenStreetMap, obligatoire : dans le coin bas, sur un fond opaque, son lien souligné en or.
+ * La fiche d'un lieu (FicheLieu.tsx) : un panneau opaque dans le cadre, au-dessus de l'attribution qu'il ne cache jamais. Sur un
+ * cadre large, à droite, moins de la moitié de sa largeur : le point centré reste visible. Sur un cadre étroit (requête de
+ * conteneur), en bas sur toute la largeur, sous le centre de la carte (le point centré reste visible). Ce qui dépasse défile
+ * dans la fiche.
+ * Le repère choisi (data-choisi) passe au feu. Les ronds de plusieurs lieux sont dessinés en canvas (couleurs lues par Carte.tsx).
  */
 @import 'leaflet/dist/leaflet.css' layer(composants);
 
@@ -17,12 +23,15 @@
     min-inline-size: 0;
   }
   .carte-cadre {
+    --carte-bas: 1.75rem;
     position: relative;
     isolation: isolate;
     min-inline-size: 0;
     border: 1px solid var(--trait-2);
+    container: carte / inline-size;
   }
   .carte-leaflet {
+    isolation: isolate;
     block-size: var(--carte-h);
     background: var(--surface-2);
     font: var(--t-interface);
@@ -42,6 +51,11 @@
     background: var(--or);
     outline: 2px solid var(--or);
     outline-offset: 0;
+    cursor: pointer;
+  }
+  .carte-repere[data-choisi] {
+    background: var(--feu);
+    outline-color: var(--feu);
   }
 
   /* Les boutons de zoom. */
@@ -93,5 +107,106 @@
   }
   .carte-attribution a:hover {
     color: var(--texte);
+  }
+
+  /* La fiche d'un lieu. */
+  .fiche-lieu {
+    position: absolute;
+    z-index: 2;
+    inset-block-start: var(--esp-2);
+    inset-inline-end: var(--esp-2);
+    display: grid;
+    align-content: start;
+    gap: var(--esp-2);
+    inline-size: min(18rem, calc(50% - var(--esp-4)));
+    max-block-size: calc(100% - var(--esp-2) - var(--carte-bas));
+    padding: var(--esp-3);
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--trait-fort);
+    border-radius: var(--r-flottant);
+    background: var(--surface-1);
+    box-shadow: var(--elev-flottant);
+    color: var(--texte);
+    font: var(--t-note);
+  }
+  .fiche-lieu-tete {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--esp-2);
+  }
+  .fiche-lieu-nom {
+    margin: 0;
+    color: var(--texte);
+    font: var(--t-interface);
+    font-weight: var(--graisse-moyenne);
+    overflow-wrap: anywhere;
+  }
+  .fiche-lieu-nom:focus-visible {
+    outline: 2px solid var(--anneau);
+    outline-offset: 2px;
+  }
+  .fiche-lieu-fermer {
+    margin-block-start: calc(-1 * var(--esp-1));
+    margin-inline-end: calc(-1 * var(--esp-1));
+  }
+  .fiche-lieu-image {
+    display: grid;
+    gap: var(--esp-1);
+    margin: 0;
+  }
+  .fiche-lieu-image img,
+  .fiche-lieu-image-attente {
+    display: block;
+    inline-size: 100%;
+    block-size: 9rem;
+    object-fit: cover;
+    background: var(--surface-2);
+  }
+  .fiche-lieu-description {
+    display: grid;
+    gap: var(--esp-1);
+  }
+  .fiche-lieu-description p,
+  .fiche-lieu p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .fiche-lieu-description > p:first-child {
+    color: var(--texte);
+  }
+  .fiche-lieu-source,
+  .fiche-lieu-adresse {
+    color: var(--texte-2);
+  }
+  .fiche-lieu-source a {
+    color: var(--or);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .fiche-lieu-source a:hover {
+    color: var(--texte);
+  }
+  .fiche-lieu-liens {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--esp-3);
+  }
+
+  /* Cadre étroit : la fiche en bas, sur toute la largeur, l'image en vignette à côté du texte. */
+  @container carte (inline-size < 30rem) {
+    .fiche-lieu {
+      inset-block-start: auto;
+      inset-block-end: var(--carte-bas);
+      inset-inline: var(--esp-2);
+      inline-size: auto;
+      max-block-size: calc(50% - var(--carte-bas) - var(--esp-3));
+      padding: var(--esp-2);
+    }
+    .fiche-lieu-image img,
+    .fiche-lieu-image-attente {
+      block-size: 4rem;
+    }
   }
 }
