@@ -187,8 +187,8 @@ export const portsModule: AuditModule = {
     input: 'target',
     fields: [
       targetField,
-      { key: 'ports', label: 'Ports à tester', help: `Laisse vide pour les ${DEFAULT_PORTS.length} ports courants. Exemple : 22, 80, 443, 8000-8010.`, placeholder: '22, 80, 443', required: false },
-      { key: 'expected', label: 'Ports attendus ouverts', help: 'Tout port ouvert absent de cette liste sera signalé.', placeholder: '80, 443', required: false },
+      { key: 'ports', label: 'Ports à tester', help: `Vide : les ${DEFAULT_PORTS.length} ports courants.`, placeholder: '22, 443, 8000-8010', required: false },
+      { key: 'expected', label: 'Ports attendus ouverts', help: 'Si tu remplis la liste, tout autre port ouvert sera signalé.', placeholder: '80, 443', required: false },
     ],
   },
   resolve: (input) => {
