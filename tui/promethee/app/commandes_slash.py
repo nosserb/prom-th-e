@@ -4,18 +4,26 @@ from __future__ import annotations
 import datetime as dt
 import inspect
 import re
+import shutil
+import subprocess
+
+from textual import work
 
 from ..agents import AGENT_TOOL
 from ..appels import call_args
 from ..commandes import expand_command, find_command, find_custom_command
-from ..config import SAVE_DIR
+from ..config import CREATE_NO_WINDOW, SAVE_DIR
 from ..consignes import FILE_TOOL_NAMES, SEARCH_TOOL_NAMES
 from ..conversation import new_session_id
 from ..fichiers import search_desc
 from ..presse_papiers import copy_windows
 from ..recherche import OUTIL as WEB_TOOL
+from ..shell import decode_output, refreshed_env
 from ..textes import HELP
 from ..theme import GREEN, PLAN_COLOR, RED, YELLOW
+
+# Mise à jour de Prométhée : réinstallation globale du paquet depuis le dépôt GitHub.
+UPDATE_SOURCE = "git+https://github.com/nosserb/prom-th-e.git"
 
 
 class CommandesSlash:
@@ -74,6 +82,37 @@ class CommandesSlash:
         self.set_plan_mode(not self.plan_mode)
         self.add_notice("Mode plan activé : Prométhée propose un plan sans rien exécuter (Shift+Tab ou /plan "
                         "pour quitter)." if self.plan_mode else "Mode plan désactivé.", PLAN_COLOR)
+
+    def cmd_update(self, arg: str = "") -> None:
+        npm = shutil.which("npm")
+        if not npm:
+            self.add_notice("npm est introuvable : impossible de lancer la mise à jour d'ici. Mets à jour Prométhée "
+                            f"depuis un terminal avec `npm install -g {UPDATE_SOURCE}`.", f"bold {YELLOW}")
+            return
+        self.add_notice("Mise à jour de Prométhée en cours… (réinstallation depuis GitHub)")
+        self._run_update(npm)
+
+    @work(thread=True, exclusive=True, group="update")
+    def _run_update(self, npm: str) -> None:
+        """Réinstalle le paquet global depuis GitHub, sans figer l'interface. Ne relance jamais prmt de lui-même."""
+        try:
+            proc = subprocess.run([npm, "install", "-g", UPDATE_SOURCE],
+                                  env=refreshed_env(), stdin=subprocess.DEVNULL, capture_output=True,
+                                  creationflags=CREATE_NO_WINDOW, timeout=600)
+        except (OSError, subprocess.SubprocessError) as err:
+            self.call_from_thread(self.add_notice, f"Mise à jour impossible : {err}. Tu peux la lancer à la main avec "
+                                  f"`npm install -g {UPDATE_SOURCE}`.", f"bold {RED}")
+            return
+        if proc.returncode == 0:
+            self.call_from_thread(self.add_notice, "Prométhée est à jour. Quitte puis relance `prmt` pour profiter de "
+                                  "la nouvelle version.", GREEN)
+            return
+        tail = (decode_output(proc.stderr).strip() or decode_output(proc.stdout).strip()) or "(aucune sortie)"
+        if len(tail) > 400:
+            tail = "…" + tail[-400:]
+        self.call_from_thread(self.add_notice, f"La mise à jour a échoué (code {proc.returncode}) :\n{tail}\n"
+                              f"Tu peux réessayer depuis un terminal avec `npm install -g {UPDATE_SOURCE}`.",
+                              f"bold {RED}")
 
     def cmd_quitter(self, arg: str = "") -> None:
         self.exit()

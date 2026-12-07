@@ -34,6 +34,7 @@ export function context(overrides: Partial<PolicyContext> = {}): PolicyContext {
     targets: [{ id: 't1', host: 'labo.test', note: '', includeSubdomains: true, attestedAt: '2026-11-12T00:00:00.000Z' }],
     systemRoot: 'C:\\Windows',
     realpath: () => null,
+    soft: false,
     ...overrides,
   }
 }

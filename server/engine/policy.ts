@@ -17,6 +17,12 @@ export interface PolicyContext extends PathContext {
   targets: readonly ScopeTarget[]
   /** Dossier de Windows, pour vérifier l'emplacement des outils système. */
   systemRoot: string
+  /**
+   * Politique souple (liste blanche désactivée). false : stricte, tout refus de la liste blanche tient (défaut).
+   * true : un refus qui n'est PAS un plancher devient « sensible » (à valider) au lieu de « refusé ». Les planchers
+   * (destruction, cible hors périmètre, protections de Windows, chemins réseau, syntaxe) refusent dans les deux cas.
+   */
+  soft: boolean
 }
 
 const ALLOWED_NODES = new Set([
@@ -249,7 +255,8 @@ function evaluateCommand(cmd: AnalyzedCommand, ctx: PolicyContext, draft: Draft)
   const finding: CommandFinding = { name: cmd.name ?? cmd.text.slice(0, 60), resolved: cmd.resolved, kind, source: cmd.source, level: 'denied', note: '' }
   const refuse = (code: string, message: string, note: string, hard = false, extra: Pick<PolicyReason, 'plain' | 'subject'> = {}): CommandFinding => {
     draft.reasons.push({ ...(hard ? floor(code, message) : block(code, message)), ...extra })
-    return { ...finding, note }
+    // En politique souple, un refus qui n'est pas un plancher devient « sensible » (à valider) au lieu de « refusé ».
+    return { ...finding, level: hard || !ctx.soft ? 'denied' : 'sensitive', note }
   }
   if (!cmd.name) return refuse('dynamic-command', `Commande calculée à l’exécution (« ${cmd.text.slice(0, 80)} ») : elle ne peut pas être vérifiée.`, 'commande dynamique')
   const label = cmd.resolved ?? cmd.name
@@ -307,7 +314,10 @@ function evaluateCommand(cmd: AnalyzedCommand, ctx: PolicyContext, draft: Draft)
 
   if (draft.sensitive) level = 'sensitive'
   draft.sensitive = wasSensitive || level === 'sensitive'
-  if (draft.reasons.slice(before).some((r) => r.severity === 'block')) level = 'denied'
+  const slice = draft.reasons.slice(before)
+  // Un plancher (ou la politique stricte) refuse ; en souple, un simple refus de liste blanche passe en « sensible ».
+  if (slice.some((r) => r.severity === 'block' && (r.floor === true || !ctx.soft))) level = 'denied'
+  else if (ctx.soft && slice.some((r) => r.severity === 'block')) level = 'sensitive'
   const note = rule ? `${rule.category}${rule.note ? ` · ${rule.note}` : ''}` : 'liste personnelle'
   return { ...finding, level, note }
 }
@@ -368,14 +378,20 @@ export function evaluate(analysis: Analysis, ctx: PolicyContext): Verdict {
   const commands = analysis.commands.map((cmd) => evaluateCommand(cmd, ctx, draft))
 
   const seen = new Set<string>()
-  const reasons = draft.reasons.filter((r) => {
+  const deduped = draft.reasons.filter((r) => {
     const key = `${r.code}|${r.message}`
     if (seen.has(key)) return false
     seen.add(key)
     return true
   })
+  // Politique souple : la liste blanche est désactivée. Les refus qui ne sont pas des planchers deviennent des
+  // avertissements (à lire avant de valider) au lieu de bloquer ; les planchers refusent toujours.
+  const relaxed = ctx.soft && deduped.some((r) => r.severity === 'block' && r.floor !== true)
+  const reasons = ctx.soft
+    ? deduped.map((r) => (r.severity === 'block' && r.floor !== true ? { ...r, severity: 'warn' as const } : r))
+    : deduped
   const blocked = reasons.some((r) => r.severity === 'block')
-  const level: RiskLevel = blocked ? 'denied' : draft.sensitive || commands.some((c) => c.level === 'sensitive') ? 'sensitive' : 'read'
+  const level: RiskLevel = blocked ? 'denied' : draft.sensitive || relaxed || commands.some((c) => c.level === 'sensitive') ? 'sensitive' : 'read'
   return { level, reasons, commands, writes: [...new Set(draft.writes)], network: [...new Set(draft.network)] }
 }
 

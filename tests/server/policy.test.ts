@@ -23,6 +23,29 @@ describe('politique : cas enregistrés avec le vrai parseur de PowerShell', () =
   })
 })
 
+describe('politique souple : liste blanche désactivée', () => {
+  it('un refus de liste blanche (interpréteur) devient sensible, à valider', () => {
+    const commande = 'iex (Get-Content x.ps1 -Raw)'
+    expect(evaluate(fixture(commande), context()).level).toBe('denied')
+    const verdict = evaluate(fixture(commande), context({ soft: true }))
+    expect(verdict.level).toBe('sensitive')
+    // Plus aucun refus bloquant : le refus de liste blanche est conservé, mais en avertissement à lire avant de valider.
+    expect(verdict.reasons.filter((r) => r.severity === 'block')).toEqual([])
+    expect(verdict.reasons.some((r) => r.code === 'forbidden' && r.severity === 'warn')).toBe(true)
+  })
+
+  it('les planchers refusent toujours : destruction et cible hors périmètre', () => {
+    expect(evaluate(fixture('Remove-Item notes.txt'), context({ soft: true })).level).toBe('denied')
+    expect(evaluate(fixture('nmap -Pn -sV --top-ports 100 labo.test'), context({ soft: true, targets: [] })).level).toBe('denied')
+  })
+
+  it('ne change rien à une commande déjà autorisée', () => {
+    const lecture = CASES.find((c) => c.level === 'read')
+    expect(lecture).toBeDefined()
+    if (lecture) expect(evaluate(fixture(lecture.command), context({ soft: true })).level).toBe('read')
+  })
+})
+
 describe('politique : réglages de l’utilisateur', () => {
   it('une commande destructrice débloquée devient sensible, dans le périmètre seulement', () => {
     const unlocked = context({ unlocked: ['remove-item'] })

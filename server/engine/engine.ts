@@ -94,6 +94,7 @@ export class Engine {
       unlocked: settings.allowlist.unlocked,
       targets: this.deps.targets(),
       systemRoot: this.deps.systemRoot,
+      soft: settings.policy === 'souple',
     }
   }
 

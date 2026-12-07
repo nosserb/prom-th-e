@@ -64,6 +64,50 @@ describe('Réglages : le mode full cyber', () => {
   })
 })
 
+describe('Réglages : la politique souple (liste blanche désactivée)', () => {
+  it('demande confirmation, dit que les planchers tiennent, puis enregistre et affiche le rappel', async () => {
+    const { calls } = fakeApi({ ...reglages, 'PUT /api/settings': (call: Call) => ({ ...SETTINGS, ...(call.body as { policy?: 'stricte' | 'souple' }) }) })
+    window.location.hash = '#console-reglages'
+    render(<App />)
+    const user = userEvent.setup()
+    const partie = await screen.findByRole('region', { name: 'Liste blanche' })
+    const bascule = within(partie).getByRole('switch', { name: 'Désactiver la liste blanche (politique souple)' })
+    expect(bascule).not.toBeChecked()
+
+    // Cliquer n'enregistre rien tout de suite : une confirmation s'ouvre d'abord
+    await user.click(bascule)
+    const dialogue = await screen.findByRole('alertdialog')
+    expect(dialogue).toHaveTextContent('Désactiver la liste blanche ?')
+    expect(dialogue).toHaveTextContent('ne refusera plus')
+    expect(dialogue).toHaveTextContent('Les garde-fous durs tiennent')
+    expect(dialogue).toHaveTextContent('Tu es seul responsable de ce que tu exécutes.')
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false)
+
+    await user.click(await arme(within(dialogue).getByRole('button', { name: 'Désactiver' })))
+    await waitFor(() => expect(bascule).toBeChecked())
+    expect(calls.filter((c) => c.method === 'PUT').map((c) => c.body)).toEqual([{ policy: 'souple' }])
+    expect(await screen.findByText('Liste blanche désactivée (politique souple)')).toBeInTheDocument()
+    expect(partie).toHaveTextContent('Tu es seul responsable de ce que tu exécutes.')
+
+    // Réactiver la liste blanche repart sans dialogue
+    await user.click(bascule)
+    await waitFor(() => expect(bascule).not.toBeChecked())
+    expect(calls.filter((c) => c.method === 'PUT').map((c) => c.body)).toEqual([{ policy: 'souple' }, { policy: 'stricte' }])
+  })
+
+  it('annuler la confirmation ne désactive rien', async () => {
+    const { calls } = fakeApi(reglages)
+    window.location.hash = '#console-reglages'
+    render(<App />)
+    const user = userEvent.setup()
+    const partie = await screen.findByRole('region', { name: 'Liste blanche' })
+    await user.click(within(partie).getByRole('switch', { name: 'Désactiver la liste blanche (politique souple)' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Annuler' }))
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false)
+    expect(within(partie).getByRole('switch', { name: 'Désactiver la liste blanche (politique souple)' })).not.toBeChecked()
+  })
+})
+
 describe('Réglages : le mode auto', () => {
   it('n’apparaît que sous full cyber, et son activation est confirmée', async () => {
     const { calls } = fakeApi({ ...reglages, 'GET /api/settings': { ...SETTINGS, fullCyber: true }, 'PUT /api/settings': (call: Call) => ({ ...SETTINGS, fullCyber: true, ...(call.body as { autoRun?: boolean }) }) })

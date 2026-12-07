@@ -159,7 +159,8 @@ export class Bridge {
       return { level: 'read', reasons, commands: [finding], writes: [], network: [], outcome: 'read', mode, blocking: [], modules: [], constrained: s.engine.constrainedLanguage, cd: found.cwd }
     }
 
-    const ctx = { cwd: dir, roots: s.engine.roots, home, custom: s.allowlist.custom, unlocked: s.allowlist.unlocked, targets: scope.list(), systemRoot }
+    // La TUI applique son mode « stricte/souple » via decide() ci-dessous : l'évaluation reste stricte (soft: false).
+    const ctx = { cwd: dir, roots: s.engine.roots, home, custom: s.allowlist.custom, unlocked: s.allowlist.unlocked, targets: scope.list(), systemRoot, soft: false }
     const verdict = evaluate(analysis, ctx)
     const decision = decide(verdict, mode)
     const result: BridgeVerdict = { ...verdict, ...decision, mode, modules: modulesToPreload(analysis), constrained: s.engine.constrainedLanguage && decision.outcome !== 'outside' }

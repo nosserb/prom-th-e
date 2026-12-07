@@ -239,6 +239,13 @@ const CYBER_DESCRIPTION =
 const CYBER_CADRE =
   'Pour un usage white hat autorisé : tes machines, un CTF, ou un pentest pour lequel tu as une autorisation écrite. Le créateur de Prométhée décline toute responsabilité. Tu es seul responsable de la légalité de ce que tu fais.'
 
+/** Politique souple (shared/types.ts, Settings.policy). Désactive la liste blanche : ce qu'elle refusait passe à ta validation. */
+const SOUPLE_DESCRIPTION =
+  'La liste blanche ne refuse plus : une commande hors liste, un interpréteur, un appel .NET ou un programme lancé par son chemin passent en « sensible », à toi de valider. Les garde-fous durs tiennent (destruction, cible hors périmètre, protections de Windows, chemins réseau). Vaut aussi pour le mode auto.'
+/** Le rappel affiché sous l'interrupteur quand la politique souple est active. */
+const SOUPLE_CADRE =
+  'Tu valides toi-même chaque commande que la liste blanche aurait refusée (en mode auto, elles s’enchaînent toutes seules). Tu es seul responsable de ce que tu exécutes.'
+
 /** Commandes au plus qu'un tour auto enchaîne tout seul (suit MAX_AUTO_STEPS de server/brain/brain.ts). */
 const AUTO_MAX = 20
 /** Mode auto (shared/types.ts, Settings.autoRun). Visible seulement quand full cyber est actif. */
@@ -313,6 +320,7 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
   const [aDesactiver, setADesactiver] = useState<Bascule | null>(null)
   const [cyberAActiver, setCyberAActiver] = useState(false)
   const [autoAActiver, setAutoAActiver] = useState(false)
+  const [soupleAActiver, setSoupleAActiver] = useState(false)
   const [aRetirer, setARetirer] = useState<string | null>(null)
   const [aDebloquer, setADebloquer] = useState<CatalogItem | null>(null)
   const [tape, setTape] = useState('')
@@ -362,7 +370,7 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
     if (toutDeSuite) {
       setLocal((avant) => {
         const base = avant ?? settings.data
-        return base ? { model: patch.model === undefined ? base.model : patch.model, engine: { ...base.engine, ...patch.engine }, allowlist: { ...base.allowlist, ...patch.allowlist }, ollama: { ...base.ollama, ...patch.ollama }, search: { ...base.search, ...patch.search }, fullCyber: patch.fullCyber ?? base.fullCyber, autoRun: patch.autoRun ?? base.autoRun } : avant
+        return base ? { model: patch.model === undefined ? base.model : patch.model, engine: { ...base.engine, ...patch.engine }, allowlist: { ...base.allowlist, ...patch.allowlist }, policy: patch.policy ?? base.policy, ollama: { ...base.ollama, ...patch.ollama }, search: { ...base.search, ...patch.search }, fullCyber: patch.fullCyber ?? base.fullCyber, autoRun: patch.autoRun ?? base.autoRun } : avant
       })
     }
     try {
@@ -671,6 +679,16 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
             </div>
           }
         >
+          <div className="reglages-cyber" data-actif={s.policy === 'souple' ? '' : undefined}>
+            <Switch
+              label="Désactiver la liste blanche (politique souple)"
+              description={`${SOUPLE_DESCRIPTION}${distant ? ` ${SUR_LE_PC}` : ''}`}
+              checked={s.policy === 'souple'}
+              disabled={distant}
+              onChange={(v) => (v ? setSoupleAActiver(true) : void save({ policy: 'stricte' }, 'Liste blanche réactivée (politique stricte)'))}
+            />
+            {s.policy === 'souple' ? <p className="reglages-cyber-cadre">{SOUPLE_CADRE}</p> : null}
+          </div>
           <DuPc distant={distant}>
           <form className="reglages-ajout" onSubmit={ajouterCommande}>
             <Field label="Ajouter une commande à ta liste" className="reglages-champ">
@@ -830,6 +848,23 @@ export default function SettingsPage({ partie }: { partie?: PartieDesReglages })
             <p>Prométhée répondra comme un assistant de sécurité offensive sans retenue, et détaillera l’exploitation, les payloads, l’élévation de privilèges, la post-exploitation et le contournement de protections.</p>
             <p>C’est fait pour un usage white hat : tes propres machines, un CTF, ou un pentest pour lequel tu as une autorisation écrite. Le créateur de Prométhée décline toute responsabilité, et tu es seul responsable de la légalité de ce que tu fais.</p>
             <p>Ce mode change ce que le modèle explique. Il ne touche pas aux protections d’exécution : la liste blanche, la confirmation de chaque commande et le périmètre réseau restent en place.</p>
+          </ConfirmDialog>
+        ) : null}
+
+        {soupleAActiver ? (
+          <ConfirmDialog
+            title="Désactiver la liste blanche ?"
+            tone="contour"
+            confirmLabel="Désactiver"
+            onCancel={() => setSoupleAActiver(false)}
+            onConfirm={() => {
+              setSoupleAActiver(false)
+              void save({ policy: 'souple' }, 'Liste blanche désactivée (politique souple)', RELACHE)
+            }}
+          >
+            <p>La liste blanche ne refusera plus. Une commande hors liste, un interpréteur (cmd, powershell), un appel .NET ou un programme lancé par son chemin passeront en « sensible » : tu les valideras toi-même au lieu qu’ils soient refusés.</p>
+            <p>Les garde-fous durs tiennent dans tous les cas : une commande destructrice, une cible hors du périmètre déclaré, les protections de Windows et les chemins réseau restent refusés. En mode auto, les commandes devenues sensibles s’enchaînent toutes seules, sans validation à chaque fois.</p>
+            <p>Tu es seul responsable de ce que tu exécutes.</p>
           </ConfirmDialog>
         ) : null}
 

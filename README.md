@@ -10,11 +10,14 @@ Prométhée s'empaquette en un seul paquet npm qui porte la console **et** la TU
 
 ```powershell
 npm install -g github:nosserb/prom-th-e
-prmt run          # la console web : démarre le serveur et ouvre le navigateur
-prmt              # la TUI : l'interface dans le terminal
+prmt run          # la console web : serveur + SearXNG, puis ouvre le navigateur
+prmt              # la TUI dans le terminal, avec sa pile (liaison, SearXNG, serveur du moteur en fond)
+prmt update       # mettre à jour : réinstalle la dernière version depuis GitHub
 ```
 
 C'est tout. L'installation ne tire qu'une dépendance (`zod`) : l'interface est déjà construite dans le dépôt, et le serveur y est en JavaScript compilé, donc rien n'est reconstruit sur la machine cible.
+
+Chaque commande démarre ce dont elle a besoin. `prmt run` lance la console **et** SearXNG. `prmt` (la TUI) écrit d'abord le fichier de liaison, démarre SearXNG, puis lance le serveur du moteur en tâche de fond (arrêté quand tu quittes la TUI) avant d'ouvrir l'interface. SearXNG n'est lancé que si Docker tourne, sinon c'est ignoré en silence. Mets `prmt update` à jour quand tu veux ; dans la TUI, la commande `/update` fait la même chose.
 
 Prérequis sur la machine :
 
@@ -112,9 +115,13 @@ New-NetFirewallRule -DisplayName "Prométhée, téléphone par Tailscale" -Direc
 | Audits | Huit modules : surface d'attaque, ports, en-têtes HTTP, TLS, application web, fichiers exposés, configuration Windows, fichiers locaux. Les modules réseau refusent toute cible absente du périmètre déclaré. |
 | Rapports | Constats ouverts par gravité, historique des audits, export Markdown. |
 | Journal | Chaque commande exécutée ou refusée, audit, réponse du modèle, recherche web, cible déclarée, changement de réglage. Les actions faites dans la TUI y figurent aussi, marquées TUI. Export JSONL. |
-| Réglages | Modèle, adresse d'Ollama, délais, mode de langage contraint, dossiers autorisés, liste blanche, recherche web et apprentissage des pages lues. |
+| Réglages | Modèle, adresse d'Ollama, délais, mode de langage contraint, dossiers autorisés, liste blanche, politique souple, recherche web et apprentissage des pages lues. |
 
 Sans serveur local, la console affiche qu'elle est déconnectée. Elle n'invente ni sortie ni statistique.
+
+### Désactiver la liste blanche (politique souple)
+
+Par défaut la politique est **stricte** : tout ce qui n'est pas dans la liste blanche est refusé. Un interrupteur dans Réglages › Liste blanche (PC seulement, coupé par défaut) la passe en **souple** : ce que la liste blanche refuserait d'ordinaire (commande hors liste, interpréteur, appel .NET, programme lancé par son chemin) devient *sensible* et demande ta validation au lieu d'être refusé. Les garde-fous durs tiennent dans les deux modes : destruction, cible hors périmètre, protections de Windows, chemins réseau, syntaxe. En mode auto, les commandes devenues sensibles s'enchaînent aussi toutes seules. C'est le même mode « stricte / souple » que la TUI (`/politique`).
 
 ## Sécurité, en bref
 

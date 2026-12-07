@@ -122,6 +122,15 @@ export interface Settings {
     /** Commandes destructrices explicitement débloquées. */
     unlocked: string[]
   }
+  /**
+   * Politique d'exécution. « stricte » : la liste blanche entière s'applique (défaut, comme la console l'a toujours fait).
+   * « souple » : la liste blanche est désactivée — ce qu'elle refuserait d'ordinaire (commande hors liste, interpréteur,
+   * type ou appel .NET, programme lancé par son chemin…) passe en « sensible » et demande ta validation au lieu d'être
+   * refusé. Les planchers tiennent dans les deux modes : destruction, cible hors périmètre, protections de Windows,
+   * chemins réseau, syntaxe. S'applique à la console ET au mode auto (en souple, le mode auto enchaîne aussi ces
+   * commandes devenues sensibles). C'est le même mode « stricte/souple » que la TUI « prmt ».
+   */
+  policy: PolicyMode
   ollama: { baseUrl: string; replyTimeoutSec: number }
   /**
    * Recherche web par SearXNG, installé chez l'utilisateur (npm run searxng). enabled : le cerveau cherche de lui-même quand
@@ -497,6 +506,8 @@ export interface PlatformStatus {
   fullCyber: boolean
   /** Mode auto actif (seulement si fullCyber) : le modèle exécute lui-même les commandes autorisées jusqu'au but. */
   autoRun: boolean
+  /** Politique d'exécution active : « stricte » (liste blanche entière) ou « souple » (liste blanche désactivée). L'interface le signale. */
+  policyMode: PolicyMode
   engine: {
     available: boolean
     version: string | null
@@ -570,7 +581,7 @@ export interface PhoneState {
  * Réglages qui se changent sur le PC seulement : depuis le téléphone, la politique ne peut pas être élargie. Le serveur
  * refuse (403, pc_only) tout changement de ces champs venu du téléphone, l'interface les y montre désactivés.
  */
-export const PC_ONLY_SETTINGS = ['engine.roots', 'engine.constrainedLanguage', 'engine.confirmRead', 'allowlist.custom', 'allowlist.unlocked', 'ollama.baseUrl', 'search.url', 'fullCyber', 'autoRun'] as const
+export const PC_ONLY_SETTINGS = ['engine.roots', 'engine.constrainedLanguage', 'engine.confirmRead', 'allowlist.custom', 'allowlist.unlocked', 'policy', 'ollama.baseUrl', 'search.url', 'fullCyber', 'autoRun'] as const
 export type PcOnlySetting = (typeof PC_ONLY_SETTINGS)[number]
 
 // ------------------------------------------------------------------ Savoir : les pages lues et retenues

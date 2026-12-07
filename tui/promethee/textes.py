@@ -30,6 +30,7 @@ HELP = """\
 - `/reprendre` : reprendre une conversation précédente (aussi : `prmt -c` la dernière, `prmt -r` pour choisir)
 - `/memoire` : voir la mémoire · `/memoire ouvrir` : la modifier dans le Bloc-notes
 - `/plan` : activer ou couper le mode plan (comme `Shift+Tab`)
+- `/update` : mettre à jour Prométhée (réinstalle depuis GitHub ; relance `prmt` ensuite)
 - `/quitter` : quitter
 - Tape `/` : la liste des commandes s'affiche (`↑↓` choisir, `Tab` compléter, `Entrée` lancer, `Esc` fermer).
 

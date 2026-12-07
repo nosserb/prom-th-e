@@ -64,6 +64,7 @@ COMMANDS = [
     Commande("/recherche", ("web", "internet", "searxng"), "recherche web par SearXNG : état, on, off", "cmd_recherche"),
     Commande("/theme", ("thème", "fond"), "fond de l'interface : promethee ou terminal", "cmd_theme"),
     Commande("/sauver", ("save", "enregistrer"), "exporter la conversation en Markdown", "cmd_save"),
+    Commande("/update", ("maj", "majour", "upgrade"), "mettre à jour Prométhée (réinstalle depuis GitHub)", "cmd_update"),
     Commande("/quitter", ("exit", "quit", "bye", "q"), "quitter Prométhée", "cmd_quitter"),
 ]
 MENU_ROWS = 8

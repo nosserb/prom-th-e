@@ -2,8 +2,9 @@
 /**
  * prmt : le lanceur unique de Prométhée.
  *
- *   prmt run            lance la console web (serveur + navigateur). Ctrl+C pour arrêter.
- *   prmt                lance la TUI (interface dans le terminal). Comme prmt -m, -c, -r, "question".
+ *   prmt run            lance la console web (serveur + SearXNG + navigateur). Ctrl+C pour arrêter.
+ *   prmt                lance la TUI (terminal) ET sa pile : liaison, SearXNG, serveur du moteur en fond. Comme prmt -m, -c, -r, "question".
+ *   prmt update         met à jour Prométhée : réinstalle le paquet global depuis GitHub.
  *   prmt searxng        installe ou redémarre SearXNG (recherche web, Docker). « prmt searxng arreter » l'arrête.
  *   prmt lier           écrit le fichier de liaison de la TUI sans démarrer le serveur.
  *   prmt --help         cette aide. prmt --version : la version.
@@ -36,8 +37,9 @@ const die = (s) => {
 function help() {
   say(`Prométhée ${pkg.version} — IA locale de cybersécurité
 
-  prmt run            Console web : démarre le serveur et ouvre le navigateur. Ctrl+C pour arrêter.
-  prmt                TUI : l'interface dans le terminal (aussi : prmt -m MODELE, -c, -r, "ta question").
+  prmt run            Console web : démarre le serveur et SearXNG, puis ouvre le navigateur. Ctrl+C pour arrêter.
+  prmt                TUI dans le terminal, avec sa pile (liaison, SearXNG, serveur du moteur en fond). Aussi : prmt -m MODELE, -c, -r, "ta question".
+  prmt update         Met à jour Prométhée : réinstalle le paquet global depuis GitHub.
   prmt searxng        Installe ou redémarre SearXNG (recherche web, Docker). « arreter » pour l'arrêter.
   prmt lier           Écrit le fichier de liaison de la TUI sans démarrer le serveur.
   prmt --help         Cette aide.    prmt --version : la version.
@@ -51,6 +53,72 @@ function run(cmd, args, opts = {}) {
   const r = spawnSync(cmd, args, { stdio: 'inherit', ...opts })
   if (r.error) die(`Impossible de lancer « ${cmd} » : ${r.error.message}`)
   return r.status ?? 1
+}
+
+// ------------------------------------------------------------------ Mise à jour
+
+/** Spec d'installation : le dépôt GitHub du paquet. « prmt update » et la commande « /update » de la TUI s'en servent. */
+const UPDATE_SPEC = 'git+https://github.com/nosserb/prom-th-e.git'
+
+/** Réinstalle Prométhée globalement depuis GitHub. npm tire la dernière version du dépôt, sans rien reconstruire. */
+function runUpdate() {
+  say('Mise à jour de Prométhée (réinstallation globale depuis GitHub)…')
+  const code = run(isWin ? 'npm.cmd' : 'npm', ['install', '-g', UPDATE_SPEC], { shell: isWin })
+  if (code === 0) say('Prométhée est à jour. Relance « prmt » (TUI) ou « prmt run » (console).')
+  else process.stderr.write(`La mise à jour a échoué. Lance toi-même : npm install -g ${UPDATE_SPEC}\n`)
+  return code
+}
+
+// ------------------------------------------------------------------ Services auto-démarrés
+
+/** Environnement avec le dossier de données hors du paquet (sauf si l'utilisateur fixe PROMETHEE_DATA lui-même). */
+function envAvecData() {
+  const env = { ...process.env }
+  if (!env.PROMETHEE_DATA) env.PROMETHEE_DATA = path.join(os.homedir(), '.promethee', 'data')
+  return env
+}
+
+/** Écrit le fichier de liaison de la TUI (plateforme.json) sans démarrer le serveur. Jamais bloquant. */
+function ecrireLiaison(env) {
+  try {
+    spawnSync(process.execPath, [modulePath('scripts/lier')], { cwd: root, stdio: 'ignore', env })
+  } catch {
+    /* la liaison n'est pas vitale : la TUI lance son propre pont au besoin */
+  }
+}
+
+/** Docker est-il installé et joignable ? (condition de SearXNG) */
+function dockerPret() {
+  try {
+    return spawnSync('docker', ['info'], { stdio: 'ignore' }).status === 0
+  } catch {
+    return false
+  }
+}
+
+/** Démarre SearXNG en arrière-plan si Docker tourne ; sinon ne fait rien (silencieux). Processus détaché, survit à prmt. */
+function demarrerSearxng() {
+  if (!dockerPret()) return null
+  say('Démarrage de SearXNG en arrière-plan (recherche web)…')
+  try {
+    const p = spawn(process.execPath, [modulePath('scripts/searxng')], { cwd: root, stdio: 'ignore', detached: true })
+    p.on('error', () => {})
+    p.unref()
+    return p
+  } catch {
+    return null
+  }
+}
+
+/** Démarre le serveur de la console web en tâche de fond. Rend le processus (à arrêter à la sortie) ou null. */
+function demarrerServeurFond(env) {
+  try {
+    const p = spawn(process.execPath, [modulePath('server/index')], { cwd: root, stdio: 'ignore', env })
+    p.on('error', () => {})
+    return p
+  } catch {
+    return null
+  }
 }
 
 // ------------------------------------------------------------------ Console web
@@ -72,8 +140,9 @@ async function runConsole(args) {
   const port = process.env.PROMETHEE_PORT || '4317'
   const url = `http://127.0.0.1:${port}`
   // Données hors du paquet (un node_modules global n'est pas le bon endroit), sauf si l'utilisateur fixe PROMETHEE_DATA.
-  const env = { ...process.env }
-  if (!env.PROMETHEE_DATA) env.PROMETHEE_DATA = path.join(os.homedir(), '.promethee', 'data')
+  const env = envAvecData()
+  // La console sert le moteur et la recherche : on démarre SearXNG en même temps (sans bloquer, ignoré si Docker est éteint).
+  demarrerSearxng()
   const serveur = spawn(process.execPath, [modulePath('server/index'), ...args], { cwd: root, stdio: 'inherit', env })
   serveur.on('exit', (code) => process.exit(code ?? 0))
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => serveur.kill(sig))
@@ -160,13 +229,29 @@ function runTui(args) {
   // where/which rend 0 si trouvé : on n'empêche pas le lancement, on prévient seulement.
   if (spawnSync(isWin ? 'where' : 'which', ['ollama'], { stdio: 'ignore' }).status !== 0) say('Note : Ollama est introuvable. Installe-le depuis https://ollama.com pour le modèle.')
   const py = preparerVenv(dir)
-  process.exit(run(py, [path.join(dir, 'prmt_tui.py'), ...args], { cwd: dir }))
+  // La TUI a besoin du moteur (politique, périmètre) et profite de la recherche : on prépare sa pile avant de lancer.
+  // Liaison écrite tout de suite (pont de politique prêt) ; SearXNG en fond si Docker tourne ; serveur de la console en
+  // fond (il tient la liaison à jour et sert le moteur), arrêté quand la TUI se ferme.
+  const env = envAvecData()
+  ecrireLiaison(env)
+  demarrerSearxng()
+  const serveur = demarrerServeurFond(env)
+  const code = run(py, [path.join(dir, 'prmt_tui.py'), ...args], { cwd: dir, env })
+  if (serveur) {
+    try {
+      serveur.kill()
+    } catch {
+      /* déjà arrêté */
+    }
+  }
+  process.exit(code)
 }
 
 // ------------------------------------------------------------------ Aiguillage
 
 const [sous, ...reste] = process.argv.slice(2)
 if (sous === 'run') void runConsole(reste)
+else if (sous === 'update' || sous === 'maj' || sous === 'upgrade') process.exit(runUpdate())
 else if (sous === 'searxng') process.exit(run(process.execPath, [modulePath('scripts/searxng'), ...reste], { cwd: root }))
 else if (sous === 'lier') process.exit(run(process.execPath, [modulePath('scripts/lier'), ...reste], { cwd: root }))
 else if (sous === '--version' || sous === '-v') say(pkg.version)

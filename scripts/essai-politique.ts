@@ -18,6 +18,7 @@ const ctx: PolicyContext = {
   unlocked: [],
   targets: [{ id: 't1', host: 'labo.test', note: '', includeSubdomains: true, attestedAt: '' }],
   systemRoot: env.SystemRoot ?? 'C:\\Windows',
+  soft: process.argv.includes('--souple'),
 }
 
 const battery = [

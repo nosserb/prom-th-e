@@ -85,6 +85,7 @@ export function defaultSettings(config: Config): Settings {
     model: null,
     engine: { timeoutSec: 120, constrainedLanguage: true, confirmRead: true, roots: [config.home] },
     allowlist: { custom: [], unlocked: [] },
+    policy: 'stricte',
     ollama: { baseUrl: config.defaultOllamaUrl, replyTimeoutSec: 180 },
     search: { enabled: config.searchEnabled, url: DEFAULT_SEARXNG_URL, learn: true },
     fullCyber: false,
