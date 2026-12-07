@@ -60,12 +60,16 @@ function run(cmd, args, opts = {}) {
 /** Spec d'installation : le dépôt GitHub du paquet. « prmt update » et la commande « /update » de la TUI s'en servent. */
 const UPDATE_SPEC = 'git+https://github.com/nosserb/prom-th-e.git'
 
-/** Réinstalle Prométhée globalement depuis GitHub. npm tire la dernière version du dépôt, sans rien reconstruire. */
+/**
+ * Réinstalle Prométhée globalement depuis GitHub. npm tire la dernière version du dépôt, sans rien reconstruire.
+ * `--install-links` force npm à copier les fichiers du dépôt git au lieu d'y laisser un lien vers son cache (sinon,
+ * sur certains environnements, l'install « réussit » mais pose un lien cassé et prmt disparaît).
+ */
 function runUpdate() {
   say('Mise à jour de Prométhée (réinstallation globale depuis GitHub)…')
-  const code = run(isWin ? 'npm.cmd' : 'npm', ['install', '-g', UPDATE_SPEC], { shell: isWin })
+  const code = run(isWin ? 'npm.cmd' : 'npm', ['install', '-g', '--install-links', UPDATE_SPEC], { shell: isWin })
   if (code === 0) say('Prométhée est à jour. Relance « prmt » (TUI) ou « prmt run » (console).')
-  else process.stderr.write(`La mise à jour a échoué. Lance toi-même : npm install -g ${UPDATE_SPEC}\n`)
+  else process.stderr.write(`La mise à jour a échoué. Lance toi-même : npm install -g --install-links ${UPDATE_SPEC}\n`)
   return code
 }
 

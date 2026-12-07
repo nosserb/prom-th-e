@@ -9,11 +9,13 @@ Ce dépôt contient la **console web locale** (version 2) et sa page de présent
 Prométhée s'empaquette en un seul paquet npm qui porte la console **et** la TUI. Une commande, `prmt`, lance tout.
 
 ```powershell
-npm install -g github:nosserb/prom-th-e
+npm install -g --install-links github:nosserb/prom-th-e
 prmt run          # la console web : serveur + SearXNG, puis ouvre le navigateur
 prmt              # la TUI dans le terminal, avec sa pile (liaison, SearXNG, serveur du moteur en fond)
 prmt update       # mettre à jour : réinstalle la dernière version depuis GitHub
 ```
+
+`--install-links` fait copier les fichiers du dépôt au lieu d'y laisser un lien vers le cache de npm (sans lui, sur certaines machines, l'install « réussit » mais `prmt` ne s'installe pas vraiment). `prmt update` l'utilise déjà.
 
 C'est tout. L'installation ne tire qu'une dépendance (`zod`) : l'interface est déjà construite dans le dépôt, et le serveur y est en JavaScript compilé, donc rien n'est reconstruit sur la machine cible.
 

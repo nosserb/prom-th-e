@@ -87,7 +87,7 @@ class CommandesSlash:
         npm = shutil.which("npm")
         if not npm:
             self.add_notice("npm est introuvable : impossible de lancer la mise à jour d'ici. Mets à jour Prométhée "
-                            f"depuis un terminal avec `npm install -g {UPDATE_SOURCE}`.", f"bold {YELLOW}")
+                            f"depuis un terminal avec `npm install -g --install-links {UPDATE_SOURCE}`.", f"bold {YELLOW}")
             return
         self.add_notice("Mise à jour de Prométhée en cours… (réinstallation depuis GitHub)")
         self._run_update(npm)
@@ -96,12 +96,14 @@ class CommandesSlash:
     def _run_update(self, npm: str) -> None:
         """Réinstalle le paquet global depuis GitHub, sans figer l'interface. Ne relance jamais prmt de lui-même."""
         try:
-            proc = subprocess.run([npm, "install", "-g", UPDATE_SOURCE],
+            # --install-links : copier les fichiers du dépôt git au lieu d'y laisser un lien vers le cache npm
+            # (sinon, sur certains environnements, l'install « réussit » mais pose un lien cassé).
+            proc = subprocess.run([npm, "install", "-g", "--install-links", UPDATE_SOURCE],
                                   env=refreshed_env(), stdin=subprocess.DEVNULL, capture_output=True,
                                   creationflags=CREATE_NO_WINDOW, timeout=600)
         except (OSError, subprocess.SubprocessError) as err:
             self.call_from_thread(self.add_notice, f"Mise à jour impossible : {err}. Tu peux la lancer à la main avec "
-                                  f"`npm install -g {UPDATE_SOURCE}`.", f"bold {RED}")
+                                  f"`npm install -g --install-links {UPDATE_SOURCE}`.", f"bold {RED}")
             return
         if proc.returncode == 0:
             self.call_from_thread(self.add_notice, "Prométhée est à jour. Quitte puis relance `prmt` pour profiter de "
@@ -111,7 +113,7 @@ class CommandesSlash:
         if len(tail) > 400:
             tail = "…" + tail[-400:]
         self.call_from_thread(self.add_notice, f"La mise à jour a échoué (code {proc.returncode}) :\n{tail}\n"
-                              f"Tu peux réessayer depuis un terminal avec `npm install -g {UPDATE_SOURCE}`.",
+                              f"Tu peux réessayer depuis un terminal avec `npm install -g --install-links {UPDATE_SOURCE}`.",
                               f"bold {RED}")
 
     def cmd_quitter(self, arg: str = "") -> None:
